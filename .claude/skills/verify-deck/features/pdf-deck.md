@@ -17,10 +17,10 @@ A deck stored as a PDF in `public/pdf/` is shown one page at a time in a slide v
 ## Driving it with control.mjs and Chrome DevTools MCP
 
 - **Files.** Run `C http --feature pdf`.
-- **First page.** Navigate to the deck page. Wait until the `Next slide` button is enabled. Screenshot: the canvas named `<title> slide` shows the first slide; the indicator reads page 1 of N.
-- **Next and previous.** Click `Next slide`; the indicator reads 2. Press `ArrowRight`; it reads 3. Press `ArrowLeft`, then click `Previous slide`; it reads 1 and `Previous slide` is disabled.
-- **Last page.** Click `Next slide` until it is disabled; the indicator reads N of N.
-- **Lazy loading.** List the network requests on `/` and on a Google Slides deck page: no request for a `pdf` chunk or worker.
+- **First page.** Navigate to the deck page. Wait until the `Next slide` button is enabled. Screenshot: the canvas named `<title> — Slide 1 of <N>` shows the first slide; the indicator reads `1 / <N>`.
+- **Next and previous.** Click `Next slide`; the indicator reads `2 / <N>`. Press `ArrowRight`; it reads `3 / <N>`. Press `ArrowLeft`, then click `Previous slide`; it reads `1 / <N>` and `Previous slide` is disabled.
+- **Last page.** Click `Next slide` until it is disabled; the indicator reads `<N> / <N>`.
+- **Lazy loading.** Load `/` and a Google Slides deck page directly (a fresh navigation each) and list the network requests: none has a URL under `/pdfjs/` (the worker is `/pdfjs/pdf.worker.min.mjs`) or under `/pdf/` ending in `.pdf`. On a PDF deck page the same listing does contain `/pdfjs/pdf.worker.min.mjs`.
 - **Proof.** Screenshot and snapshot at page 1, after the first move, and at the last page; console messages with no errors.
 
 ## Gotchas

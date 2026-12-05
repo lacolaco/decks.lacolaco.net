@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Launches, checks, drives and stops a deck.lacolaco.net instance for verification.
 // Usage: node .claude/skills/verify-deck/control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <id>]
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -39,8 +39,26 @@ function baseUrl() {
   return base.replace(/\/$/, '');
 }
 
+// The start time tells a recorded pid apart from an unrelated process that reused it.
+function startTime(pid) {
+  try {
+    return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
+function isOurs(state) {
+  return isAlive(state.pid) && startTime(state.pid) === state.started;
+}
+
 async function get(base, path) {
-  const response = await fetch(base + path, { redirect: 'manual' });
+  let response;
+  try {
+    response = await fetch(base + path, { redirect: 'manual' });
+  } catch (error) {
+    return { path, status: 0, location: null, contentType: null, body: undefined, error: error.cause?.code ?? error.cause?.errors?.[0]?.code ?? String(error.cause ?? error) };
+  }
   return {
     path,
     status: response.status,
@@ -56,7 +74,7 @@ function deckLinks(html) {
 
 async function launch() {
   const state = readState();
-  if (state && isAlive(state.pid)) {
+  if (state && isOurs(state)) {
     throw new Error(`An instance from this checkout already runs at ${state.url} (pid ${state.pid}). Run \`stop\` first.`);
   }
   if (!existsSync(join(root, 'dist/deck.lacolaco.net/browser/index.html'))) {
@@ -74,7 +92,7 @@ async function launch() {
       const url = match[1];
       const home = await get(url, '/').catch(() => undefined);
       if (home?.status === 200 && deckLinks(home.body ?? '').length > 0) {
-        writeFileSync(statePath, JSON.stringify({ pid: child.pid, url }, null, 2));
+        writeFileSync(statePath, JSON.stringify({ pid: child.pid, started: startTime(child.pid), url }, null, 2));
         console.log(JSON.stringify({ ready: true, pid: child.pid, url }));
         return;
       }
@@ -95,8 +113,9 @@ async function doctor() {
   const home = await get(base, '/');
   const report = {
     base,
-    owned: local ? Boolean(state && isAlive(state.pid)) : 'remote (not owned)',
+    owned: local ? Boolean(state && isOurs(state)) : 'remote (not owned)',
     homeStatus: home.status,
+    ...(home.error ? { error: home.error } : {}),
     siteTitle: /deck\.lacolaco\.net/.test(home.body ?? ''),
     decks: deckLinks(home.body ?? '').length,
   };
@@ -133,7 +152,10 @@ const journeys = {
   async redirect(base, check) {
     const home = await get(base, '/');
     const canonical = deckLinks(home.body ?? '')[0];
-    check('a deck exists to redirect to', Boolean(canonical), { canonical });
+    check('a deck exists to redirect to', Boolean(canonical), { status: home.status, error: home.error });
+    if (!canonical) {
+      return;
+    }
     const id = canonical.slice(-8);
     const expectRedirect = async (label, path) => {
       const response = await get(base, path);
@@ -195,18 +217,28 @@ async function http() {
   process.exitCode = failed === 0 ? 0 : 1;
 }
 
-function stop() {
+async function stop() {
   const state = readState();
   if (!state) {
     console.log('No instance recorded.');
     return;
   }
-  if (isAlive(state.pid)) {
-    process.kill(-state.pid);
+  const groupAlive = () => isAlive(-state.pid);
+  // A live leader with another start time is an unrelated process that reused the pid: leave it alone.
+  const reused = isAlive(state.pid) && startTime(state.pid) !== state.started;
+  if (!reused && groupAlive()) {
+    process.kill(-state.pid, 'SIGTERM');
+    const deadline = Date.now() + 10_000;
+    while (groupAlive() && Date.now() < deadline) {
+      await new Promise((done) => setTimeout(done, 200));
+    }
+    if (groupAlive()) {
+      process.kill(-state.pid, 'SIGKILL');
+    }
   }
   rmSync(statePath);
   rmSync(logPath, { force: true });
-  console.log(`Stopped pid ${state.pid}. Evidence kept in ${evidenceDir}`);
+  console.log(`${reused ? 'Recorded pid was reused by another process; nothing killed' : `Stopped pid ${state.pid}`}. Evidence kept in ${evidenceDir}`);
 }
 
 const commands = { launch, doctor, http, stop };

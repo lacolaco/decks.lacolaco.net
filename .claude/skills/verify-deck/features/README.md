@@ -1,6 +1,6 @@
 # deck.lacolaco.net verification map
 
-The maintained source for verifying what a visitor can do. Read this, then the matching feature file. `C` is `node .claude/skills/verify-deck/control.mjs`.
+The maintained source for verifying what a visitor can do. Read this, then the matching feature file. `C` is the shell function defined in `SKILL.md`.
 
 ## Baseline preconditions
 

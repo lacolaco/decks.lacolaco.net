@@ -7,7 +7,11 @@ description: Drive deck.lacolaco.net (the slide-collection web site, Angular pre
 
 The surface is a public web site: a list of decks, one page per deck (Google Slides embed or PDF viewer), and a Worker that redirects other spellings of a deck URL. There is no login and no stored state.
 
-All commands run from the repository root. `C` below is `node .claude/skills/verify-deck/control.mjs`.
+All commands run from the repository root. `C` below stands for `node .claude/skills/verify-deck/control.mjs`. Define it as a shell function first (a variable does not work in zsh):
+
+```sh
+C() { node .claude/skills/verify-deck/control.mjs "$@"; }
+```
 
 ## Launch
 
@@ -30,7 +34,7 @@ C doctor                                   # the instance this checkout launched
 C doctor --base https://deck.lacolaco.net  # the live site
 ```
 
-Read-only. Exit 0 and `"healthy": true` mean: the process this checkout started is alive (local only), the list answers 200 with the site title, and it has deck cards. Run it first whenever a drive step looks wrong. A local instance serves the last `pnpm run build`; rebuild after a source change.
+Read-only. Exit 0 and `"healthy": true` mean: the process this checkout started is alive (local only), the list answers 200 with the site title, and it has deck cards. Run it first whenever a drive step looks wrong. A local instance serves a copy of the build output taken when `launch` ran: after a rebuild or any change under `dist/`, run `stop` and `launch` again. An unreachable target reports `"healthy": false` with the fetch error.
 
 ## Drive
 
@@ -49,8 +53,8 @@ Browser journeys (embed, PDF viewer, layout) use the Chrome DevTools MCP tools a
 | Deck card | link inside the list; its accessible name contains the deck title |
 | Deck title, date | `h1.deck-title`, `time.deck-date` |
 | Google Slides embed | `iframe` whose `src` starts with `https://docs.google.com/presentation/` |
-| PDF slide | `canvas` with role `img`, name `<title> slide` |
-| PDF controls | toolbar `<title> slide controls`; buttons `Previous slide`, `Next slide`; page indicator with `aria-live="polite"` |
+| PDF slide | `canvas` with role `img`, name `<title> — Slide <n> of <N>` once loaded |
+| PDF controls | buttons `Previous slide`, `Next slide`; page indicator `<n> / <N>` with `aria-live="polite"`. The toolbar (`<title> slide controls`) does not appear in the accessibility snapshot; find the buttons by name |
 
 Recipes per feature are in `features/`. Read `features/README.md` first.
 
@@ -63,7 +67,7 @@ Recipes per feature are in `features/`. Read `features/README.md` first.
 ## Cleanup
 
 ```sh
-C stop    # kills only the process group `launch` started, removes instance.json and the log
+C stop    # kills only the process group `launch` started, waits until it is gone, removes instance.json and the log
 ```
 
 `.verify/evidence/` survives `stop`. `.verify/` is git-ignored. Run `stop` after a failed attempt as well.
