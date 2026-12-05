@@ -1,0 +1,139 @@
+export type DeckSource =
+  | { kind: 'google-slides'; presentationId: string; resourceKey?: string }
+  | { kind: 'google-slides-published'; publishedId: string }
+  | { kind: 'pdf'; file: string };
+
+export interface Deck {
+  id: string;
+  slug: string;
+  title: string;
+  publishedAt: string;
+  source: DeckSource;
+}
+
+const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const ISO_8601_JST_PATTERN = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\+09:00$/;
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+export function getDeckUrlId(deckOrId: Pick<Deck, 'id'> | string): string {
+  const id = typeof deckOrId === 'string' ? deckOrId : deckOrId.id;
+  return id.slice(-8).toLowerCase();
+}
+
+export function getDeckRouteSegment(deck: Pick<Deck, 'slug' | 'id'>): string {
+  return `${deck.slug}-${getDeckUrlId(deck)}`;
+}
+
+export function getDeckPath(deck: Pick<Deck, 'slug' | 'id'>): string {
+  return `/${getDeckRouteSegment(deck)}`;
+}
+
+export function getDeckEmbedUrl(source: DeckSource): string | null {
+  switch (source.kind) {
+    case 'google-slides': {
+      const baseUrl = `https://docs.google.com/presentation/d/${source.presentationId}/embed`;
+      return source.resourceKey
+        ? `${baseUrl}?resourcekey=${encodeURIComponent(source.resourceKey)}`
+        : baseUrl;
+    }
+    case 'google-slides-published':
+      return `https://docs.google.com/presentation/d/e/${source.publishedId}/embed`;
+    case 'pdf':
+      return null;
+  }
+}
+
+export function getDeckThumbnailPath(deck: Pick<Deck, 'id'>): string {
+  return `/thumbnails/${getDeckUrlId(deck)}.png`;
+}
+
+export function formatDeckDate(publishedAt: string): string {
+  const timestamp = Date.parse(publishedAt);
+  if (!Number.isFinite(timestamp)) {
+    throw new Error(`Invalid publishedAt timestamp: ${publishedAt}`);
+  }
+  return new Date(timestamp + JST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+export function sortDecksNewestFirst(decks: readonly Deck[]): Deck[] {
+  return [...decks].sort(
+    (a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt) || b.id.localeCompare(a.id),
+  );
+}
+
+export function isValidUlid(id: string): boolean {
+  return ULID_PATTERN.test(id);
+}
+
+export function isValidSlug(slug: string): boolean {
+  return SLUG_PATTERN.test(slug);
+}
+
+export function isValidPublishedAt(publishedAt: string): boolean {
+  const match = ISO_8601_JST_PATTERN.exec(publishedAt);
+  if (!match) {
+    return false;
+  }
+  const timestamp = Date.parse(publishedAt);
+  if (!Number.isFinite(timestamp)) {
+    return false;
+  }
+  return formatDeckDate(publishedAt) === match[1];
+}
+
+export function validateDecks(decks: readonly Deck[]): string[] {
+  const errors: string[] = [];
+  const seenUrlIds = new Map<string, string>();
+
+  for (const [index, deck] of decks.entries()) {
+    const label = deck.title ? `"${deck.title}" (#${index})` : `deck #${index}`;
+
+    if (!isValidUlid(deck.id)) {
+      errors.push(`Invalid ULID for ${label}: ${deck.id}`);
+    } else {
+      const urlId = getDeckUrlId(deck.id);
+      const existing = seenUrlIds.get(urlId);
+      if (existing) {
+        errors.push(`URL id collision "${urlId}" between ${existing} and ${label}`);
+      } else {
+        seenUrlIds.set(urlId, label);
+      }
+    }
+
+    if (!isValidSlug(deck.slug)) {
+      errors.push(`Invalid slug for ${label}: ${deck.slug}`);
+    }
+
+    if (!isValidPublishedAt(deck.publishedAt)) {
+      errors.push(`Invalid publishedAt for ${label}: ${deck.publishedAt}`);
+    }
+
+    if (deck.title.trim().length === 0) {
+      errors.push(`Empty title for deck #${index}`);
+    }
+
+    switch (deck.source.kind) {
+      case 'google-slides':
+        if (deck.source.presentationId.trim().length === 0) {
+          errors.push(`Empty presentationId for ${label}`);
+        }
+        if (deck.source.resourceKey !== undefined && deck.source.resourceKey.trim().length === 0) {
+          errors.push(`Empty resourceKey for ${label}`);
+        }
+        break;
+      case 'google-slides-published':
+        if (deck.source.publishedId.trim().length === 0) {
+          errors.push(`Empty publishedId for ${label}`);
+        }
+        break;
+      case 'pdf':
+        if (deck.source.file.trim().length === 0) {
+          errors.push(`Empty file for ${label}`);
+        }
+        break;
+    }
+  }
+
+  return errors;
+}

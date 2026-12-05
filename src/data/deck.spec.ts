@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import {
+  formatDeckDate,
+  getDeckEmbedUrl,
+  getDeckPath,
+  getDeckRouteSegment,
+  getDeckThumbnailPath,
+  getDeckUrlId,
+  sortDecksNewestFirst,
+  validateDecks,
+  type Deck,
+} from './deck';
+import { DECKS } from './decks';
+
+const VALID_DECK: Deck = {
+  id: '01M28FQ3C071G50PVT7FV1RPBE',
+  slug: 'why-write-tests',
+  title: 'なぜテストを書くか？',
+  publishedAt: '2026-09-12T00:00:00+09:00',
+  source: {
+    kind: 'google-slides',
+    presentationId: '1nlYpJ3cgt1LEUNnyGZCfHTt_AGfWHplQZCQpfvjOqHE',
+  },
+};
+
+describe('deck helpers', () => {
+  it('derives lowercased 8-char url id from ULID', () => {
+    expect(getDeckUrlId(VALID_DECK)).toBe('7fv1rpbe');
+    expect(getDeckUrlId('01M28FQ3C071G50PVT7FV1RPBE')).toBe('7fv1rpbe');
+  });
+
+  it('derives route segment, path, and thumbnail path', () => {
+    expect(getDeckRouteSegment(VALID_DECK)).toBe('why-write-tests-7fv1rpbe');
+    expect(getDeckPath(VALID_DECK)).toBe('/why-write-tests-7fv1rpbe');
+    expect(getDeckThumbnailPath(VALID_DECK)).toBe('/thumbnails/7fv1rpbe.png');
+  });
+
+  it('derives embed URLs for each source variant', () => {
+    expect(
+      getDeckEmbedUrl({
+        kind: 'google-slides',
+        presentationId: 'abc123',
+      }),
+    ).toBe('https://docs.google.com/presentation/d/abc123/embed');
+
+    expect(
+      getDeckEmbedUrl({
+        kind: 'google-slides',
+        presentationId: 'abc123',
+        resourceKey: '0-key123',
+      }),
+    ).toBe('https://docs.google.com/presentation/d/abc123/embed?resourcekey=0-key123');
+
+    expect(
+      getDeckEmbedUrl({
+        kind: 'google-slides-published',
+        publishedId: '2PACX-xyz',
+      }),
+    ).toBe('https://docs.google.com/presentation/d/e/2PACX-xyz/embed');
+
+    expect(
+      getDeckEmbedUrl({
+        kind: 'pdf',
+        file: 'sample.pdf',
+      }),
+    ).toBeNull();
+  });
+
+  it('formats publishedAt as YYYY-MM-DD in +09:00', () => {
+    expect(formatDeckDate('2026-09-12T00:00:00+09:00')).toBe('2026-09-12');
+    expect(formatDeckDate('2026-09-12T23:59:59+09:00')).toBe('2026-09-12');
+  });
+
+  it('sorts decks newest first without mutating input', () => {
+    const older: Deck = {
+      ...VALID_DECK,
+      id: '01JQC1W0C02NCRYZVG1VKP4Z18',
+      publishedAt: '2025-03-28T00:00:00+09:00',
+    };
+    const sorted = sortDecksNewestFirst([older, VALID_DECK]);
+    expect(sorted.map((d) => d.id)).toEqual([VALID_DECK.id, older.id]);
+  });
+});
+
+describe('validateDecks', () => {
+  it('passes for the production DECKS data (38 decks)', () => {
+    expect(DECKS).toHaveLength(38);
+    expect(validateDecks(DECKS)).toEqual([]);
+  });
+
+  it('rejects invalid ULIDs', () => {
+    const bad = { ...VALID_DECK, id: 'not-a-valid-ulid' };
+    expect(validateDecks([bad])).toEqual([expect.stringContaining('Invalid ULID')]);
+
+    const disallowedChar = { ...VALID_DECK, id: '01M28FQ3C071G50PVT7FV1RPBI' };
+    expect(validateDecks([disallowedChar])).toEqual([expect.stringContaining('Invalid ULID')]);
+  });
+
+  it('rejects url-id collisions', () => {
+    const second: Deck = {
+      ...VALID_DECK,
+      id: '01KX68NTC0RXPV44E07FV1RPBE',
+      slug: 'other-deck',
+    };
+    expect(validateDecks([VALID_DECK, second])).toEqual([
+      expect.stringContaining('URL id collision "7fv1rpbe"'),
+    ]);
+  });
+
+  it('rejects invalid slugs', () => {
+    for (const slug of ['', 'Upper-Case', 'has_underscore', '-leading', 'trailing-', 'double--dash']) {
+      const errors = validateDecks([{ ...VALID_DECK, slug }]);
+      expect(errors).toEqual([expect.stringContaining('Invalid slug')]);
+    }
+  });
+
+  it('rejects unparseable or non-+09:00 publishedAt values', () => {
+    for (const publishedAt of [
+      '2026-09-12',
+      '2026-09-12T00:00:00Z',
+      '2024-02-31T00:00:00+09:00',
+      'not-a-date',
+    ]) {
+      const errors = validateDecks([{ ...VALID_DECK, publishedAt }]);
+      expect(errors).toEqual([expect.stringContaining('Invalid publishedAt')]);
+    }
+  });
+
+  it('rejects empty resourceKey when provided', () => {
+    const errors = validateDecks([
+      {
+        ...VALID_DECK,
+        source: { kind: 'google-slides', presentationId: 'abc123', resourceKey: '   ' },
+      },
+    ]);
+    expect(errors).toEqual([expect.stringContaining('Empty resourceKey')]);
+  });
+});

@@ -5,6 +5,10 @@
 /tmp
 /out-tsc
 /bazel-out
+/.cache
+/.cloudflare
+/public/thumbnails
+/worker/routes.generated.ts
 
 # Node
 /node_modules
