@@ -35,8 +35,7 @@ interface DeckCardView {
                     <img
                       [ngSrc]="deck.thumbnailPath"
                       [alt]="deck.title"
-                      width="800"
-                      height="450"
+                      fill
                       [priority]="i < 4"
                       class="thumbnail-image"
                     />
@@ -98,7 +97,7 @@ interface DeckCardView {
       display: block;
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
     }
 
     .card-body {

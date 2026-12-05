@@ -407,4 +407,154 @@ export const DECKS: readonly Deck[] = [
         '2PACX-1vSoUgAHOB2kr12FvhAJS_D2MJYHYnBfoGraGfKYO6blv-_TSKwzYh1c6zDVdahIGO_iLq51iYDgg7L0',
     },
   },
+  {
+    id: '01CP87Z0C0R74Z817P7NKHAHCS',
+    slug: 'angular-in-2018-summer',
+    title: 'Angular in 2018 Summer',
+    publishedAt: '2018-09-01T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'devfest-tokyo-2018-angular.pdf',
+    },
+  },
+  {
+    id: '01CG9PHTC0ZH4X8KAQ9DF88N97',
+    slug: 'angular-ivy-and-beyond',
+    title: 'Angular Ivyとその先',
+    publishedAt: '2018-06-19T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'angular-ivy-and-beyond-20180619.pdf',
+    },
+  },
+  {
+    id: '01CF32K1C0VWC65P47B6RVDTFY',
+    slug: 'why-angular-in-2018',
+    title: 'なぜAngularなのか、2018年の解',
+    publishedAt: '2018-06-04T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'infragistics-distinct-why-angular.pdf',
+    },
+  },
+  {
+    id: '01CBPXWVC0MNGBBBPSTTS3VBGR',
+    slug: 'angular-web-components',
+    title: 'Angular x Web Components',
+    publishedAt: '2018-04-23T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'angular-webcomponents-20180423.pdf',
+    },
+  },
+  {
+    id: '01C99NZ9C0DK782ZGKPS8EX8Y8',
+    slug: 'the-angular-world',
+    title: 'The Angular World',
+    publishedAt: '2018-03-24T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'manabiya-2018-the-angular-world.pdf',
+    },
+  },
+  {
+    id: '01BY6B43C0YAS5XYAZVC2B8QBC',
+    slug: 'ssr-with-angular',
+    title: 'SSR with Angular',
+    publishedAt: '2017-11-06T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'nodefest2017-ssr-with-angular.pdf',
+    },
+  },
+  {
+    id: '01BW0TCPC0EA7V8EFMGF9XMKB9',
+    slug: 'angular-v5',
+    title: 'Angular v5.0',
+    publishedAt: '2017-10-10T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: '201710_ng-japan-meetup.pdf',
+    },
+  },
+  {
+    id: '01BTQM16C0QFAM4SYZ89HB1ZYY',
+    slug: 'first-step-to-angular',
+    title: 'The First Step to Angular',
+    publishedAt: '2017-09-24T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'html5conf-2017.pdf',
+    },
+  },
+  {
+    id: '01BSXW20C0QK99VQVSPQYDK2FB',
+    slug: 'service-worker-lifecycle',
+    title: 'Service Worker Lifecycle',
+    publishedAt: '2017-09-14T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: '2017-09-14_sw-lifecycle.pdf',
+    },
+  },
+  {
+    id: '01B7DMMPC0RWPNSK6K0AR24CV5',
+    slug: 'angular-pwa',
+    title: 'Angular PWA',
+    publishedAt: '2017-01-27T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'nodeschool-angular-pwa.pdf',
+    },
+  },
+  {
+    id: '01B6S1EYC0TKTG1G81VMRYBD21',
+    slug: 'angular-platform',
+    title: 'Angular Platform',
+    publishedAt: '2017-01-19T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'ng-fukuoka-platform.pdf',
+    },
+  },
+  {
+    id: '01B5T4PAC0DQCXS0C2482QQAJ2',
+    slug: 'angular-on-mobile',
+    title: 'Angular on Mobile',
+    publishedAt: '2017-01-07T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'mobile-conf-angular-on-mobile.pdf',
+    },
+  },
+  {
+    id: '01B4GYATC026T7YVSZM54TTXNK',
+    slug: 'light-ts-loader',
+    title: 'light-ts-loader',
+    publishedAt: '2016-12-22T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'light-ts-loader.pdf',
+    },
+  },
+  {
+    id: '01AVNPKRC0BNV33NTG5ET9QYKM',
+    slug: 'first-step-to-angular-2',
+    title: 'The First Step to Angular 2',
+    publishedAt: '2016-09-03T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'first-step-to-angular-land.pdf',
+    },
+  },
+  {
+    id: '01AEA8MEC05EZ4RH07DRTQADTE',
+    slug: 'a-way-for-happy-angular-days',
+    title: 'A Way for Happy Angular Days',
+    publishedAt: '2016-03-21T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'a-way-for-happy-angular-days.pdf',
+    },
+  },
 ] as const;

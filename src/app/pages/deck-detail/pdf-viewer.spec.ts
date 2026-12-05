@@ -1,0 +1,120 @@
+import { TestBed } from '@angular/core/testing';
+import { PDF_LOADER, PdfDocumentHandle, PdfViewer } from './pdf-viewer';
+
+function createFakePdfDocument(pages: Array<{ width: number; height: number }>): {
+  doc: PdfDocumentHandle;
+  renderedPages: number[];
+  destroyed: () => boolean;
+} {
+  const renderedPages: number[] = [];
+  let isDestroyed = false;
+
+  const doc: PdfDocumentHandle = {
+    numPages: pages.length,
+    async getPage(pageNumber: number) {
+      const dims = pages[pageNumber - 1];
+      return {
+        getViewport({ scale }: { scale: number }) {
+          return { width: dims.width * scale, height: dims.height * scale };
+        },
+        render() {
+          renderedPages.push(pageNumber);
+          return {
+            promise: Promise.resolve(),
+            cancel() {},
+          };
+        },
+      };
+    },
+    async destroy() {
+      isDestroyed = true;
+    },
+  };
+
+  return { doc, renderedPages, destroyed: () => isDestroyed };
+}
+
+describe('PdfViewer', () => {
+  it('renders page 1, navigates via buttons and arrow keys, and disables boundaries', async () => {
+    const fake = createFakePdfDocument([
+      { width: 756, height: 567 },
+      { width: 756, height: 567 },
+      { width: 756, height: 567 },
+    ]);
+
+    await TestBed.configureTestingModule({
+      imports: [PdfViewer],
+      providers: [{ provide: PDF_LOADER, useValue: async () => fake.doc }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(PdfViewer);
+    fixture.componentRef.setInput('pdfUrl', '/pdf/sample.pdf');
+    fixture.componentRef.setInput('title', 'Sample Deck');
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const prevBtn = el.querySelector<HTMLButtonElement>('button[aria-label="Previous slide"]')!;
+    const nextBtn = el.querySelector<HTMLButtonElement>('button[aria-label="Next slide"]')!;
+    const indicator = el.querySelector('.page-indicator')!;
+    const canvas = el.querySelector<HTMLCanvasElement>('canvas')!;
+    const stage = el.querySelector<HTMLElement>('.pdf-stage')!;
+
+    expect(indicator.textContent?.trim()).toBe('1 / 3');
+    expect(prevBtn.disabled).toBe(true);
+    expect(nextBtn.disabled).toBe(false);
+    expect(canvas.getAttribute('aria-label')).toBe('Sample Deck — Slide 1 of 3');
+    expect(stage.style.aspectRatio).toBe('756 / 567');
+    expect(fake.renderedPages).toEqual([1]);
+
+    nextBtn.click();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+
+    expect(indicator.textContent?.trim()).toBe('2 / 3');
+    expect(prevBtn.disabled).toBe(false);
+    expect(nextBtn.disabled).toBe(false);
+    expect(fake.renderedPages).toEqual([1, 2]);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+
+    expect(indicator.textContent?.trim()).toBe('3 / 3');
+    expect(nextBtn.disabled).toBe(true);
+    expect(canvas.getAttribute('aria-label')).toBe('Sample Deck — Slide 3 of 3');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+
+    expect(indicator.textContent?.trim()).toBe('2 / 3');
+    expect(nextBtn.disabled).toBe(false);
+
+    fixture.destroy();
+    expect(fake.destroyed()).toBe(true);
+  });
+
+  it('shows an error alert when loading fails', async () => {
+    await TestBed.configureTestingModule({
+      imports: [PdfViewer],
+      providers: [{ provide: PDF_LOADER, useValue: async () => Promise.reject(new Error('404')) }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(PdfViewer);
+    fixture.componentRef.setInput('pdfUrl', '/pdf/missing.pdf');
+    fixture.componentRef.setInput('title', 'Missing Deck');
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      'Failed to load PDF slides.',
+    );
+  });
+});

@@ -44,7 +44,15 @@ export function getDeckEmbedUrl(source: DeckSource): string | null {
   }
 }
 
-export function getDeckThumbnailPath(deck: Pick<Deck, 'id'>): string {
+export function getDeckPdfUrl(source: DeckSource): string | null {
+  return source.kind === 'pdf' ? `/pdf/${source.file}` : null;
+}
+
+export function getDeckThumbnailPath(deck: Pick<Deck, 'id' | 'source'>): string {
+  if (deck.source.kind === 'pdf') {
+    const stem = deck.source.file.replace(/\.pdf$/i, '');
+    return `/pdf/${stem}.png`;
+  }
   return `/thumbnails/${getDeckUrlId(deck)}.png`;
 }
 
