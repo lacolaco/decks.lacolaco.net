@@ -1,0 +1,118 @@
+import { Component, computed, inject, input } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
+import {
+  formatDeckDate,
+  getDeckEmbedUrl,
+  getDeckRouteSegment,
+} from '../../../data/deck';
+import { DECKS } from '../../../data/decks';
+import { SiteHeader } from '../../shared/site-header';
+
+@Component({
+  selector: 'deck-detail',
+  imports: [SiteHeader],
+  template: `
+    <div class="page-shell">
+      <deck-site-header />
+      <main class="main">
+        <div class="container deck-container">
+          @if (deck(); as current) {
+            <article class="deck-article">
+              <div class="viewer-frame">
+                @if (embedUrl(); as safeUrl) {
+                  <iframe
+                    class="viewer-iframe"
+                    [src]="safeUrl"
+                    [title]="current.title"
+                    allowfullscreen
+                  ></iframe>
+                }
+              </div>
+              <header class="deck-header">
+                <h1 class="deck-title">{{ current.title }}</h1>
+                <time class="deck-date" [attr.datetime]="publishedDate()">
+                  {{ publishedDate() }}
+                </time>
+              </header>
+            </article>
+          }
+        </div>
+      </main>
+    </div>
+  `,
+  styles: `
+    .main {
+      flex: 1;
+      padding-block: clamp(1.25rem, 3vw, 2.25rem);
+    }
+
+    .deck-container {
+      max-width: 960px;
+    }
+
+    .deck-article {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .viewer-frame {
+      aspect-ratio: 16 / 9;
+      width: 100%;
+      background-color: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .viewer-iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .deck-header {
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
+    }
+
+    .deck-title {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.5vw, 1.625rem);
+      font-weight: 600;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+    }
+
+    .deck-date {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+  `,
+})
+export class DeckDetail {
+  private readonly sanitizer = inject(DomSanitizer);
+
+  readonly deckSlugId = input.required<string>();
+
+  protected readonly deck = computed(() =>
+    DECKS.find((entry) => getDeckRouteSegment(entry) === this.deckSlugId()),
+  );
+
+  protected readonly publishedDate = computed(() => {
+    const current = this.deck();
+    return current ? formatDeckDate(current.publishedAt) : '';
+  });
+
+  protected readonly embedUrl = computed(() => {
+    const current = this.deck();
+    if (!current) {
+      return null;
+    }
+    const url = getDeckEmbedUrl(current.source);
+    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
+  });
+}
