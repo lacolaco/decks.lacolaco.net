@@ -61,7 +61,7 @@ Recipes per feature are in `features/`. Read `features/README.md` first.
 ## Evidence
 
 - `C http` writes one JSON file per journey to `.verify/evidence/` with every check, its observed status, headers and result, and prints the path. Exit code is 0 only when every check passed.
-- Browser proof: an accessibility snapshot and a screenshot before the action and after it, saved under `.verify/evidence/` with the feature ID in the file name, plus the console messages.
+- Browser proof: an accessibility snapshot and a screenshot before the action and after it, saved under `.verify/evidence/` with the feature ID in the file name, plus the console messages. If the browser tool refuses to write a screenshot there (the checkout is outside its workspace roots), save it to a path the tool accepts and move the file into `.verify/evidence/`.
 - Standards: drive real URLs and real controls, never component methods. Record the action and the resulting state. A redirect proof includes the status and the `Location` header, not only the final page. A PDF proof shows the page indicator changing, not only a rendered canvas.
 
 ## Cleanup

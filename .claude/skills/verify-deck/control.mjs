@@ -42,7 +42,11 @@ function baseUrl() {
 // The start time tells a recorded pid apart from an unrelated process that reused it.
 function startTime(pid) {
   try {
-    return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' }).trim();
+    return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], {
+      encoding: 'utf8',
+      // A fixed locale keeps the value comparable between the launch and stop shells.
+      env: { ...process.env, LC_ALL: 'C' },
+    }).trim();
   } catch {
     return undefined;
   }
