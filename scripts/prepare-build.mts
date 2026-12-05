@@ -183,6 +183,10 @@ async function main(): Promise<void> {
   }
 
   await writeWorkerRoutes(DECKS);
+  if (process.argv.includes('--routes-only')) {
+    console.log(`Validated ${DECKS.length} decks, generated worker route table.`);
+    return;
+  }
   const { fetched, cached } = await ensureThumbnails(DECKS);
   console.log(
     `Validated ${DECKS.length} decks, generated worker route table, thumbnails: ${fetched} fetched, ${cached} cached.`,

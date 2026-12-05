@@ -8,7 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "preview": "cf dev",
     "deploy": "cf deploy",
-    "test": "ng test --watch=false && vitest run worker"
+    "test": "node scripts/prepare-build.mts --routes-only && ng test --watch=false && vitest run worker"
   },
   "private": true,
   "packageManager": "pnpm@12.15.0",
