@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import {
   getDeckEmbedUrl,
@@ -9,9 +9,11 @@ import {
   type DeckSource,
 } from '../src/data/deck.ts';
 import { DECKS } from '../src/data/decks.ts';
+import { fileExistsAndNonEmpty, validatePdfAssets } from './validate-pdf-assets.mts';
 
 const ROOT_DIR = resolve(import.meta.dirname, '..');
 const CACHE_DIR = resolve(ROOT_DIR, '.cache/thumbnails');
+const PUBLIC_PDF_DIR = resolve(ROOT_DIR, 'public/pdf');
 const PUBLIC_THUMBNAILS_DIR = resolve(ROOT_DIR, 'public/thumbnails');
 const WORKER_ROUTES_PATH = resolve(ROOT_DIR, 'worker/routes.generated.ts');
 
@@ -42,15 +44,6 @@ function extractOgImageUrl(html: string): string | null {
 
 function toWideThumbnailUrl(ogImageUrl: string): string {
   return ogImageUrl.replace(/=w\d+-h\d+(?:-[a-z]+)?$/i, '=w960');
-}
-
-async function fileExistsAndNonEmpty(path: string): Promise<boolean> {
-  try {
-    const info = await stat(path);
-    return info.isFile() && info.size > 0;
-  } catch {
-    return false;
-  }
 }
 
 async function fetchThumbnail(deck: Deck, cachePath: string): Promise<void> {
@@ -173,7 +166,10 @@ export const DECK_ROUTES_BY_ID: Readonly<Record<string, string>> = ${JSON.string
 }
 
 async function main(): Promise<void> {
-  const errors = validateDecks(DECKS);
+  const errors = [
+    ...validateDecks(DECKS),
+    ...(await validatePdfAssets(DECKS, PUBLIC_PDF_DIR)),
+  ];
   if (errors.length > 0) {
     for (const error of errors) {
       console.error(`Validation error: ${error}`);

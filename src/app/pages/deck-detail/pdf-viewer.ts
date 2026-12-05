@@ -1,0 +1,438 @@
+import { isPlatformBrowser } from '@angular/common';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  InjectionToken,
+  PLATFORM_ID,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import {
+  canGoNext,
+  canGoPrevious,
+  formatPageIndicator,
+  getNextPage,
+  getPageAspectRatio,
+  getPreviousPage,
+} from './pdf-viewer-state';
+
+export interface PdfRenderTaskHandle {
+  promise: Promise<void>;
+  cancel(): void;
+}
+
+export interface PdfPageHandle {
+  getViewport(params: { scale: number }): { width: number; height: number };
+  render(params: { canvas: HTMLCanvasElement; viewport: unknown }): PdfRenderTaskHandle;
+}
+
+export interface PdfDocumentHandle {
+  readonly numPages: number;
+  getPage(pageNumber: number): Promise<PdfPageHandle>;
+  destroy(): Promise<void>;
+}
+
+export type PdfLoader = (url: string) => Promise<PdfDocumentHandle>;
+
+async function loadPdfWithPdfJs(url: string): Promise<PdfDocumentHandle> {
+  const pdfjs = await import('pdfjs-dist');
+  pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
+  const loadingTask = pdfjs.getDocument({ url });
+  try {
+    const doc = await loadingTask.promise;
+    return {
+      numPages: doc.numPages,
+      getPage: (pageNumber: number) => doc.getPage(pageNumber) as unknown as Promise<PdfPageHandle>,
+      destroy: () => loadingTask.destroy(),
+    };
+  } catch (error) {
+    await loadingTask.destroy();
+    throw error;
+  }
+}
+
+export const PDF_LOADER = new InjectionToken<PdfLoader>('PDF_LOADER', {
+  providedIn: 'root',
+  factory: () => loadPdfWithPdfJs,
+});
+
+function isCancelledError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    (error as { name: string }).name === 'RenderingCancelledException'
+  );
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
+    return true;
+  }
+  return target instanceof HTMLElement && target.isContentEditable;
+}
+
+@Component({
+  selector: 'deck-pdf-viewer',
+  host: {
+    '(window:keydown)': 'onWindowKeydown($event)',
+  },
+  template: `
+    <div class="pdf-viewer">
+      <div #stage class="pdf-stage" [style.aspect-ratio]="aspectRatio()">
+        <canvas
+          #slideCanvas
+          class="pdf-canvas"
+          role="img"
+          [attr.aria-label]="canvasAriaLabel()"
+        ></canvas>
+        @if (status() === 'loading') {
+          <p class="pdf-status">Loading slides...</p>
+        } @else if (status() === 'error') {
+          <p class="pdf-status" role="alert">Failed to load PDF slides.</p>
+        }
+      </div>
+
+      <div class="pdf-controls" role="toolbar" [attr.aria-label]="toolbarAriaLabel()">
+        <button
+          type="button"
+          class="nav-button"
+          aria-label="Previous slide"
+          [disabled]="!previousEnabled()"
+          (click)="previousPage()"
+        >
+          <svg aria-hidden="true" class="nav-icon" viewBox="0 0 20 20" fill="currentColor">
+            <path
+              fill-rule="evenodd"
+              d="M12.79 5.23a.75.75 0 0 1-.02 1.06L8.832 10l3.938 3.71a.75.75 0 1 1-1.04 1.08l-4.5-4.25a.75.75 0 0 1 0-1.08l4.5-4.25a.75.75 0 0 1 1.06.02Z"
+              clip-rule="evenodd"
+            />
+          </svg>
+          <span>Previous</span>
+        </button>
+
+        <span class="page-indicator" aria-live="polite" aria-atomic="true">
+          {{ pageIndicator() }}
+        </span>
+
+        <button
+          type="button"
+          class="nav-button"
+          aria-label="Next slide"
+          [disabled]="!nextEnabled()"
+          (click)="nextPage()"
+        >
+          <span>Next</span>
+          <svg aria-hidden="true" class="nav-icon" viewBox="0 0 20 20" fill="currentColor">
+            <path
+              fill-rule="evenodd"
+              d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </button>
+      </div>
+    </div>
+  `,
+  styles: `
+    .pdf-viewer {
+      display: flex;
+      flex-direction: column;
+      background-color: var(--surface);
+    }
+
+    .pdf-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      background-color: var(--surface-subtle);
+      overflow: hidden;
+    }
+
+    .pdf-canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      width: 100%;
+      height: auto;
+    }
+
+    .pdf-status {
+      position: absolute;
+      margin: 0;
+      padding: 0.75rem 1rem;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    .pdf-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      border-top: 1px solid var(--border);
+      background-color: var(--surface);
+    }
+
+    .nav-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      min-height: 36px;
+      min-width: 44px;
+      padding: 0.375rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background-color: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .nav-button:hover:not(:disabled) {
+      border-color: var(--border-hover);
+      background-color: var(--surface-subtle);
+    }
+
+    .nav-button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .nav-button:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .nav-icon {
+      width: 1rem;
+      height: 1rem;
+      flex-shrink: 0;
+    }
+
+    .page-indicator {
+      font-size: 0.875rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      min-width: 4rem;
+      text-align: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .nav-button {
+        transition: none;
+      }
+    }
+  `,
+})
+export class PdfViewer {
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly pdfLoader = inject(PDF_LOADER);
+
+  readonly pdfUrl = input.required<string>();
+  readonly title = input.required<string>();
+
+  private readonly stageRef = viewChild<ElementRef<HTMLElement>>('stage');
+  private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('slideCanvas');
+
+  protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
+  protected readonly currentPage = signal(1);
+  protected readonly totalPages = signal(0);
+  protected readonly aspectRatio = signal('16 / 9');
+
+  private readonly stageWidth = signal(0);
+  private readonly loadedDocument = signal<PdfDocumentHandle | null>(null);
+  private activeRenderTask: PdfRenderTaskHandle | null = null;
+  private renderGeneration = 0;
+
+  protected readonly previousEnabled = computed(
+    () => this.status() === 'ready' && canGoPrevious(this.currentPage(), this.totalPages()),
+  );
+
+  protected readonly nextEnabled = computed(
+    () => this.status() === 'ready' && canGoNext(this.currentPage(), this.totalPages()),
+  );
+
+  protected readonly pageIndicator = computed(() =>
+    formatPageIndicator(this.currentPage(), this.totalPages()),
+  );
+
+  protected readonly toolbarAriaLabel = computed(() => `${this.title()} slide controls`);
+
+  protected readonly canvasAriaLabel = computed(() => {
+    const total = this.totalPages();
+    if (total <= 0) {
+      return `${this.title()} slide`;
+    }
+    return `${this.title()} — Slide ${this.currentPage()} of ${total}`;
+  });
+
+  constructor() {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+
+    this.destroyRef.onDestroy(() => {
+      this.activeRenderTask?.cancel();
+      const doc = untracked(this.loadedDocument);
+      if (doc) {
+        void doc.destroy();
+      }
+    });
+
+    effect((onCleanup) => {
+      const stage = this.stageRef()?.nativeElement;
+      if (!stage) {
+        return;
+      }
+      this.stageWidth.set(stage.clientWidth);
+      if (typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const observer = new ResizeObserver((entries) => {
+        const width = entries[0]?.contentRect.width ?? stage.clientWidth;
+        if (Math.abs(width - untracked(this.stageWidth)) >= 1) {
+          this.stageWidth.set(width);
+        }
+      });
+      observer.observe(stage);
+      onCleanup(() => observer.disconnect());
+    });
+
+    effect((onCleanup) => {
+      const url = this.pdfUrl();
+      let cancelled = false;
+      this.status.set('loading');
+      this.currentPage.set(1);
+      this.totalPages.set(0);
+
+      const previousDoc = untracked(this.loadedDocument);
+      if (previousDoc) {
+        this.loadedDocument.set(null);
+        void previousDoc.destroy();
+      }
+
+      void this.pdfLoader(url)
+        .then((doc) => {
+          if (cancelled) {
+            void doc.destroy();
+            return;
+          }
+          this.loadedDocument.set(doc);
+          this.totalPages.set(doc.numPages);
+          this.status.set('ready');
+        })
+        .catch(() => {
+          if (!cancelled) {
+            this.status.set('error');
+          }
+        });
+
+      onCleanup(() => {
+        cancelled = true;
+      });
+    });
+
+    effect(() => {
+      const doc = this.loadedDocument();
+      const pageNumber = this.currentPage();
+      const width = this.stageWidth();
+      const canvas = this.canvasRef()?.nativeElement;
+      if (!doc || !canvas) {
+        return;
+      }
+      void this.renderPage(doc, pageNumber, canvas, width);
+    });
+  }
+
+  previousPage(): void {
+    if (!this.previousEnabled()) {
+      return;
+    }
+    this.currentPage.update((page) => getPreviousPage(page, this.totalPages()));
+  }
+
+  nextPage(): void {
+    if (!this.nextEnabled()) {
+      return;
+    }
+    this.currentPage.update((page) => getNextPage(page, this.totalPages()));
+  }
+
+  protected onWindowKeydown(event: KeyboardEvent): void {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    if (isEditableTarget(event.target)) {
+      return;
+    }
+    if (event.key === 'ArrowLeft') {
+      if (this.previousEnabled()) {
+        event.preventDefault();
+        this.previousPage();
+      }
+    } else if (event.key === 'ArrowRight') {
+      if (this.nextEnabled()) {
+        event.preventDefault();
+        this.nextPage();
+      }
+    }
+  }
+
+  private async renderPage(
+    doc: PdfDocumentHandle,
+    pageNumber: number,
+    canvas: HTMLCanvasElement,
+    containerWidth: number,
+  ): Promise<void> {
+    const generation = ++this.renderGeneration;
+    this.activeRenderTask?.cancel();
+    this.activeRenderTask = null;
+
+    try {
+      const page = await doc.getPage(pageNumber);
+      if (generation !== this.renderGeneration) {
+        return;
+      }
+
+      const baseViewport = page.getViewport({ scale: 1 });
+      this.aspectRatio.set(getPageAspectRatio(baseViewport.width, baseViewport.height));
+
+      const targetCssWidth = containerWidth > 0 ? containerWidth : baseViewport.width;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const scale = (targetCssWidth * dpr) / baseViewport.width;
+      const viewport = page.getViewport({ scale });
+
+      canvas.width = Math.max(1, Math.round(viewport.width));
+      canvas.height = Math.max(1, Math.round(viewport.height));
+
+      const renderTask = page.render({ canvas, viewport });
+      this.activeRenderTask = renderTask;
+      await renderTask.promise;
+      if (this.activeRenderTask === renderTask) {
+        this.activeRenderTask = null;
+      }
+    } catch (error) {
+      if (!isCancelledError(error) && generation === this.renderGeneration) {
+        this.status.set('error');
+      }
+    }
+  }
+}

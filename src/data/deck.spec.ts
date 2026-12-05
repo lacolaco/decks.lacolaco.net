@@ -3,6 +3,7 @@ import {
   formatDeckDate,
   getDeckEmbedUrl,
   getDeckPath,
+  getDeckPdfUrl,
   getDeckRouteSegment,
   getDeckThumbnailPath,
   getDeckUrlId,
@@ -29,10 +30,18 @@ describe('deck helpers', () => {
     expect(getDeckUrlId('01M28FQ3C071G50PVT7FV1RPBE')).toBe('7fv1rpbe');
   });
 
-  it('derives route segment, path, and thumbnail path', () => {
+  it('derives route segment, path, pdf url, and thumbnail path', () => {
     expect(getDeckRouteSegment(VALID_DECK)).toBe('why-write-tests-7fv1rpbe');
     expect(getDeckPath(VALID_DECK)).toBe('/why-write-tests-7fv1rpbe');
     expect(getDeckThumbnailPath(VALID_DECK)).toBe('/thumbnails/7fv1rpbe.png');
+    expect(getDeckPdfUrl(VALID_DECK.source)).toBeNull();
+
+    const pdfDeck: Deck = {
+      ...VALID_DECK,
+      source: { kind: 'pdf', file: 'sample-deck.pdf' },
+    };
+    expect(getDeckPdfUrl(pdfDeck.source)).toBe('/pdf/sample-deck.pdf');
+    expect(getDeckThumbnailPath(pdfDeck)).toBe('/pdf/sample-deck.png');
   });
 
   it('derives embed URLs for each source variant', () => {
@@ -83,8 +92,9 @@ describe('deck helpers', () => {
 });
 
 describe('validateDecks', () => {
-  it('passes for the production DECKS data (38 decks)', () => {
-    expect(DECKS).toHaveLength(38);
+  it('passes for the production DECKS data (53 decks)', () => {
+    expect(DECKS).toHaveLength(53);
+    expect(DECKS.filter((d) => d.source.kind === 'pdf')).toHaveLength(15);
     expect(validateDecks(DECKS)).toEqual([]);
   });
 

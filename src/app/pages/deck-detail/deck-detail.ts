@@ -3,14 +3,16 @@ import { DomSanitizer } from '@angular/platform-browser';
 import {
   formatDeckDate,
   getDeckEmbedUrl,
+  getDeckPdfUrl,
   getDeckRouteSegment,
 } from '../../../data/deck';
 import { DECKS } from '../../../data/decks';
 import { SiteHeader } from '../../shared/site-header';
+import { PdfViewer } from './pdf-viewer';
 
 @Component({
   selector: 'deck-detail',
-  imports: [SiteHeader],
+  imports: [SiteHeader, PdfViewer],
   template: `
     <div class="page-shell">
       <deck-site-header />
@@ -20,12 +22,16 @@ import { SiteHeader } from '../../shared/site-header';
             <article class="deck-article">
               <div class="viewer-frame">
                 @if (embedUrl(); as safeUrl) {
-                  <iframe
-                    class="viewer-iframe"
-                    [src]="safeUrl"
-                    [title]="current.title"
-                    allowfullscreen
-                  ></iframe>
+                  <div class="viewer-embed-box">
+                    <iframe
+                      class="viewer-iframe"
+                      [src]="safeUrl"
+                      [title]="current.title"
+                      allowfullscreen
+                    ></iframe>
+                  </div>
+                } @else if (pdfUrl(); as url) {
+                  <deck-pdf-viewer [pdfUrl]="url" [title]="current.title" />
                 }
               </div>
               <header class="deck-header">
@@ -57,7 +63,6 @@ import { SiteHeader } from '../../shared/site-header';
     }
 
     .viewer-frame {
-      aspect-ratio: 16 / 9;
       width: 100%;
       background-color: var(--surface-subtle);
       border: 1px solid var(--border);
@@ -65,7 +70,17 @@ import { SiteHeader } from '../../shared/site-header';
       overflow: hidden;
     }
 
+    /* Google Slides embed places a 36px control bar below the 16:9 slide viewport. */
+    .viewer-embed-box {
+      position: relative;
+      width: 100%;
+      height: 0;
+      padding-top: calc(56.25% + 36px);
+    }
+
     .viewer-iframe {
+      position: absolute;
+      inset: 0;
       display: block;
       width: 100%;
       height: 100%;
@@ -114,5 +129,10 @@ export class DeckDetail {
     }
     const url = getDeckEmbedUrl(current.source);
     return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
+  });
+
+  protected readonly pdfUrl = computed(() => {
+    const current = this.deck();
+    return current ? getDeckPdfUrl(current.source) : null;
   });
 }
