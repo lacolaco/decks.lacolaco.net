@@ -1,0 +1,77 @@
+---
+name: verify-deck
+description: Drive deck.lacolaco.net (the slide-collection web site, Angular prerender on Cloudflare Workers) the way a visitor does and capture proof. Use after changing pages, deck data, the Worker redirect, or build scripts, and after a deploy to check the live site.
+---
+
+# Verify deck.lacolaco.net
+
+The surface is a public web site: a list of decks, one page per deck (Google Slides embed or PDF viewer), and a Worker that redirects other spellings of a deck URL. There is no login and no stored state.
+
+All commands run from the repository root. `C` below stands for `node .claude/skills/verify-deck/control.mjs`. Define it as a shell function first (a variable does not work in zsh):
+
+```sh
+C() { node .claude/skills/verify-deck/control.mjs "$@"; }
+```
+
+## Launch
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build        # needs network: fetches Google Slides thumbnails
+C launch              # starts `cf dev` detached; prints {"ready":true,"pid":…,"url":"http://localhost:<port>"}
+```
+
+- Ready means the list page answers 200 and contains deck cards, not that the port is open. `launch` waits for that, up to 60 seconds.
+- The port is whatever Vite picked (5173, or the next free one). Read it from the output; `C` remembers it in `.verify/instance.json`.
+- One instance per checkout. Use a second worktree for a second instance.
+- The live site needs no launch: pass `--base https://deck.lacolaco.net` to `doctor` and `http`.
+- `https://deck-lacolaco-net.lacolaco.workers.dev` sits behind Cloudflare Access and answers 302 to a login; do not verify there.
+
+## Doctor
+
+```sh
+C doctor                                   # the instance this checkout launched
+C doctor --base https://deck.lacolaco.net  # the live site
+```
+
+Read-only. Exit 0 and `"healthy": true` mean: the process this checkout started is alive (local only), the list answers 200 with the site title, and it has deck cards. Run it first whenever a drive step looks wrong. A local instance serves a copy of the build output taken when `launch` ran: after a rebuild or any change under `dist/`, run `stop` and `launch` again. An unreachable target reports `"healthy": false` with the fetch error.
+
+## Drive
+
+HTTP journeys (list, redirects, PDF files):
+
+```sh
+C http                       # all journeys
+C http --feature redirect    # one of: list, redirect, pdf
+C http --base https://deck.lacolaco.net
+```
+
+Browser journeys (embed, PDF viewer, layout) use the Chrome DevTools MCP tools against the URL from `launch`. Handles:
+
+| Element | Handle |
+| --- | --- |
+| Deck card | link inside the list; its accessible name contains the deck title |
+| Deck title, date | `h1.deck-title`, `time.deck-date` |
+| Google Slides embed | `iframe` whose `src` starts with `https://docs.google.com/presentation/` |
+| PDF slide | `canvas` with role `img`, name `<title> — Slide <n> of <N>` once loaded |
+| PDF controls | buttons `Previous slide`, `Next slide`; page indicator `<n> / <N>` with `aria-live="polite"`. The toolbar (`<title> slide controls`) does not appear in the accessibility snapshot; find the buttons by name |
+
+Recipes per feature are in `features/`. Read `features/README.md` first.
+
+## Evidence
+
+- `C http` writes one JSON file per journey to `.verify/evidence/` with every check, its observed status, headers and result, and prints the path. Exit code is 0 only when every check passed.
+- Browser proof: an accessibility snapshot and a screenshot before the action and after it, saved under `.verify/evidence/` with the feature ID in the file name, plus the console messages. If the browser tool refuses to write a screenshot there (the checkout is outside its workspace roots), save it to a path the tool accepts and move the file into `.verify/evidence/`.
+- Standards: drive real URLs and real controls, never component methods. Record the action and the resulting state. A redirect proof includes the status and the `Location` header, not only the final page. A PDF proof shows the page indicator changing, not only a rendered canvas.
+
+## Cleanup
+
+```sh
+C stop    # kills only the process group `launch` started, waits until it is gone, removes instance.json and the log
+```
+
+`.verify/evidence/` survives `stop`. `.verify/` is git-ignored. Run `stop` after a failed attempt as well.
+
+## Helpers
+
+- `control.mjs`: `launch`, `doctor`, `http`, `stop` as shown above. Journeys live in its `journeys` object; add a journey there and a file in `features/` together.

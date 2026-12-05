@@ -1,0 +1,255 @@
+#!/usr/bin/env node
+// Launches, checks, drives and stops a deck.lacolaco.net instance for verification.
+// Usage: node .claude/skills/verify-deck/control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <id>]
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '../../..');
+const runDir = join(root, '.verify');
+const statePath = join(runDir, 'instance.json');
+const logPath = join(runDir, 'cf-dev.log');
+const evidenceDir = join(runDir, 'evidence');
+
+const args = process.argv.slice(2);
+const command = args[0];
+const option = (name) => {
+  const index = args.indexOf(`--${name}`);
+  return index === -1 ? undefined : args[index + 1];
+};
+
+function readState() {
+  return existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : undefined;
+}
+
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function baseUrl() {
+  const base = option('base') ?? readState()?.url;
+  if (!base) {
+    throw new Error('No instance: run `launch` first or pass --base <url>.');
+  }
+  return base.replace(/\/$/, '');
+}
+
+// The start time tells a recorded pid apart from an unrelated process that reused it.
+function startTime(pid) {
+  try {
+    return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], {
+      encoding: 'utf8',
+      // A fixed locale keeps the value comparable between the launch and stop shells.
+      env: { ...process.env, LC_ALL: 'C' },
+    }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
+function isOurs(state) {
+  return isAlive(state.pid) && startTime(state.pid) === state.started;
+}
+
+async function get(base, path) {
+  let response;
+  try {
+    response = await fetch(base + path, { redirect: 'manual' });
+  } catch (error) {
+    return { path, status: 0, location: null, contentType: null, body: undefined, error: error.cause?.code ?? error.cause?.errors?.[0]?.code ?? String(error.cause ?? error) };
+  }
+  return {
+    path,
+    status: response.status,
+    location: response.headers.get('location'),
+    contentType: response.headers.get('content-type'),
+    body: response.headers.get('content-type')?.includes('text/html') ? await response.text() : undefined,
+  };
+}
+
+function deckLinks(html) {
+  return [...new Set([...html.matchAll(/href="(\/[a-z0-9-]+-[0-9a-z]{8})"/g)].map((match) => match[1]))];
+}
+
+async function launch() {
+  const state = readState();
+  if (state && isOurs(state)) {
+    throw new Error(`An instance from this checkout already runs at ${state.url} (pid ${state.pid}). Run \`stop\` first.`);
+  }
+  if (!existsSync(join(root, 'dist/deck.lacolaco.net/browser/index.html'))) {
+    throw new Error('No build output: run `pnpm install --frozen-lockfile && pnpm run build` first.');
+  }
+  mkdirSync(runDir, { recursive: true });
+  writeFileSync(logPath, '');
+  const log = openSync(logPath, 'a');
+  const child = spawn('pnpm', ['exec', 'cf', 'dev'], { cwd: root, detached: true, stdio: ['ignore', log, log] });
+  child.unref();
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    const match = readFileSync(logPath, 'utf8').match(/Local:\s+(http:\/\/localhost:\d+)\//);
+    if (match) {
+      const url = match[1];
+      const home = await get(url, '/').catch(() => undefined);
+      if (home?.status === 200 && deckLinks(home.body ?? '').length > 0) {
+        writeFileSync(statePath, JSON.stringify({ pid: child.pid, started: startTime(child.pid), url }, null, 2));
+        console.log(JSON.stringify({ ready: true, pid: child.pid, url }));
+        return;
+      }
+    }
+    if (!isAlive(child.pid)) {
+      throw new Error(`cf dev exited before it was ready. Log: ${logPath}`);
+    }
+    await new Promise((done) => setTimeout(done, 500));
+  }
+  process.kill(-child.pid);
+  throw new Error(`cf dev was not ready within 60s. Log: ${logPath}`);
+}
+
+async function doctor() {
+  const base = baseUrl();
+  const state = readState();
+  const local = !option('base');
+  const home = await get(base, '/');
+  const report = {
+    base,
+    owned: local ? Boolean(state && isOurs(state)) : 'remote (not owned)',
+    homeStatus: home.status,
+    ...(home.error ? { error: home.error } : {}),
+    siteTitle: /deck\.lacolaco\.net/.test(home.body ?? ''),
+    decks: deckLinks(home.body ?? '').length,
+  };
+  const healthy = report.owned !== false && report.homeStatus === 200 && report.siteTitle && report.decks > 0;
+  console.log(JSON.stringify({ healthy, ...report }, null, 2));
+  process.exitCode = healthy ? 0 : 1;
+}
+
+const journeys = {
+  // Every card on the list opens a deck page and shows a thumbnail image.
+  async list(base, check) {
+    const home = await get(base, '/');
+    check('list page responds 200', home.status === 200, home);
+    const links = deckLinks(home.body ?? '');
+    check('list has deck cards', links.length > 0, { count: links.length });
+    const thumbnails = [...new Set([...(home.body ?? '').matchAll(/<img[^>]+src="([^"]+)"/g)].map((match) => match[1]))];
+    check('every card has a thumbnail', thumbnails.length === links.length, {
+      cards: links.length,
+      thumbnails: thumbnails.length,
+    });
+    for (const path of links) {
+      const page = await get(base, path);
+      check(`deck page ${path} responds 200`, page.status === 200, { status: page.status });
+    }
+    for (const path of thumbnails) {
+      const image = await get(base, path);
+      check(`thumbnail ${path} is an image`, image.status === 200 && Boolean(image.contentType?.startsWith('image/')), {
+        status: image.status,
+        contentType: image.contentType,
+      });
+    }
+  },
+  // A deck is identified by the 8-character ID alone; other spellings redirect permanently.
+  async redirect(base, check) {
+    const home = await get(base, '/');
+    const canonical = deckLinks(home.body ?? '')[0];
+    check('a deck exists to redirect to', Boolean(canonical), { status: home.status, error: home.error });
+    if (!canonical) {
+      return;
+    }
+    const id = canonical.slice(-8);
+    const expectRedirect = async (label, path) => {
+      const response = await get(base, path);
+      const target = response.location ? new URL(response.location, base).pathname : undefined;
+      check(`${label} ${path} redirects 308 to ${canonical}`, response.status === 308 && target === canonical, {
+        status: response.status,
+        location: response.location,
+      });
+    };
+    await expectRedirect('wrong slug', `/wrong-slug-${id}`);
+    await expectRedirect('ID only', `/${id}`);
+    await expectRedirect('uppercase ID', `/WRONG-SLUG-${id.toUpperCase()}`);
+    const missing = await get(base, '/no-such-deck-zzzzzzzz');
+    check('unknown ID responds 404', missing.status === 404, { status: missing.status });
+    const bareSlug = await get(base, canonical.slice(0, -9));
+    check('slug without ID responds 404', bareSlug.status === 404, { status: bareSlug.status });
+  },
+  // Every PDF deck's file is served as a PDF. A PDF deck's card thumbnail is /pdf/<stem>.png and its
+  // viewer loads /pdf/<stem>.pdf (getDeckThumbnailPath and the viewer source in src/data/deck.ts).
+  async pdf(base, check) {
+    const home = await get(base, '/');
+    const files = [...new Set([...(home.body ?? '').matchAll(/<img[^>]+src="(\/pdf\/[^"]+)\.png"/g)].map((match) => `${match[1]}.pdf`))];
+    check('the list has PDF decks', files.length > 0, { count: files.length });
+    for (const path of files) {
+      const file = await get(base, path);
+      check(`${path} is served as a PDF`, file.status === 200 && file.contentType === 'application/pdf', {
+        status: file.status,
+        contentType: file.contentType,
+      });
+    }
+  },
+};
+
+async function http() {
+  const base = baseUrl();
+  const selected = option('feature') ? [option('feature')] : Object.keys(journeys);
+  mkdirSync(evidenceDir, { recursive: true });
+  let failed = 0;
+  for (const feature of selected) {
+    if (!journeys[feature]) {
+      throw new Error(`Unknown feature "${feature}". Known: ${Object.keys(journeys).join(', ')}`);
+    }
+    const checks = [];
+    const check = (name, pass, observed) => {
+      const { body: _body, ...rest } = observed ?? {};
+      checks.push({ name, pass, observed: rest });
+    };
+    await journeys[feature](base, check);
+    const failures = checks.filter((entry) => !entry.pass);
+    failed += failures.length;
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const file = join(evidenceDir, `${stamp}-${feature}.json`);
+    writeFileSync(file, JSON.stringify({ feature, base, checks }, null, 2));
+    console.log(`${failures.length === 0 ? 'PASS' : 'FAIL'} ${feature}: ${checks.length - failures.length}/${checks.length} checks, evidence ${file}`);
+    for (const failure of failures) {
+      console.log(`  FAILED ${failure.name} ${JSON.stringify(failure.observed)}`);
+    }
+  }
+  process.exitCode = failed === 0 ? 0 : 1;
+}
+
+async function stop() {
+  const state = readState();
+  if (!state) {
+    console.log('No instance recorded.');
+    return;
+  }
+  const groupAlive = () => isAlive(-state.pid);
+  // A live leader with another start time is an unrelated process that reused the pid: leave it alone.
+  const reused = isAlive(state.pid) && startTime(state.pid) !== state.started;
+  if (!reused && groupAlive()) {
+    process.kill(-state.pid, 'SIGTERM');
+    const deadline = Date.now() + 10_000;
+    while (groupAlive() && Date.now() < deadline) {
+      await new Promise((done) => setTimeout(done, 200));
+    }
+    if (groupAlive()) {
+      process.kill(-state.pid, 'SIGKILL');
+    }
+  }
+  rmSync(statePath);
+  rmSync(logPath, { force: true });
+  console.log(`${reused ? 'Recorded pid was reused by another process; nothing killed' : `Stopped pid ${state.pid}`}. Evidence kept in ${evidenceDir}`);
+}
+
+const commands = { launch, doctor, http, stop };
+if (!commands[command]) {
+  console.error('Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf>]');
+  process.exit(2);
+}
+await commands[command]();
+// Unread response bodies keep sockets open; exit explicitly with the code the command set.
+process.exit(process.exitCode ?? 0);

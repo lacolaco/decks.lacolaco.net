@@ -1,0 +1,24 @@
+# deck.lacolaco.net verification map
+
+The maintained source for verifying what a visitor can do. Read this, then the matching feature file. `C` is the shell function defined in `SKILL.md`.
+
+## Baseline preconditions
+
+- A local instance from `C launch`, or the live site through `--base https://deck.lacolaco.net`.
+- `C doctor` reports `"healthy": true`.
+- Decks come from `src/data/decks.ts`; there is no seed step.
+
+## Features
+
+| ID | File | Driven by |
+| --- | --- | --- |
+| `list` | [deck-list.md](deck-list.md) | `C http --feature list`, browser for layout |
+| `redirect` | [deck-url.md](deck-url.md) | `C http --feature redirect` |
+| `embed` | [google-slides-deck.md](google-slides-deck.md) | browser |
+| `pdf` | [pdf-deck.md](pdf-deck.md) | `C http --feature pdf`, browser for the viewer |
+
+## Proof and skip reporting
+
+- Record the feature ID and the base URL with every artifact.
+- A proof of one feature that has both an HTTP and a browser part is incomplete with only one of them.
+- Report a step that could not run with the command tried and the unmet precondition.
