@@ -11,6 +11,8 @@ export interface Deck {
   source: DeckSource;
 }
 
+export const SITE_ORIGIN = 'https://deck.lacolaco.net';
+
 const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ISO_8601_JST_PATTERN = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\+09:00$/;
@@ -27,6 +29,10 @@ export function getDeckRouteSegment(deck: Pick<Deck, 'slug' | 'id'>): string {
 
 export function getDeckPath(deck: Pick<Deck, 'slug' | 'id'>): string {
   return `/${getDeckRouteSegment(deck)}`;
+}
+
+export function getDeckCanonicalUrl(deck: Pick<Deck, 'slug' | 'id'>): string {
+  return `${SITE_ORIGIN}${getDeckPath(deck)}`;
 }
 
 export function getDeckEmbedUrl(source: DeckSource): string | null {

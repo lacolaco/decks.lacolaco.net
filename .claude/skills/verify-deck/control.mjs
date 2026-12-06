@@ -63,17 +63,33 @@ async function get(base, path) {
   } catch (error) {
     return { path, status: 0, location: null, contentType: null, body: undefined, error: error.cause?.code ?? error.cause?.errors?.[0]?.code ?? String(error.cause ?? error) };
   }
+  const contentType = response.headers.get('content-type');
+  const isText = contentType ? /^(text\/|application\/xml\b)/i.test(contentType) : false;
   return {
     path,
     status: response.status,
     location: response.headers.get('location'),
-    contentType: response.headers.get('content-type'),
-    body: response.headers.get('content-type')?.includes('text/html') ? await response.text() : undefined,
+    contentType,
+    body: isText ? await response.text() : undefined,
   };
 }
 
 function deckLinks(html) {
   return [...new Set([...html.matchAll(/href="(\/[a-z0-9-]+-[0-9a-z]{8})"/g)].map((match) => match[1]))];
+}
+
+function canonicalLinks(html) {
+  const hrefs = [];
+  for (const match of html.matchAll(/<link\b([^>]*)>/gi)) {
+    const attrs = match[1];
+    if (/\brel=["']canonical["']/i.test(attrs)) {
+      const href = attrs.match(/\bhref=["']([^"']*)["']/i)?.[1];
+      if (href !== undefined) {
+        hrefs.push(href);
+      }
+    }
+  }
+  return hrefs;
 }
 
 async function launch() {
@@ -191,6 +207,62 @@ const journeys = {
       });
     }
   },
+  // Search engines discover every page via robots.txt, sitemap.xml and canonical link elements.
+  async seo(base, check) {
+    const origin = 'https://deck.lacolaco.net';
+    const home = await get(base, '/');
+    const homeCanonicals = canonicalLinks(home.body ?? '');
+    check('list page responds 200', home.status === 200, { status: home.status });
+    check(
+      'list page has canonical link to root',
+      homeCanonicals.length === 1 && homeCanonicals[0] === `${origin}/`,
+      { canonicals: homeCanonicals },
+    );
+
+    const links = deckLinks(home.body ?? '');
+    const firstDeckPath = links[0];
+    check('a deck exists to check canonical link', Boolean(firstDeckPath), { count: links.length });
+    if (firstDeckPath) {
+      const deckPage = await get(base, firstDeckPath);
+      const deckCanonicals = canonicalLinks(deckPage.body ?? '');
+      check(`deck page ${firstDeckPath} responds 200`, deckPage.status === 200, {
+        status: deckPage.status,
+      });
+      check(
+        `deck page ${firstDeckPath} has canonical link`,
+        deckCanonicals.length === 1 && deckCanonicals[0] === `${origin}${firstDeckPath}`,
+        { canonicals: deckCanonicals },
+      );
+    }
+
+    const sitemap = await get(base, '/sitemap.xml');
+    const sitemapBody = sitemap.body ?? '';
+    check('/sitemap.xml responds 200', sitemap.status === 200, {
+      status: sitemap.status,
+      contentType: sitemap.contentType,
+    });
+    check('/sitemap.xml lists root URL', sitemapBody.includes(`<loc>${origin}/</loc>`), {
+      hasRoot: sitemapBody.includes(`<loc>${origin}/</loc>`),
+    });
+    const missingFromSitemap = links.filter(
+      (path) => !sitemapBody.includes(`<loc>${origin}${path}</loc>`),
+    );
+    check(
+      '/sitemap.xml contains every deck URL',
+      links.length > 0 && missingFromSitemap.length === 0,
+      { expected: links.length, missing: missingFromSitemap },
+    );
+
+    const robots = await get(base, '/robots.txt');
+    const robotsBody = robots.body ?? '';
+    check('/robots.txt responds 200', robots.status === 200, {
+      status: robots.status,
+      contentType: robots.contentType,
+    });
+    check('/robots.txt declares Sitemap', robotsBody.includes(`Sitemap: ${origin}/sitemap.xml`), {
+      lines: robotsBody.trim().split(/\r?\n/),
+    });
+  },
 };
 
 async function http() {
@@ -247,7 +319,7 @@ async function stop() {
 
 const commands = { launch, doctor, http, stop };
 if (!commands[command]) {
-  console.error('Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf>]');
+  console.error('Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo>]');
   process.exit(2);
 }
 await commands[command]();
