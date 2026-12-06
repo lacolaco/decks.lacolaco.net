@@ -1,5 +1,5 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, effect, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   formatDeckDate,
@@ -11,6 +11,8 @@ import {
 import { searchDecks } from '../../../data/deck-search';
 import { DECKS } from '../../../data/decks';
 import { SiteHeader } from '../../shared/site-header';
+
+const ANNOUNCE_DELAY_MS = 250;
 
 interface DeckCardView {
   id: string;
@@ -40,7 +42,7 @@ interface DeckCardView {
               (input)="onQueryInput($event)"
             />
             <p class="search-status" role="status">
-              {{ visibleCards().length === 1 ? '1 deck' : visibleCards().length + ' decks' }}
+              {{ announcedCount() === 1 ? '1 deck' : announcedCount() + ' decks' }}
             </p>
           </div>
           @if (visibleCards().length === 0) {
@@ -200,4 +202,19 @@ export class DeckList {
     })),
   );
   protected readonly visibleCards = computed(() => searchDecks(this.cards(), this.query()));
+
+  /** The count the live region announces: settles after typing pauses so a screen reader speaks it once. */
+  protected readonly announcedCount = signal(this.visibleCards().length);
+
+  constructor() {
+    effect((onCleanup) => {
+      const count = this.visibleCards().length;
+      const timer = setTimeout(() => {
+        this.announcedCount.set(count);
+      }, ANNOUNCE_DELAY_MS);
+      onCleanup(() => {
+        clearTimeout(timer);
+      });
+    });
+  }
 }

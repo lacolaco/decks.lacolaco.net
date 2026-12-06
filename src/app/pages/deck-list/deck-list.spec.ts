@@ -60,6 +60,8 @@ describe('DeckList', () => {
       input.value = value;
       input.dispatchEvent(new Event('input'));
       await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await fixture.whenStable();
     };
 
     await type('anguler');
@@ -78,5 +80,44 @@ describe('DeckList', () => {
     await type('');
     expect(element.querySelectorAll('a.deck-card')).toHaveLength(total);
     expect(element.querySelector('.no-results')).toBeNull();
+  });
+
+  it('settles the announced count 250ms after the last input while the cards filter at once', async () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = TestBed.createComponent(DeckList);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      const input = element.querySelector<HTMLInputElement>('input[type="search"]');
+      const status = element.querySelector('[role="status"]');
+      if (!input || !status) {
+        throw new Error('search input or status region missing');
+      }
+      const total = DECKS.length;
+      const observer = new MutationObserver(() => undefined);
+      observer.observe(status, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+
+      for (const value of ['s', 'st', 'sta', 'stat', 'state']) {
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        await vi.advanceTimersByTimeAsync(100);
+        fixture.detectChanges();
+      }
+      const shown = element.querySelectorAll('a.deck-card').length;
+      expect(shown).toBeLessThan(total);
+      expect(status.textContent.trim()).toBe(`${total} decks`);
+
+      await vi.advanceTimersByTimeAsync(150);
+      fixture.detectChanges();
+      expect(status.textContent.trim()).toBe(`${shown} decks`);
+      expect(observer.takeRecords()).toHaveLength(1);
+      observer.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

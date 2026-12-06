@@ -48,6 +48,18 @@ await page.addInitScript(() => {
 
 const titles = () => page.locator('a.deck-card h2').allTextContents();
 const status = () => page.getByRole('status').textContent();
+const countText = (n) => (n === 1 ? '1 deck' : `${n} decks`);
+// The announced count settles ~250ms after the last input, so wait for it instead of sleeping.
+async function settledStatus(n) {
+  await page
+    .waitForFunction(
+      (want) => document.querySelector('[role=status]')?.textContent.trim() === want,
+      countText(n),
+      { timeout: 2000 },
+    )
+    .catch(() => undefined);
+  return (await status()).trim();
+}
 const shot = async (name) => {
   if (shots) {
     await page.screenshot({ path: join(shots, `search-${name}-${width}.png`), fullPage: true });
@@ -75,7 +87,7 @@ try {
   });
   const all = await titles();
   check('an empty query shows every deck', all.length > 0, { count: all.length });
-  check('the count is announced', (await status()).trim() === `${all.length} decks`, {
+  check('the count is announced', (await settledStatus(all.length)) === `${all.length} decks`, {
     status: await status(),
   });
   await shot('empty');
@@ -94,20 +106,32 @@ try {
   });
   check(
     'the announced count follows the cards',
-    (await status()).trim() === `${(await titles()).length} decks` ||
-      ((await titles()).length === 1 && (await status()).trim() === '1 deck'),
+    (await settledStatus((await titles()).length)) === countText((await titles()).length),
     { status: await status(), cards: (await titles()).length },
   );
   await shot('match');
 
   await type(input, 'anguler', async () => (await titles()).length !== all.length);
   const typo = await titles();
+  check('a typo still finds decks', typo.length > 0 && typo.length < all.length, { shown: typo });
+  await shot('typo');
+
+  // Ordering: `signals` is a substring of two titles and one edit away from a newer one ("Signalと…").
+  // Titles holding it come first, whatever their date; the expectation comes from the page's own titles.
+  const orderQuery = 'signals';
+  const exactTitles = all.filter((t) => t.toLowerCase().includes(orderQuery));
+  await type(input, orderQuery, async () => (await titles()).length !== all.length);
+  const ordered = await titles();
+  const isExact = (t) => t.toLowerCase().includes(orderQuery);
+  const lastExact = ordered.findLastIndex(isExact);
+  const firstApprox = ordered.findIndex((t) => !isExact(t));
   check(
-    'a typo still finds decks, and exact matches of the right spelling come first',
-    typo.length > 0 &&
-      typo.length < all.length &&
-      typo.slice(0, 3).every((t) => /angular/i.test(t)),
-    { shown: typo },
+    'exact matches come before approximate ones',
+    exactTitles.length > 0 &&
+      firstApprox !== -1 &&
+      ordered.filter(isExact).length === exactTitles.length &&
+      lastExact < firstApprox,
+    { exactTitles, shown: ordered },
   );
   await shot('typo');
 
@@ -120,7 +144,7 @@ try {
     await page.getByText('No decks match your search.').isVisible(),
     {},
   );
-  check('zero results are announced', (await status()).trim() === '0 decks', {
+  check('zero results are announced', (await settledStatus(0)) === '0 decks', {
     status: await status(),
   });
   await shot('no-match');
