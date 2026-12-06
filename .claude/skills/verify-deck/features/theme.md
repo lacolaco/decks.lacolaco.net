@@ -20,12 +20,12 @@ A stored preference `'light' | 'dark'` in `localStorage` key `theme`, or none. T
 ## Driving it with control.mjs and Chrome
 
 - **HTTP.** `C http --feature theme`.
-- **Browser.** `node .claude/skills/verify-deck/browser-theme.mjs` (needs a running instance or `--base`, and Google Chrome). It emulates `colorScheme`, reads the body background at first paint, clicks the toggle on the list, a Google Slides deck page, a PDF deck page and an unknown URL (404 page), and records console messages, page errors and `securitypolicyviolation` events of the site's own origin. Evidence: `.verify/evidence/<stamp>-browser-theme.json`.
+- **Browser.** `node .claude/skills/verify-deck/browser-theme.mjs` (needs a running instance or `--base`, and Google Chrome). It emulates `colorScheme`, reads the body background at first paint, checks that the toggle shows only the moon in light and only the sun in dark, clicks the toggle on the list, a Google Slides deck page, a PDF deck page and an unknown URL (404 page), and records console messages, page errors and `securitypolicyviolation` events of the site's own origin. Evidence: `.verify/evidence/<stamp>-browser-theme.json`.
 
 ## Gotchas
 
 - The hash covers the exact text of the script in `src/index.html`, whitespace included; prettier formatting is part of it. After editing the script, rebuild and copy the hash that the `security` journey reports into both CSP lists.
-- The prerendered page cannot know the theme, so the toggle is server-rendered as `aria-pressed="false"` with a constant icon and label; hydration only updates the attribute. Do not render different elements per theme, or hydration will mismatch.
+- The prerendered page cannot know the theme, so the toggle is server-rendered as `aria-pressed="false"` with both icons (moon and sun) and a constant label; hydration only updates the attribute, and CSS in `src/styles.css` shows the moon in the light theme and the sun in the dark theme. Do not render different elements per theme, or hydration will mismatch.
 - The Google Slides embed is third-party and keeps its own light chrome in a dark page; PDF slides are rendered white. Both are left as they are.
 - `light-dark()` needs a browser from 2024 or later; older ones drop the declaration and show no colours.
 - jsdom has no `matchMedia`; `src/test-setup.ts` stubs a light OS for every spec, and specs that need a dark OS stub their own.

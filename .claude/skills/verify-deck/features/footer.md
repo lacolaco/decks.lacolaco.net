@@ -1,0 +1,26 @@
+# Footer
+
+Every page ends with one `<footer>` holding the copyright, and the header of every page has an icon link to the feed. The list page also says what the site is in one line under the header.
+
+## Sub-features
+
+- `footer-landmark` the list, every deck page and the not-found page each contain exactly one `<footer>`, as the last child of `.page-shell`, so it sits at the bottom of the viewport on short pages.
+- `footer-items` the footer holds only the copyright `© lacolaco` and no links.
+- `footer-feed` the header has one icon link to `/feed.xml` (`aria-label="Feed"`, a plain `href`, not a router link) at the right, left of the theme toggle.
+- `footer-description` the list page shows `p.site-description` (the `LIST_DESCRIPTION` text, `lacolacoの発表資料置き場`) under the header and above the search box. It is a paragraph, not a heading.
+
+## How to get to it (user POV)
+
+- Choose the feed icon in the header of `/`, a deck page and an unknown URL; scroll to the bottom for the footer.
+
+## Driving it with control.mjs
+
+- **HTTP.** Run `C http --feature footer`. It requires one footer per page with the copyright and no links, one header link to `/feed.xml` labelled `Feed`, `/feed.xml` answering 200 with an XML content type (the site serves `application/xml`) and an Atom body, and the description in the list body.
+- **Browser.** Screenshot the top and bottom of the list, the bottom of a deck page and the not-found page at 1280px and 375px in both schemes; run axe-core on each (0 violations). On the 404 page the footer touches the bottom of the viewport.
+
+## Gotchas
+
+- The copyright has no year on purpose: a build-time year goes stale in a static site.
+- The feed link and the theme toggle share one box style (32px, `--border-control`); `.header-actions` carries the negative margin that keeps the header height.
+- Header icons are Lucide SVGs (ISC) copied into `src/app/shared/site-header.ts`; take a new icon from the same set.
+- The description line pushes the first card down by one text line; the first four cards keep `priority`.

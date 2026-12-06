@@ -73,6 +73,20 @@ const bodyBackground = (page) =>
   page.evaluate(() => window.getComputedStyle(document.body).backgroundColor);
 const stored = (page) => page.evaluate(() => window.localStorage.getItem('theme'));
 
+// The toggle shows the moon while light is effective and the sun while dark is effective, never both.
+const visibleIcons = (page) =>
+  page.evaluate(() =>
+    ['moon', 'sun'].filter(
+      (name) => document.querySelector(`.theme-toggle .icon-${name}`)?.getClientRects().length,
+    ),
+  );
+const checkIcon = async (page, label, expected) => {
+  const icons = await visibleIcons(page);
+  check(`${label}: the toggle shows only the ${expected} icon`, icons.join() === expected, {
+    icons,
+  });
+};
+
 // Hydration finished once the toggle's pressed state reflects the effective theme.
 // A toggle that never reaches the state is recorded as a failed check, not a crash.
 const settled = (page, pressed) =>
@@ -101,6 +115,7 @@ try {
       paint,
     );
     await settled(page, pressed);
+    await checkIcon(page, `${scheme} OS, empty storage`, pressed ? 'sun' : 'moon');
     check(
       `${scheme} OS, empty storage: toggle reads aria-pressed=${pressed} and nothing is stored`,
       (await stored(page)) === null,
@@ -119,6 +134,7 @@ try {
   check('click in a dark OS switches to light', (await bodyBackground(page)) === LIGHT_BG, {
     background: await bodyBackground(page),
   });
+  await checkIcon(page, 'after a click in a dark OS', 'moon');
   check('click stores the choice under `theme`', (await stored(page)) === 'light', {
     stored: await stored(page),
   });
@@ -130,6 +146,7 @@ try {
     reloaded.background === LIGHT_BG && reloaded.dataTheme === 'light',
     reloaded,
   );
+  await checkIcon(page, 'after a reload with stored light in a dark OS, before hydration', 'moon');
   await settled(page, false);
 
   const decks = await page
@@ -153,6 +170,7 @@ try {
     await settled(page, false);
     await toggleOf(page).click();
     await settled(page, true);
+    await checkIcon(page, `${label} switched to dark`, 'sun');
     check(
       `${label}: toggle switches to dark and stores it`,
       (await bodyBackground(page)) === DARK_BG && (await stored(page)) === 'dark',

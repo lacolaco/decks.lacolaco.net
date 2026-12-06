@@ -747,6 +747,53 @@ const journeys = {
       );
     }
   },
+  // Every page ends with one footer holding the copyright only; the header links to the feed; the list page describes the site.
+  async footer(base, check) {
+    const home = await get(base, '/');
+    const cards = deckLinks(home.body ?? '');
+    check('the list has deck cards', cards.length > 0, { status: home.status });
+    const pages = [
+      ['list page', home],
+      ['deck page', cards.length > 0 ? await get(base, cards[0]) : undefined],
+      ['unknown URL', await get(base, '/no-such-page')],
+    ];
+    for (const [label, page] of pages) {
+      const html = page?.body ?? '';
+      const footers = [...html.matchAll(/<footer\b[^>]*>([\s\S]*?)<\/footer>/gi)].map((m) => m[1]);
+      check(`${label} has exactly one footer`, footers.length === 1, { footers: footers.length });
+      check(`${label} footer has no links`, !/<a\b/i.test(footers[0] ?? ''), {});
+      const header = html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/i)?.[1] ?? '';
+      const feedLinks = [...header.matchAll(/<a\b([^>]*)>/gi)].filter((m) =>
+        /\bhref="\/feed\.xml"/.test(m[1]),
+      );
+      check(
+        `${label} header has one link to /feed.xml labelled Feed`,
+        feedLinks.length === 1 && /\baria-label="Feed"/.test(feedLinks[0][1]),
+        { feedLinks: feedLinks.length },
+      );
+      check(
+        `${label} footer has the copyright`,
+        /<small\b[^>]*>\s*©\s*lacolaco\s*<\/small>/.test(footers[0] ?? ''),
+        {},
+      );
+    }
+    const feed = await get(base, '/feed.xml');
+    check(
+      '/feed.xml answers 200 with an XML content type and an Atom body',
+      feed.status === 200 &&
+        /xml/i.test(feed.contentType ?? '') &&
+        /<feed\s[^>]*xmlns="http:\/\/www\.w3\.org\/2005\/Atom"/.test(feed.body ?? ''),
+      { status: feed.status, contentType: feed.contentType },
+    );
+    const description = (home.body ?? '').match(
+      /<p\b[^>]*class="[^"]*\bsite-description\b[^"]*"[^>]*>([\s\S]*?)<\/p>/i,
+    )?.[1];
+    check(
+      'the list page shows the site description in the body',
+      description?.trim() === 'lacolacoの発表資料置き場',
+      { description },
+    );
+  },
   // Pasting a URL into a social network or chat shows a card: the Open Graph and Twitter tags of every page.
   async social(base, check) {
     const origin = 'https://deck.lacolaco.net';
@@ -1090,7 +1137,7 @@ async function stop() {
 const commands = { launch, doctor, http, stop };
 if (!commands[command]) {
   console.error(
-    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed|brand|social|notfound|theme>]',
+    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed|brand|footer|social|notfound|theme>]',
   );
   process.exit(2);
 }
