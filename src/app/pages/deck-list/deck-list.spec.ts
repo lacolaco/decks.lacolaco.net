@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { formatDeckDate, getDeckThumbnailPath, sortDecksNewestFirst } from '../../../data/deck';
 import { DECKS } from '../../../data/decks';
+import { LIST_DESCRIPTION } from '../../social-tags';
 import { DeckList } from './deck-list';
 
 describe('DeckList', () => {
@@ -40,6 +41,21 @@ describe('DeckList', () => {
     );
     const lastImg = lastCard.querySelector('img');
     expect(lastImg?.getAttribute('src')).toBe(getDeckThumbnailPath(last));
+  });
+
+  it('shows the site description as a paragraph under the header, before the search box', async () => {
+    const fixture = TestBed.createComponent(DeckList);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const description = element.querySelector('p.site-description');
+
+    expect(description?.textContent.trim()).toBe(LIST_DESCRIPTION);
+    const search = element.querySelector('.search');
+    expect(
+      description &&
+        search &&
+        description.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('filters the cards as the visitor types and announces the count', async () => {

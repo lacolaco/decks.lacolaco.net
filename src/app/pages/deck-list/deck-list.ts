@@ -10,7 +10,9 @@ import {
 } from '../../../data/deck';
 import { searchDecks } from '../../../data/deck-search';
 import { DECKS } from '../../../data/decks';
+import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
+import { LIST_DESCRIPTION } from '../../social-tags';
 
 const ANNOUNCE_DELAY_MS = 250;
 
@@ -25,12 +27,13 @@ interface DeckCardView {
 
 @Component({
   selector: 'deck-list',
-  imports: [NgOptimizedImage, RouterLink, SiteHeader],
+  imports: [NgOptimizedImage, RouterLink, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
       <deck-site-header [isHome]="true" />
       <main class="main">
         <div class="container">
+          <p class="site-description">{{ description }}</p>
           <div class="search">
             <label class="search-label" for="deck-search">Search decks by title</label>
             <input
@@ -73,12 +76,19 @@ interface DeckCardView {
           </ul>
         </div>
       </main>
+      <deck-site-footer />
     </div>
   `,
   styles: `
     .main {
       flex: 1;
       padding-block: clamp(1.5rem, 3vw, 2.5rem);
+    }
+
+    .site-description {
+      margin: 0 0 1rem;
+      font-size: 0.875rem;
+      color: var(--text-muted);
     }
 
     .search {
@@ -185,6 +195,7 @@ interface DeckCardView {
   `,
 })
 export class DeckList {
+  protected readonly description = LIST_DESCRIPTION;
   protected readonly query = signal('');
 
   protected onQueryInput(event: Event): void {

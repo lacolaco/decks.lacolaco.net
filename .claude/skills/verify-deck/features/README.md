@@ -22,6 +22,7 @@ The maintained source for verifying what a visitor can do. Read this, then the m
 | `security` | [security.md](security.md)                     | `C http --feature security`, browser for embeds           |
 | `feed`     | [feed.md](feed.md)                             | `C http --feature feed`                                   |
 | `brand`    | [brand.md](brand.md)                           | `C http --feature brand`, browser for the icon            |
+| `footer`   | [footer.md](footer.md)                         | `C http --feature footer`, browser for layout             |
 | `social`   | [social.md](social.md)                         | `C http --feature social`                                 |
 | `notfound` | [notfound.md](notfound.md)                     | `C http --feature notfound`, browser for the client route |
 | `theme`    | [theme.md](theme.md)                           | `C http --feature theme`, `browser-theme.mjs`             |

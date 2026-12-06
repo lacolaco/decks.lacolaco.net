@@ -7,12 +7,13 @@ import {
   getDeckRouteSegment,
 } from '../../../data/deck';
 import { DECKS } from '../../../data/decks';
+import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { PdfViewer } from './pdf-viewer';
 
 @Component({
   selector: 'deck-detail',
-  imports: [SiteHeader, PdfViewer],
+  imports: [SiteFooter, SiteHeader, PdfViewer],
   template: `
     <div class="page-shell">
       <deck-site-header />
@@ -59,6 +60,7 @@ import { PdfViewer } from './pdf-viewer';
           }
         </div>
       </main>
+      <deck-site-footer />
     </div>
   `,
   styles: `

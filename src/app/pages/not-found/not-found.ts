@@ -1,11 +1,12 @@
 import { Component, DestroyRef, inject } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
+import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 
 @Component({
   selector: 'deck-not-found',
-  imports: [RouterLink, SiteHeader],
+  imports: [RouterLink, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
       <deck-site-header />
@@ -15,6 +16,7 @@ import { SiteHeader } from '../../shared/site-header';
           <p class="back"><a routerLink="/">Back to the deck list</a></p>
         </div>
       </main>
+      <deck-site-footer />
     </div>
   `,
   styles: `
