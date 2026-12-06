@@ -1,0 +1,34 @@
+// Source of truth for the security headers. `public/_headers` repeats them for static assets
+// (scripts/security-headers.spec.ts keeps both in sync) because it does not apply to Worker responses.
+
+// SHA-256 of every inline script the prerendered pages carry: the Angular event-dispatch contract,
+// the `jsaction` bootstrap (two variants) and the stylesheet media swap. Angular upgrades can change them;
+// the `security` journey of the verify-deck skill fails when a page has an unlisted inline script.
+const INLINE_SCRIPT_HASHES = [
+  '8sGKvDKC8crv9OBcqEMvqrNDWlm1/80h7NJpJzqOnLI=',
+  'LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM=',
+  'VM2mZqyEQZoLzoTrp5EigFvzQ0+f1wSeBuoOn95WHCg=',
+  'VvjSuXS8BYEJcq+ZzRBAL6FxwukRP7mkl4UHHB9iX5A=',
+];
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  `script-src 'self' ${INLINE_SCRIPT_HASHES.map((hash) => `'sha256-${hash}'`).join(' ')}`,
+  // Prerendered HTML has inline <style> blocks and style attributes, and Angular adds component styles at runtime.
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self'",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  'frame-src https://docs.google.com',
+  "base-uri 'self'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+  'Strict-Transport-Security': 'max-age=31536000',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+};
