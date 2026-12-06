@@ -259,6 +259,12 @@ const journeys = {
       status: robots.status,
       contentType: robots.contentType,
     });
+    check(
+      '/robots.txt opens search and AI use but refuses training',
+      robotsBody.includes('Content-Signal: search=yes, ai-input=yes, ai-train=no') &&
+        /User-agent: GPTBot[\s\S]*?\nDisallow: \/\n/.test(robotsBody),
+      {},
+    );
     check('/robots.txt declares Sitemap', robotsBody.includes(`Sitemap: ${origin}/sitemap.xml`), {
       lines: robotsBody.trim().split(/\r?\n/),
     });
