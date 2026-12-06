@@ -1,27 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { THEME_STORAGE_KEY, ThemeService, parseTheme } from './theme';
 
-function stubSystemTheme(dark: boolean) {
-  const listeners = new Set<(event: MediaQueryListEvent) => void>();
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn(() => ({
-      matches: dark,
-      addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => {
-        listeners.add(listener);
-      },
-      removeEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => {
-        listeners.delete(listener);
-      },
-    })),
-  );
-  return (matches: boolean) => {
-    listeners.forEach((listener) => {
-      listener({ matches } as MediaQueryListEvent);
-    });
-  };
-}
-
 describe('ThemeService', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -29,7 +8,6 @@ describe('ThemeService', () => {
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -40,43 +18,42 @@ describe('ThemeService', () => {
     expect(parseTheme(null)).toBeNull();
   });
 
-  it('follows the OS setting while nothing is stored, live', () => {
-    const changeSystem = stubSystemTheme(true);
-    const service = TestBed.inject(ThemeService);
-    expect(service.theme()).toBe('dark');
-    changeSystem(false);
-    expect(service.theme()).toBe('light');
+  it('is system while nothing is stored', () => {
+    expect(TestBed.inject(ThemeService).setting()).toBe('system');
   });
 
-  it('prefers the stored choice over the OS setting and ignores later OS changes', () => {
-    const changeSystem = stubSystemTheme(true);
+  it('reads the stored choice', () => {
     localStorage.setItem(THEME_STORAGE_KEY, 'light');
-    const service = TestBed.inject(ThemeService);
-    expect(service.theme()).toBe('light');
-    changeSystem(true);
-    expect(service.theme()).toBe('light');
+    expect(TestBed.inject(ThemeService).setting()).toBe('light');
   });
 
   it('ignores an unknown stored value', () => {
-    stubSystemTheme(true);
     localStorage.setItem(THEME_STORAGE_KEY, 'blue');
-    expect(TestBed.inject(ThemeService).theme()).toBe('dark');
+    expect(TestBed.inject(ThemeService).setting()).toBe('system');
   });
 
-  it('toggle flips the effective theme, stores it and sets the attribute', () => {
-    stubSystemTheme(true);
+  it('select stores light or dark and sets the attribute', () => {
     const service = TestBed.inject(ThemeService);
-    service.toggle();
-    expect(service.theme()).toBe('light');
+    service.select('dark');
+    expect(service.setting()).toBe('dark');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    service.select('light');
+    expect(service.setting()).toBe('light');
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
     expect(document.documentElement.dataset['theme']).toBe('light');
-    service.toggle();
-    expect(service.theme()).toBe('dark');
-    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+  });
+
+  it('select system removes the stored choice and the attribute', () => {
+    const service = TestBed.inject(ThemeService);
+    service.select('dark');
+    service.select('system');
+    expect(service.setting()).toBe('system');
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+    expect(document.documentElement.dataset['theme']).toBeUndefined();
   });
 
   it('keeps working when storage throws', () => {
-    stubSystemTheme(false);
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new DOMException('blocked', 'SecurityError');
     });
@@ -84,8 +61,9 @@ describe('ThemeService', () => {
       throw new DOMException('blocked', 'SecurityError');
     });
     const service = TestBed.inject(ThemeService);
-    expect(service.theme()).toBe('light');
-    service.toggle();
-    expect(service.theme()).toBe('dark');
+    expect(service.setting()).toBe('system');
+    service.select('dark');
+    expect(service.setting()).toBe('dark');
+    expect(document.documentElement.dataset['theme']).toBe('dark');
   });
 });

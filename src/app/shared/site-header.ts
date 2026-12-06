@@ -1,10 +1,31 @@
-import { Component, inject, input } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SITE_NAME } from '../../data/deck';
-import { ThemeService } from './theme';
+import { ThemeService, type ThemeSetting } from './theme';
+
+const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
 
 @Component({
   selector: 'deck-site-header',
+  host: {
+    '(document:click)': 'closeIfOutside($event)',
+    '(document:focusin)': 'closeIfOutside($event)',
+    // A click or focus inside the cross-origin slide iframe reaches the document as neither.
+    '(window:blur)': 'themeOpen.set(false)',
+  },
   imports: [RouterLink],
   template: `
     <header class="site-header">
@@ -32,47 +53,104 @@ import { ThemeService } from './theme';
               <circle cx="5" cy="19" r="1" />
             </svg>
           </a>
-          <button
-            type="button"
-            class="theme-toggle"
-            aria-label="Dark mode"
-            [attr.aria-pressed]="theme.theme() === 'dark'"
-            (click)="theme.toggle()"
-          >
-            <svg
-              aria-hidden="true"
-              class="action-icon icon-moon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
+          <div class="theme-menu" #themeMenu>
+            <button
+              type="button"
+              class="header-action theme-button"
+              aria-label="Theme"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="themeOpen()"
+              (click)="toggleThemeMenu()"
             >
-              <path
-                d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
-              /></svg
-            ><svg
-              aria-hidden="true"
-              class="action-icon icon-sun"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2" />
-              <path d="M12 20v2" />
-              <path d="m4.93 4.93 1.41 1.41" />
-              <path d="m17.66 17.66 1.41 1.41" />
-              <path d="M2 12h2" />
-              <path d="M20 12h2" />
-              <path d="m6.34 17.66-1.41 1.41" />
-              <path d="m19.07 4.93-1.41 1.41" />
-            </svg>
-          </button>
+              <svg
+                aria-hidden="true"
+                class="action-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"
+                />
+                <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+                <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+                <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+                <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+              </svg>
+            </button>
+            @if (themeOpen()) {
+              <ul
+                class="theme-options"
+                role="menu"
+                tabindex="-1"
+                aria-label="Theme"
+                (keydown)="onMenuKeydown($event)"
+              >
+                @for (option of themeOptions; track option.value) {
+                  <li role="none">
+                    <button
+                      type="button"
+                      class="theme-option"
+                      role="menuitemradio"
+                      [attr.aria-checked]="theme.setting() === option.value"
+                      (click)="selectTheme(option.value)"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        class="action-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        @switch (option.value) {
+                          @case ('system') {
+                            <rect width="20" height="14" x="2" y="3" rx="2" />
+                            <line x1="8" x2="16" y1="21" y2="21" />
+                            <line x1="12" x2="12" y1="17" y2="21" />
+                          }
+                          @case ('light') {
+                            <circle cx="12" cy="12" r="4" />
+                            <path d="M12 2v2" />
+                            <path d="M12 20v2" />
+                            <path d="m4.93 4.93 1.41 1.41" />
+                            <path d="m17.66 17.66 1.41 1.41" />
+                            <path d="M2 12h2" />
+                            <path d="M20 12h2" />
+                            <path d="m6.34 17.66-1.41 1.41" />
+                            <path d="m19.07 4.93-1.41 1.41" />
+                          }
+                          @case ('dark') {
+                            <path
+                              d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                            />
+                          }
+                        }
+                      </svg>
+                      {{ option.label }}
+                      <svg
+                        aria-hidden="true"
+                        class="action-icon option-check"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
         </div>
       </div>
     </header>
@@ -118,8 +196,7 @@ import { ThemeService } from './theme';
       margin-block: -6px;
     }
 
-    .header-action,
-    .theme-toggle {
+    .header-action {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -133,24 +210,133 @@ import { ThemeService } from './theme';
       color: var(--text);
     }
 
-    .theme-toggle {
+    .theme-button {
       cursor: pointer;
     }
 
-    .header-action:hover,
-    .theme-toggle:hover {
+    .header-action:hover {
       border-color: var(--text-muted);
       background-color: var(--surface-subtle);
     }
 
     .action-icon {
+      flex-shrink: 0;
       width: 1.125rem;
       height: 1.125rem;
+    }
+
+    .theme-menu {
+      position: relative;
+      display: flex;
+    }
+
+    .theme-options {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      z-index: 1;
+      min-width: 9rem;
+      margin: 0;
+      padding: 4px;
+      list-style: none;
+      border: 1px solid var(--border-control);
+      border-radius: 6px;
+      background-color: var(--surface);
+    }
+
+    .theme-option {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      width: 100%;
+      padding: 6px 8px;
+      border: 0;
+      border-radius: 4px;
+      background: none;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.875rem;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .theme-option:hover {
+      background-color: var(--surface-subtle);
+    }
+
+    .theme-option[aria-checked='true'] {
+      font-weight: 600;
+    }
+
+    .option-check {
+      margin-left: auto;
+      visibility: hidden;
+    }
+
+    .theme-option[aria-checked='true'] .option-check {
+      visibility: visible;
     }
   `,
 })
 export class SiteHeader {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
   protected readonly siteName = SITE_NAME;
   protected readonly theme = inject(ThemeService);
+  protected readonly themeOptions = THEME_OPTIONS;
+  protected readonly themeOpen = signal(false);
+  private readonly themeMenu = viewChild.required<ElementRef<HTMLElement>>('themeMenu');
   readonly isHome = input(false);
+
+  protected toggleThemeMenu(): void {
+    this.themeOpen.update((open) => !open);
+    if (this.themeOpen()) {
+      afterNextRender(
+        () => {
+          this.host.querySelector<HTMLElement>('.theme-option[aria-checked="true"]')?.focus();
+        },
+        { injector: this.injector },
+      );
+    }
+  }
+
+  protected selectTheme(setting: ThemeSetting): void {
+    this.theme.select(setting);
+    this.closeThemeMenu();
+  }
+
+  protected onMenuKeydown(event: KeyboardEvent): void {
+    // Keys pressed in the menu belong to it; the PDF viewer turns pages on arrow keys at the window.
+    event.stopPropagation();
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      // The menu stays in the DOM until the next render; inert takes it out of the tab order,
+      // so Tab moves on from the button to what follows the menu.
+      (event.currentTarget as HTMLElement).inert = true;
+      this.closeThemeMenu();
+      return;
+    }
+    const options = [...this.host.querySelectorAll<HTMLElement>('.theme-option')];
+    const current = options.indexOf(event.target as HTMLElement);
+    const next = {
+      ArrowDown: (current + 1) % options.length,
+      ArrowUp: (current - 1 + options.length) % options.length,
+      Home: 0,
+      End: options.length - 1,
+    }[event.key];
+    if (next !== undefined) {
+      event.preventDefault();
+      options[next].focus();
+    }
+  }
+
+  protected closeIfOutside(event: Event): void {
+    if (this.themeOpen() && !this.themeMenu().nativeElement.contains(event.target as Node)) {
+      this.themeOpen.set(false);
+    }
+  }
+
+  private closeThemeMenu(): void {
+    this.themeOpen.set(false);
+    this.host.querySelector<HTMLElement>('.theme-button')?.focus();
+  }
 }

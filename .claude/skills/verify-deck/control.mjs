@@ -1062,8 +1062,8 @@ const journeys = {
     ]) {
       const page = path ? await get(base, path) : undefined;
       check(
-        `${label} has the theme toggle button`,
-        /<button\b(?=[^>]*\bclass="theme-toggle")(?=[^>]*\baria-label="Dark mode")[^>]*>/.test(
+        `${label} has the theme menu button`,
+        /<button\b(?=[^>]*\bclass="[^"]*\btheme-button\b)(?=[^>]*\baria-label="Theme")(?=[^>]*\baria-haspopup="menu")[^>]*>/.test(
           page?.body ?? '',
         ),
         { path, status: page?.status },

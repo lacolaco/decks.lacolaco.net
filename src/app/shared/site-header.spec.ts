@@ -2,29 +2,100 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SiteHeader } from './site-header';
 
-describe('SiteHeader theme toggle', () => {
+describe('SiteHeader theme menu', () => {
   beforeEach(() => {
     localStorage.clear();
     delete document.documentElement.dataset['theme'];
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
   });
 
-  it('is a named button whose pressed state follows the theme and click', async () => {
+  async function setup() {
     const fixture = TestBed.createComponent(SiteHeader);
+    document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
-    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'button.theme-toggle',
-    );
+    const host = fixture.nativeElement as HTMLElement;
+    const button = host.querySelector<HTMLButtonElement>('button.theme-button');
     if (!button) {
-      throw new Error('theme toggle not found');
+      throw new Error('theme button not found');
     }
-    expect(button.getAttribute('aria-label')).toBe('Dark mode');
-    expect(button.getAttribute('aria-pressed')).toBe('false');
+    const options = () => [...host.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+    const checked = () =>
+      options()
+        .filter((option) => option.getAttribute('aria-checked') === 'true')
+        .map((option) => option.textContent.trim());
+    return { fixture, button, options, checked };
+  }
+
+  it('opens a menu of three settings with the current one checked and focused', async () => {
+    const { fixture, button, options, checked } = await setup();
+    expect(button.getAttribute('aria-label')).toBe('Theme');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(options()).toHaveLength(0);
 
     button.click();
     await fixture.whenStable();
-    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(options().map((option) => option.textContent.trim())).toEqual([
+      'System',
+      'Light',
+      'Dark',
+    ]);
+    expect(checked()).toEqual(['System']);
+    expect(document.activeElement).toBe(options()[0]);
+  });
+
+  it('selecting a setting applies it, closes the menu and returns the focus', async () => {
+    const { fixture, button, options, checked } = await setup();
+    button.click();
+    await fixture.whenStable();
+    options()[2].click();
+    await fixture.whenStable();
     expect(localStorage.getItem('theme')).toBe('dark');
     expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(options()).toHaveLength(0);
+    expect(document.activeElement).toBe(button);
+
+    button.click();
+    await fixture.whenStable();
+    expect(checked()).toEqual(['Dark']);
+    options()[0].click();
+    await fixture.whenStable();
+    expect(localStorage.getItem('theme')).toBeNull();
+    expect(document.documentElement.dataset['theme']).toBeUndefined();
+  });
+
+  it('closes on Escape and on a click outside, and moves the focus with the arrow keys', async () => {
+    const { fixture, button, options } = await setup();
+    button.click();
+    await fixture.whenStable();
+    options()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement).toBe(options()[1]);
+    options()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(options()).toHaveLength(0);
+    expect(document.activeElement).toBe(button);
+
+    button.click();
+    await fixture.whenStable();
+    document.body.click();
+    await fixture.whenStable();
+    expect(options()).toHaveLength(0);
+  });
+
+  it('closes when the focus or the window leaves: Tab, focus elsewhere, window blur', async () => {
+    const { fixture, button, options } = await setup();
+    const leave: (() => void)[] = [
+      () => options()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })),
+      () => document.body.dispatchEvent(new FocusEvent('focusin', { bubbles: true })),
+      () => window.dispatchEvent(new Event('blur')),
+    ];
+    for (const action of leave) {
+      button.click();
+      await fixture.whenStable();
+      expect(options()).toHaveLength(3);
+      action();
+      await fixture.whenStable();
+      expect(options()).toHaveLength(0);
+    }
   });
 });

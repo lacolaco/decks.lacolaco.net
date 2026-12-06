@@ -5,11 +5,11 @@
 // the `jsaction` bootstrap (three variants), the stylesheet media swap and the theme script of `src/index.html`. Angular upgrades can change them;
 // the `security` journey of the verify-deck skill fails when a page has an unlisted inline script.
 const INLINE_SCRIPT_HASHES = [
-  '8sGKvDKC8crv9OBcqEMvqrNDWlm1/80h7NJpJzqOnLI=',
+  'q9BUCwDbGFln96DRpvy0yIpJGa488/VRUbSWkIQInZg=',
   'LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM=',
   'VM2mZqyEQZoLzoTrp5EigFvzQ0+f1wSeBuoOn95WHCg=',
-  'VvjSuXS8BYEJcq+ZzRBAL6FxwukRP7mkl4UHHB9iX5A=',
-  'gjL1xDG4juo/0oBbCcAad50EUkChTqGjtvAD0Pm5Cxw=',
+  'e7po0Vpf9YP82wGpY40uDeHRTyVauhy5vomFS5aIW+o=',
+  'IFcosJCtpguVPaSJqNa6niqhHzlq0RlD615ZyetX0ck=',
   'n8CEZ8twB3FhNsxXMph8ac4YDqQQdvAgYH2LOJxlVW0=',
 ];
 
