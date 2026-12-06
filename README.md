@@ -1,59 +1,64 @@
-# DeckLacolacoNet
+# deck.lacolaco.net
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+Source of <https://deck.lacolaco.net>, the list of lacolaco's slide decks. Each deck has its own page that shows a Google Slides embed or a PDF viewer.
 
-## Development server
+The site is an Angular application prerendered to static files and served by Cloudflare Workers static assets. A small Worker (`worker/`) answers only when no static file matches: it redirects other spellings of a deck URL to the canonical one and returns 404 for the rest.
 
-To start a local development server, run:
+## Requirements
 
-```bash
-ng serve
+- Node.js in the version of `.node-version`
+- pnpm in the version of `packageManager` in `package.json`
+- Google Chrome, only to render the thumbnail of a new PDF deck
+
+Cloudflare is operated with the `cf` CLI, which `pnpm install` provides. This repository does not use wrangler.
+
+## Development
+
+```sh
+pnpm install --frozen-lockfile
+pnpm start            # Angular dev server on http://localhost:4200
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+The dev server does not run the Worker and does not apply `public/_headers`. To see the site as it is served, build it and run `pnpm exec vite preview`.
 
-## Code scaffolding
+## Checks
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
+```sh
+pnpm run check        # lint, type-check and format check
+pnpm test             # unit tests of the application, the Worker and the scripts
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Run both before opening a pull request.
 
-```bash
-ng generate --help
+## Build
+
+```sh
+pnpm run build
 ```
 
-## Building
+The build validates `src/data/decks.ts`, fetches the Google Slides thumbnails (it needs network access), prerenders every page and bundles the Worker.
 
-To build the project run:
+## Adding a deck
 
-```bash
-ng build
+```sh
+node scripts/add-deck.mts --title <title> --slug <ascii-slug> --published <ISO date-time> --source <Google Slides URL | PDF path>
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+`.claude/skills/add-deck/SKILL.md` describes the inputs and the steps after the script.
 
-## Running unit tests
+## Deploy
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+Cloudflare Workers Builds deploys every push to `main` after `pnpm run check`, `pnpm test` and `pnpm run build` pass. No manual step is needed.
 
-```bash
-ng test
+Every other pushed branch gets a preview at `https://<branch>-deck-lacolaco-net.lacolaco.workers.dev`. Previews sit behind Cloudflare Access and are removed when the branch is deleted.
+
+## Verification
+
+`.claude/skills/verify-deck/SKILL.md` describes how to drive a local build or the live site and capture evidence:
+
+```sh
+node .claude/skills/verify-deck/control.mjs launch
+node .claude/skills/verify-deck/control.mjs http
+node .claude/skills/verify-deck/control.mjs stop
+node .claude/skills/verify-deck/control.mjs http --base https://deck.lacolaco.net
 ```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
