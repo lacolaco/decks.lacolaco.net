@@ -190,8 +190,9 @@ try {
       await indicator.filter({ hasText: /^\s*1 \// }).waitFor();
       await menuButton(page).click();
       await page.getByRole('menuitemradio', { name: 'Light' }).waitFor();
-      await page.keyboard.press('ArrowDown');
-      await page.keyboard.press('ArrowUp');
+      for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowDown']) {
+        await page.keyboard.press(key);
+      }
       await page.waitForTimeout(300);
       const text = (await indicator.textContent()).trim();
       await page.keyboard.press('Escape');
@@ -278,6 +279,8 @@ try {
   check('focus moving outside closes the menu', await gone(page), {
     menus: await menuCount(page),
   });
+  // A menu left open by a failure above must not derail the steps below.
+  await page.goto(`${base}/`);
 
   await page.emulateMedia({ colorScheme: 'light' });
   await choose(page, 'System');

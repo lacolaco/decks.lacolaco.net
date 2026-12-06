@@ -306,6 +306,8 @@ export class SiteHeader {
   }
 
   protected onMenuKeydown(event: KeyboardEvent): void {
+    // Keys pressed in the menu belong to it; the PDF viewer turns pages on arrow keys at the window.
+    event.stopPropagation();
     if (event.key === 'Escape' || event.key === 'Tab') {
       // The menu stays in the DOM until the next render; inert takes it out of the tab order,
       // so Tab moves on from the button to what follows the menu.
@@ -322,8 +324,6 @@ export class SiteHeader {
       End: options.length - 1,
     }[event.key];
     if (next !== undefined) {
-      // The PDF viewer turns pages on arrow keys at the window.
-      event.stopPropagation();
       event.preventDefault();
       options[next].focus();
     }
