@@ -1,3 +1,17 @@
+# Search engines and AI assistants may crawl and use this site.
+# Use of the content for training or fine-tuning AI models is not permitted.
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
+
+# Crawlers whose stated purpose is collecting AI training data.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: meta-externalagent
+Disallow: /
+
 Sitemap: https://deck.lacolaco.net/sitemap.xml
