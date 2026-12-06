@@ -33,9 +33,12 @@ describe('DeckList', () => {
     expect(firstImg?.getAttribute('src')).toBe(getDeckThumbnailPath(sorted[0]));
 
     const lastCard = cards[cards.length - 1];
-    expect(lastCard.querySelector('h2')?.textContent.trim()).toBe('A Way for Happy Angular Days');
-    expect(lastCard.querySelector('time')?.textContent.trim()).toBe('2016-03-21');
+    const last = sorted[sorted.length - 1];
+    expect(lastCard.querySelector('h2')?.textContent.trim()).toBe(last.title);
+    expect(lastCard.querySelector('time')?.textContent.trim()).toBe(
+      formatDeckDate(last.publishedAt),
+    );
     const lastImg = lastCard.querySelector('img');
-    expect(lastImg?.getAttribute('src')).toBe('/pdf/a-way-for-happy-angular-days.png');
+    expect(lastImg?.getAttribute('src')).toBe(getDeckThumbnailPath(last));
   });
 });

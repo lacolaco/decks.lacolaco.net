@@ -50,7 +50,7 @@ async function main(): Promise<void> {
     : parseGoogleSlidesUrl(sourceArg);
 
   if (!isValidPublishedAt(published)) {
-    throw new Error(`Invalid --published (expected an ISO date-time with offset): ${published}`);
+    throw new Error(`Invalid --published (expected YYYY-MM-DDTHH:mm:ss+09:00): ${published}`);
   }
   const duplicate = DECKS.find((d) => JSON.stringify(d.source) === JSON.stringify(source));
   if (duplicate) {
