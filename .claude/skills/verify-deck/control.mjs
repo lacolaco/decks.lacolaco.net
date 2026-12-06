@@ -187,7 +187,7 @@ async function doctor() {
     owned: local ? Boolean(state && isOurs(state)) : 'remote (not owned)',
     homeStatus: home.status,
     ...(home.error ? { error: home.error } : {}),
-    siteTitle: /deck\.lacolaco\.net/.test(home.body ?? ''),
+    siteTitle: /laco²decks/.test(home.body ?? ''),
     decks: deckLinks(home.body ?? '').length,
   };
   const healthy =
@@ -548,6 +548,120 @@ const journeys = {
       check(`entry ${link} responds 200`, page?.status === 200, { status: page?.status });
     }
   },
+  // The site name and the owner's icon show in the page, the feed, the tab, bookmarks and the home screen.
+  async brand(base, check) {
+    const name = 'laco²decks';
+    const angularDefaultFaviconMd5 = '05bcfe9a02b93e1c5a5da14bfda8c41f';
+    const home = await get(base, '/');
+    const html = home.body ?? '';
+    const cards = deckLinks(html);
+    check('the list has deck cards', cards.length > 0, { status: home.status });
+    const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1].trim();
+    check('list page heading is the site name', h1 === name, { h1 });
+    const deckPage = cards.length > 0 ? await get(base, cards[0]) : undefined;
+    const headerLink = deckPage?.body?.match(
+      /<a\b[^>]*class="[^"]*\bsite-title\b[^"]*"[^>]*>([\s\S]*?)<\/a>/i,
+    )?.[1];
+    check('deck page header link is the site name', headerLink?.trim() === name, { headerLink });
+    const feed = await get(base, '/feed.xml');
+    check(
+      'feed title is the site name',
+      feed.body?.replace(/<entry>[\s\S]*?<\/entry>/g, '').match(/<title>([^<]*)<\/title>/)?.[1] ===
+        name,
+      { status: feed.status },
+    );
+    const linkTags = (page) => [...(page ?? '').matchAll(/<link\b([^>]*)>/gi)].map((m) => m[1]);
+    const attr = (tag, key) => tag.match(new RegExp(`\\b${key}=["']([^"']*)["']`, 'i'))?.[1];
+    for (const [label, page] of [
+      ['list page', html],
+      ['deck page', deckPage?.body],
+    ]) {
+      const tags = linkTags(page);
+      const feedLink = tags.find((tag) => attr(tag, 'type') === 'application/atom+xml');
+      check(
+        `${label} feed link title is the site name`,
+        attr(feedLink ?? '', 'title') === name,
+        {},
+      );
+      for (const [rel, href] of [
+        ['icon', '/favicon.ico'],
+        ['apple-touch-icon', '/apple-touch-icon.png'],
+        ['manifest', '/manifest.webmanifest'],
+      ]) {
+        check(
+          `${label} has <link rel="${rel}" href="${href}">`,
+          tags.some((tag) => attr(tag, 'rel') === rel && attr(tag, 'href') === href),
+          {},
+        );
+      }
+    }
+    const fetchBytes = async (path) => {
+      const response = await fetch(base + path, { redirect: 'manual' });
+      return { response, bytes: Buffer.from(await response.arrayBuffer()) };
+    };
+    const favicon = await fetchBytes('/favicon.ico');
+    const md5 = createHash('md5').update(favicon.bytes).digest('hex');
+    check(
+      '/favicon.ico is 200 image/x-icon or image/vnd.microsoft.icon',
+      favicon.response.status === 200 &&
+        /^image\/(x-icon|vnd\.microsoft\.icon)/.test(favicon.response.headers.get('content-type')),
+      {
+        status: favicon.response.status,
+        contentType: favicon.response.headers.get('content-type'),
+      },
+    );
+    check('/favicon.ico is not the Angular default', md5 !== angularDefaultFaviconMd5, { md5 });
+    const manifestResponse = await fetchBytes('/manifest.webmanifest');
+    const manifestType = manifestResponse.response.headers.get('content-type') ?? '';
+    check(
+      '/manifest.webmanifest is 200 with a manifest content type',
+      manifestResponse.response.status === 200 &&
+        /^application\/(manifest\+json|json)/.test(manifestType),
+      { status: manifestResponse.response.status, contentType: manifestType },
+    );
+    const manifest = (() => {
+      try {
+        return JSON.parse(manifestResponse.bytes.toString('utf8'));
+      } catch {
+        return {};
+      }
+    })();
+    check(
+      'the manifest names the site and starts at /',
+      manifest.name === name && manifest.short_name === name && manifest.start_url === '/',
+      manifest,
+    );
+    const icons = manifest.icons ?? [];
+    check(
+      'the manifest lists icons of 192 and 512 px',
+      ['192x192', '512x512'].every((size) => icons.some((icon) => icon.sizes === size)),
+      { icons },
+    );
+    check(
+      'the CSP allows the manifest',
+      /(^|; )manifest-src 'self'(;|$)/.test(home.headers.get('content-security-policy') ?? ''),
+      {},
+    );
+    for (const path of [
+      '/favicon.ico',
+      '/manifest.webmanifest',
+      '/apple-touch-icon.png',
+      ...icons.map((icon) => icon.src),
+    ]) {
+      const file = await get(base, path);
+      check(`${path} is cached for a day`, file.cacheControl === 'public, max-age=86400', {
+        cacheControl: file.cacheControl,
+      });
+    }
+    for (const path of ['/apple-touch-icon.png', ...icons.map((icon) => icon.src)]) {
+      const png = await fetchBytes(path);
+      check(
+        `${path} is 200 image/png`,
+        png.response.status === 200 && png.response.headers.get('content-type') === 'image/png',
+        { status: png.response.status, contentType: png.response.headers.get('content-type') },
+      );
+    }
+  },
 };
 
 async function http() {
@@ -609,7 +723,7 @@ async function stop() {
 const commands = { launch, doctor, http, stop };
 if (!commands[command]) {
   console.error(
-    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed>]',
+    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed|brand>]',
   );
   process.exit(2);
 }

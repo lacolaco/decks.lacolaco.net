@@ -21,6 +21,7 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self'",
   "connect-src 'self' https://cloudflareinsights.com",
+  "manifest-src 'self'",
   "worker-src 'self'",
   'frame-src https://docs.google.com',
   "base-uri 'self'",
