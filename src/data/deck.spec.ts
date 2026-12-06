@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SITE_ORIGIN,
   formatDeckDate,
+  getDeckCanonicalUrl,
   getDeckEmbedUrl,
   getDeckPath,
   getDeckPdfUrl,
@@ -30,9 +32,13 @@ describe('deck helpers', () => {
     expect(getDeckUrlId('01M28FQ3C071G50PVT7FV1RPBE')).toBe('7fv1rpbe');
   });
 
-  it('derives route segment, path, pdf url, and thumbnail path', () => {
+  it('derives route segment, path, canonical url, pdf url, and thumbnail path', () => {
+    expect(SITE_ORIGIN).toBe('https://deck.lacolaco.net');
     expect(getDeckRouteSegment(VALID_DECK)).toBe('why-write-tests-7fv1rpbe');
     expect(getDeckPath(VALID_DECK)).toBe('/why-write-tests-7fv1rpbe');
+    expect(getDeckCanonicalUrl(VALID_DECK)).toBe(
+      'https://deck.lacolaco.net/why-write-tests-7fv1rpbe',
+    );
     expect(getDeckThumbnailPath(VALID_DECK)).toBe('/thumbnails/7fv1rpbe.png');
     expect(getDeckPdfUrl(VALID_DECK.source)).toBeNull();
 
