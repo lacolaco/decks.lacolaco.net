@@ -18,6 +18,8 @@ const PUBLIC_PDF_DIR = resolve(ROOT_DIR, 'public/pdf');
 const PUBLIC_THUMBNAILS_DIR = resolve(ROOT_DIR, 'public/thumbnails');
 const PUBLIC_SITEMAP_PATH = resolve(ROOT_DIR, 'public/sitemap.xml');
 const WORKER_ROUTES_PATH = resolve(ROOT_DIR, 'worker/routes.generated.ts');
+// Build outputs. A CI build cache restores them from an earlier commit, and stale files in them get deployed.
+const BUILD_OUTPUT_DIRS = [resolve(ROOT_DIR, 'dist'), resolve(ROOT_DIR, '.cloudflare')];
 
 const THUMBNAIL_CONCURRENCY = 4;
 
@@ -190,6 +192,9 @@ async function main(): Promise<void> {
   if (process.argv.includes('--routes-only')) {
     console.log(`Validated ${DECKS.length} decks, generated worker route table and sitemap.`);
     return;
+  }
+  for (const dir of BUILD_OUTPUT_DIRS) {
+    await rm(dir, { recursive: true, force: true });
   }
   const { fetched, cached } = await ensureThumbnails(DECKS);
   console.log(
