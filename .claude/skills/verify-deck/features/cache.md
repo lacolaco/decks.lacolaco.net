@@ -14,12 +14,12 @@ Fingerprinted files are cached by the browser without revalidation; pages revali
 
 ## Driving it with control.mjs
 
-- **All HTTP sub-features.** Run `C http --feature cache`. It reads the JS and CSS URLs from the served list page (never hard-coded hashes) and checks the header of each, of the list page, of the first thumbnail and of the first PDF deck.
+- **All HTTP sub-features.** Run `C http --feature cache`. It reads the JS and CSS URLs from the served list page (never hard-coded hashes), follows the chunk references inside each JS file and checks the header of each, of the list page, of the first thumbnail and of the first PDF deck.
 - **Proof.** The evidence file holds each path, status and observed `cache-control`.
 
 ## Gotchas
 
 - The list page references its assets by relative URL (`main-<hash>.js`); the journey resolves them against the base.
 - `/pdfjs/pdf.worker.min.mjs` carries no hash and keeps the default revalidating header.
-- `_headers` does not apply to responses the Worker generates (redirects, 404s).
-- `cf dev` ignores `_headers` and answers `cache-control: no-cache`; `C launch` starts `vite preview`, which applies them.
+- The Worker's own responses (redirects, 404s) carry no `cache-control`.
+- `cf dev` ignores `_headers` and answers `cache-control: no-cache` for static files such as JS; `C launch` starts `vite preview`, which applies them.

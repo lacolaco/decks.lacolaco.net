@@ -267,20 +267,22 @@ const journeys = {
       status: home.status,
       cacheControl: home.cacheControl,
     });
-    const assets = [
-      ...new Set(
-        [...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))"/g)].map(
-          (match) => new URL(match[1], `${base}/`).pathname,
-        ),
+    // Lazy chunks appear only inside other chunks, so follow the references from the list page.
+    const assets = new Set(
+      [...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))"/g)].map(
+        (match) => new URL(match[1], `${base}/`).pathname,
       ),
-    ];
-    check('the list page references JS and CSS', assets.length > 0, { count: assets.length });
+    );
+    check('the list page references JS and CSS', assets.size > 0, { count: assets.size });
     for (const path of assets) {
       const asset = await get(base, path);
       check(`${path} is immutable`, asset.status === 200 && asset.cacheControl === immutable, {
         status: asset.status,
         cacheControl: asset.cacheControl,
       });
+      for (const match of (asset.body ?? '').matchAll(/chunk-[\w-]+\.js/g)) {
+        assets.add(`/${match[0]}`);
+      }
     }
     const thumbnail = html.match(/<img[^>]+src="(\/thumbnails\/[^"]+)"/)?.[1];
     const pdf = html.match(/<img[^>]+src="(\/pdf\/[^"]+)\.png"/)?.[1];
