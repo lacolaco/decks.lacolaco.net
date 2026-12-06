@@ -972,6 +972,7 @@ const journeys = {
       ['list page', '/'],
       ['first deck page', cards[0]],
       ['last deck page', cards.at(-1)],
+      ['unknown URL (404 page)', '/no-such-page'],
     ]) {
       const page = path ? await get(base, path) : undefined;
       check(
@@ -982,6 +983,12 @@ const journeys = {
         { path, status: page?.status },
       );
     }
+    const missing = await get(base, '/no-such-page');
+    check(
+      'the 404 page carries the inline theme script of index.html',
+      Boolean(themeScript) && (missing.body ?? '').includes(themeScript),
+      { status: missing.status },
+    );
   },
 };
 

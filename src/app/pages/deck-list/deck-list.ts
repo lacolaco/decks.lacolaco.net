@@ -100,7 +100,7 @@ interface DeckCardView {
       font: inherit;
       color: var(--text);
       background-color: var(--surface);
-      border: 1px solid var(--text-muted);
+      border: 1px solid var(--border-control);
       border-radius: 8px;
     }
 

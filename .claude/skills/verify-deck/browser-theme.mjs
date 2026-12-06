@@ -52,6 +52,10 @@ async function open(colorScheme) {
     if (url && !url.startsWith(base)) {
       return;
     }
+    // Chrome logs the 404 status of the unknown-URL document itself; that is the page under test.
+    if (url.endsWith('/no-such-page-zzzzzzzz') && /status of 404/.test(text)) {
+      return;
+    }
     if (message.type() === 'error' || message.type() === 'warning' || /hydrat|NG0\d+/i.test(text)) {
       problems.push(`[${colorScheme}] console ${message.type()}: ${text}`);
     }
@@ -164,6 +168,26 @@ try {
   );
   const violations = await page.evaluate(() => window.__csp);
   check('no CSP violation on the list page', violations.length === 0, { violations });
+
+  const missing = await page.goto(`${base}/no-such-page-zzzzzzzz`);
+  const notFound = await firstPaint(page);
+  check(
+    'unknown URL (404 page): stored light wins in a dark OS at first paint',
+    missing.status() === 404 && notFound.background === LIGHT_BG && notFound.dataTheme === 'light',
+    { status: missing.status(), ...notFound },
+  );
+  await settled(page, false);
+  await toggleOf(page).click();
+  await settled(page, true);
+  check(
+    'unknown URL (404 page): toggle switches to dark and stores it',
+    (await bodyBackground(page)) === DARK_BG && (await stored(page)) === 'dark',
+    { background: await bodyBackground(page), stored: await stored(page) },
+  );
+  const missingViolations = await page.evaluate(() => window.__csp);
+  check('no CSP violation on the 404 page', missingViolations.length === 0, {
+    violations: missingViolations,
+  });
   await context.close();
 } finally {
   await browser.close();

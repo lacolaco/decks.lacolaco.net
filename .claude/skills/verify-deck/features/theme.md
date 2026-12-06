@@ -11,7 +11,7 @@ A stored preference `'light' | 'dark'` in `localStorage` key `theme`, or none. T
 - `theme-css` the built CSS has dark values for the colour tokens, declares `color-scheme`, and honours `data-theme`.
 - `theme-no-flash` an inline script in `<head>` of `src/index.html` sets `data-theme` from the stored choice before first paint; its SHA-256 is in the CSP (`worker/security-headers.ts`, `public/_headers`).
 - `theme-toggle` every page has `button.theme-toggle` (`aria-label="Dark mode"`, `aria-pressed` = dark is effective) in the prerendered HTML.
-- `theme-behaviour` with a dark OS and empty storage the first paint is dark, with a light OS it is light; a click switches, stores the key, and a reload keeps it whatever the OS says; no console error, hydration message or CSP violation.
+- `theme-behaviour` with a dark OS and empty storage the first paint is dark, with a light OS it is light; a click switches, stores the key, and a reload keeps it whatever the OS says; the same holds on an unknown URL (the prerendered 404 page, which has the inline script and the toggle); no console error, hydration message or CSP violation.
 
 ## How to get to it (user POV)
 
@@ -20,7 +20,7 @@ A stored preference `'light' | 'dark'` in `localStorage` key `theme`, or none. T
 ## Driving it with control.mjs and Chrome
 
 - **HTTP.** `C http --feature theme`.
-- **Browser.** `node .claude/skills/verify-deck/browser-theme.mjs` (needs a running instance or `--base`, and Google Chrome). It emulates `colorScheme`, reads the body background at first paint, clicks the toggle on the list, a Google Slides deck page and a PDF deck page, and records console messages, page errors and `securitypolicyviolation` events of the site's own origin. Evidence: `.verify/evidence/<stamp>-browser-theme.json`.
+- **Browser.** `node .claude/skills/verify-deck/browser-theme.mjs` (needs a running instance or `--base`, and Google Chrome). It emulates `colorScheme`, reads the body background at first paint, clicks the toggle on the list, a Google Slides deck page, a PDF deck page and an unknown URL (404 page), and records console messages, page errors and `securitypolicyviolation` events of the site's own origin. Evidence: `.verify/evidence/<stamp>-browser-theme.json`.
 
 ## Gotchas
 
