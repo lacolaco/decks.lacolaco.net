@@ -74,12 +74,18 @@ const bodyBackground = (page) =>
 const stored = (page) => page.evaluate(() => window.localStorage.getItem('theme'));
 
 // Hydration finished once the toggle's pressed state reflects the effective theme.
+// A toggle that never reaches the state is recorded as a failed check, not a crash.
 const settled = (page, pressed) =>
-  page.waitForFunction(
-    ([expected]) =>
-      document.querySelector('button.theme-toggle')?.getAttribute('aria-pressed') === expected,
-    [String(pressed)],
-  );
+  page
+    .waitForFunction(
+      ([expected]) =>
+        document.querySelector('button.theme-toggle')?.getAttribute('aria-pressed') === expected,
+      [String(pressed)],
+      { timeout: 5000 },
+    )
+    .catch((error) => {
+      check(`toggle reaches aria-pressed=${pressed}`, false, { error: error.message });
+    });
 
 try {
   for (const [scheme, background, pressed] of [

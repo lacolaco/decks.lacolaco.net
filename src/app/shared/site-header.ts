@@ -72,6 +72,8 @@ import { ThemeService } from './theme';
       flex-shrink: 0;
       width: 32px;
       height: 32px;
+      /* Taller than the title row; the negative margin keeps the header at its height without the button. */
+      margin-block: -6px;
       padding: 0;
       border: 1px solid var(--border-control);
       border-radius: 6px;
