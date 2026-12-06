@@ -9,6 +9,7 @@ import {
   type DeckSource,
 } from '../src/data/deck.ts';
 import { DECKS } from '../src/data/decks.ts';
+import { buildFeedXml } from './feed.mts';
 import { buildSitemapXml } from './sitemap.mts';
 import { fileExistsAndNonEmpty, validatePdfAssets } from './validate-pdf-assets.mts';
 
@@ -17,6 +18,7 @@ const CACHE_DIR = resolve(ROOT_DIR, '.cache/thumbnails');
 const PUBLIC_PDF_DIR = resolve(ROOT_DIR, 'public/pdf');
 const PUBLIC_THUMBNAILS_DIR = resolve(ROOT_DIR, 'public/thumbnails');
 const PUBLIC_SITEMAP_PATH = resolve(ROOT_DIR, 'public/sitemap.xml');
+const PUBLIC_FEED_PATH = resolve(ROOT_DIR, 'public/feed.xml');
 const WORKER_ROUTES_PATH = resolve(ROOT_DIR, 'worker/routes.generated.ts');
 
 const THUMBNAIL_CONCURRENCY = 4;
@@ -172,6 +174,11 @@ async function writeSitemap(decks: readonly Deck[]): Promise<void> {
   await writeFile(PUBLIC_SITEMAP_PATH, buildSitemapXml(decks), 'utf8');
 }
 
+async function writeFeed(decks: readonly Deck[]): Promise<void> {
+  await mkdir(dirname(PUBLIC_FEED_PATH), { recursive: true });
+  await writeFile(PUBLIC_FEED_PATH, buildFeedXml(decks), 'utf8');
+}
+
 async function main(): Promise<void> {
   const errors = [...validateDecks(DECKS), ...(await validatePdfAssets(DECKS, PUBLIC_PDF_DIR))];
   if (errors.length > 0) {
@@ -184,13 +191,14 @@ async function main(): Promise<void> {
 
   await writeWorkerRoutes(DECKS);
   await writeSitemap(DECKS);
+  await writeFeed(DECKS);
   if (process.argv.includes('--routes-only')) {
-    console.log(`Validated ${DECKS.length} decks, generated worker route table and sitemap.`);
+    console.log(`Validated ${DECKS.length} decks, generated worker route table, sitemap and feed.`);
     return;
   }
   const { fetched, cached } = await ensureThumbnails(DECKS);
   console.log(
-    `Validated ${DECKS.length} decks, generated worker route table and sitemap, thumbnails: ${fetched} fetched, ${cached} cached.`,
+    `Validated ${DECKS.length} decks, generated worker route table, sitemap and feed, thumbnails: ${fetched} fetched, ${cached} cached.`,
   );
 }
 

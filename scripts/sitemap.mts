@@ -1,6 +1,6 @@
 import { formatDeckDate, getDeckCanonicalUrl, SITE_ORIGIN, type Deck } from '../src/data/deck.ts';
 
-function escapeXml(value: string): string {
+export function escapeXml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')

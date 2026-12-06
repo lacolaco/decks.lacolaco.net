@@ -6,5 +6,6 @@ dist
 public/pdf
 public/thumbnails
 public/sitemap.xml
+public/feed.xml
 worker/routes.generated.ts
 pnpm-lock.yaml
