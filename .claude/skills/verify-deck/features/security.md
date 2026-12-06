@@ -1,10 +1,10 @@
 # Security headers
 
-Every response carries the same five security headers: `Content-Security-Policy`, `Strict-Transport-Security` (`max-age=31536000`, nothing else), `X-Content-Type-Options: nosniff`, `Referrer-Policy` and `Permissions-Policy`. Static files get them from the `/*` rule in `public/_headers`; the Worker's redirects and 404s set them itself. Both read from one list, `worker/security-headers.ts`, and `scripts/security-headers.spec.ts` checks that `_headers` agrees.
+Every response carries the same five security headers: `Content-Security-Policy`, `Strict-Transport-Security` (`max-age=31536000`, nothing else), `X-Content-Type-Options: nosniff`, `Referrer-Policy` and `Permissions-Policy`. Static files get them from the `/*` rule in `public/_headers`; the Worker's redirects, 404s and 405s set them itself. Both read from one list, `worker/security-headers.ts`, and `scripts/security-headers.spec.ts` checks that `_headers` agrees.
 
 ## Sub-features
 
-- `security-headers` the list page, a deck page, a JS file, a PDF, a Worker redirect and a Worker 404 each carry the five headers.
+- `security-headers` the list page, a deck page, a JS file, a PDF, a thumbnail, `robots.txt`, a Worker redirect, a Worker 404 and a Worker 405 (a `POST`) each carry the five headers, with the same CSP as the list page.
 - `security-csp-hashes` every inline script of every prerendered page has its SHA-256 in the CSP.
 - `security-embeds` the CSP blocks nothing the site needs: the Google Slides embed renders and the PDF viewer loads, with no CSP violation in the console.
 

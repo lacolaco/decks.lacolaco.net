@@ -57,10 +57,10 @@ function isOurs(state) {
   return isAlive(state.pid) && startTime(state.pid) === state.started;
 }
 
-async function get(base, path) {
+async function get(base, path, method = 'GET') {
   let response;
   try {
-    response = await fetch(base + path, { redirect: 'manual' });
+    response = await fetch(base + path, { method, redirect: 'manual' });
   } catch (error) {
     return {
       path,
@@ -304,20 +304,22 @@ const journeys = {
     const deckPath = deckLinks(home.body ?? '')[0];
     const script = (home.body ?? '').match(/<script[^>]+src="([^"]+\.js)"/)?.[1];
     const pdf = (home.body ?? '').match(/<img[^>]+src="(\/pdf\/[^"]+)\.png"/)?.[1];
-    check('the list has a deck, a script and a PDF deck', Boolean(deckPath && script && pdf), {
-      deckPath,
-      script,
-      pdf,
-    });
-    if (!deckPath || !script || !pdf) {
+    const thumbnail = (home.body ?? '').match(/<img[^>]+src="(\/thumbnails\/[^"]+)"/)?.[1];
+    check(
+      'the list has a deck, a script, a PDF deck and a thumbnail',
+      Boolean(deckPath && script && pdf && thumbnail),
+      { deckPath, script, pdf, thumbnail },
+    );
+    if (!deckPath || !script || !pdf || !thumbnail) {
       return;
     }
+    const csp = home.headers.get('content-security-policy') ?? '';
     const expected = {
       'x-content-type-options': (value) => value === 'nosniff',
       'strict-transport-security': (value) => value === 'max-age=31536000',
       'referrer-policy': (value) => Boolean(value),
       'permissions-policy': (value) => Boolean(value),
-      'content-security-policy': (value) => Boolean(value),
+      'content-security-policy': (value) => Boolean(value) && value === csp,
     };
     const id = deckPath.slice(-8);
     const targets = [
@@ -325,11 +327,14 @@ const journeys = {
       ['deck page', deckPath],
       ['JS file', new URL(script, `${base}/`).pathname],
       ['PDF', `${pdf}.pdf`],
+      ['thumbnail', thumbnail],
+      ['robots.txt', '/robots.txt'],
       ['Worker redirect', `/wrong-slug-${id}`],
       ['Worker 404', '/no-such-deck-zzzzzzzz'],
+      ['Worker 405', '/no-such-deck-zzzzzzzz', 'POST'],
     ];
-    for (const [label, path] of targets) {
-      const response = await get(base, path);
+    for (const [label, path, method] of targets) {
+      const response = await get(base, path, method);
       const observed = Object.fromEntries(
         Object.keys(expected).map((name) => [name, response.headers.get(name)]),
       );
@@ -347,7 +352,6 @@ const journeys = {
       );
     }
     // Hashes in the CSP must match the inline scripts the prerendered pages really contain.
-    const csp = home.headers.get('content-security-policy') ?? '';
     const pages = [
       home,
       ...(await Promise.all(deckLinks(home.body ?? '').map((p) => get(base, p)))),
