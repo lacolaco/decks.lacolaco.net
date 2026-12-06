@@ -18,7 +18,7 @@ C() { node .claude/skills/verify-deck/control.mjs "$@"; }
 ```sh
 pnpm install --frozen-lockfile
 pnpm run build        # needs network: fetches Google Slides thumbnails
-C launch              # starts `cf dev` detached; prints {"ready":true,"pid":…,"url":"http://localhost:<port>"}
+C launch              # starts `vite preview` detached; prints {"ready":true,"pid":…,"url":"http://localhost:<port>"}
 ```
 
 - Ready means the list page answers 200 and contains deck cards, not that the port is open. `launch` waits for that, up to 60 seconds.
@@ -38,11 +38,11 @@ Read-only. Exit 0 and `"healthy": true` mean: the process this checkout started 
 
 ## Drive
 
-HTTP journeys (list, redirects, PDF files, SEO):
+HTTP journeys (list, redirects, PDF files, SEO, cache headers):
 
 ```sh
 C http                       # all journeys
-C http --feature redirect    # one of: list, redirect, pdf, seo
+C http --feature redirect    # one of: list, redirect, pdf, seo, cache
 C http --base https://deck.lacolaco.net
 ```
 

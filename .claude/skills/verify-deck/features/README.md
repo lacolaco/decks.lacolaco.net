@@ -17,6 +17,7 @@ The maintained source for verifying what a visitor can do. Read this, then the m
 | `embed`    | [google-slides-deck.md](google-slides-deck.md) | browser                                        |
 | `pdf`      | [pdf-deck.md](pdf-deck.md)                     | `C http --feature pdf`, browser for the viewer |
 | `seo`      | [seo.md](seo.md)                               | `C http --feature seo`                         |
+| `cache`    | [cache.md](cache.md)                           | `C http --feature cache`                       |
 
 ## Proof and skip reporting
 
