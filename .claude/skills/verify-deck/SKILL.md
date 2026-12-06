@@ -42,7 +42,7 @@ HTTP journeys (list, redirects, PDF files, SEO, cache and security headers, feed
 
 ```sh
 C http                       # all journeys
-C http --feature redirect    # one of: list, redirect, pdf, seo, cache, security, feed, brand
+C http --feature redirect    # one of: list, redirect, pdf, seo, cache, security, feed, brand, social
 C http --base https://deck.lacolaco.net
 ```
 

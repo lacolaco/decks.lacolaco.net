@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getDeckCanonicalUrl, getDeckPath, SITE_ORIGIN, type Deck } from '../data/deck';
 import { DECKS } from '../data/decks';
 import { routes } from './app.routes';
+import { socialTags } from './social-tags';
 
 describe('app routes canonical link', () => {
   afterEach(() => {
@@ -113,5 +114,67 @@ describe('app routes meta description', () => {
 
     await router.navigateByUrl('/');
     expect(descriptions(doc)).toEqual(['lacolacoの発表資料置き場']);
+  });
+});
+
+describe('app routes social tags', () => {
+  const described: Deck = {
+    ...DECKS[0],
+    id: '01M28FQ3C071G50PVT7FV1RPBE',
+    slug: 'fixture-described',
+    title: 'Fixture "quoted" <b> & more',
+    description: 'Line one\n\n  line two',
+  };
+  const mutableDecks = DECKS as Deck[];
+
+  beforeEach(() => {
+    mutableDecks.push(described);
+  });
+
+  afterEach(() => {
+    mutableDecks.splice(mutableDecks.indexOf(described), 1);
+  });
+
+  function socialTagList(doc: Document): string[] {
+    return Array.from(
+      doc.head.querySelectorAll(
+        'meta[property^="og:"], meta[property^="article:"], meta[name^="twitter:"]',
+      ),
+    ).map(
+      (tag) =>
+        `${tag.getAttribute('property') ?? tag.getAttribute('name')}=${tag.getAttribute('content')}`,
+    );
+  }
+
+  it('keeps exactly one set across list, deck, deck, list and an unknown deck', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    const router = TestBed.inject(Router);
+    const doc = TestBed.inject(DOCUMENT);
+    const keys = (tags: string[]) => tags.map((tag) => tag.split('=')[0]).sort();
+    const expectedKeys = (page: Parameters<typeof socialTags>[0]) =>
+      Object.keys(socialTags(page)).sort();
+
+    await router.navigateByUrl('/');
+    expect(keys(socialTagList(doc))).toEqual(expectedKeys({ kind: 'list' }));
+    expect(socialTagList(doc)).toContain(`og:url=${SITE_ORIGIN}/`);
+
+    await router.navigateByUrl(getDeckPath(described));
+    expect(keys(socialTagList(doc))).toEqual(expectedKeys({ kind: 'deck', deck: described }));
+    expect(socialTagList(doc)).toContain('og:title=Fixture "quoted" <b> & more');
+    expect(socialTagList(doc)).toContain('og:description=Line one line two');
+
+    await router.navigateByUrl(getDeckPath(DECKS[1]));
+    expect(keys(socialTagList(doc))).toEqual(expectedKeys({ kind: 'deck', deck: DECKS[1] }));
+    expect(socialTagList(doc)).not.toContain('og:description=Line one line two');
+
+    await router.navigateByUrl('/');
+    expect(socialTagList(doc).sort()).toEqual(
+      Object.entries(socialTags({ kind: 'list' }))
+        .map(([k, v]) => `${k}=${v}`)
+        .sort(),
+    );
+
+    await router.navigateByUrl('/unknown-deck-00000000');
+    expect(socialTagList(doc)).toEqual([]);
   });
 });
