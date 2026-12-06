@@ -306,8 +306,10 @@ export class SiteHeader {
   }
 
   protected onMenuKeydown(event: KeyboardEvent): void {
-    // Tab closes the menu first, so the focus then moves on from the button.
     if (event.key === 'Escape' || event.key === 'Tab') {
+      // The menu stays in the DOM until the next render; inert takes it out of the tab order,
+      // so Tab moves on from the button to what follows the menu.
+      (event.currentTarget as HTMLElement).inert = true;
       this.closeThemeMenu();
       return;
     }
@@ -320,6 +322,8 @@ export class SiteHeader {
       End: options.length - 1,
     }[event.key];
     if (next !== undefined) {
+      // The PDF viewer turns pages on arrow keys at the window.
+      event.stopPropagation();
       event.preventDefault();
       options[next].focus();
     }

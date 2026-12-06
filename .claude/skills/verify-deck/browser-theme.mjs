@@ -185,6 +185,21 @@ try {
       now,
     );
     await choose(page, 'Light');
+    if (label === 'PDF deck page') {
+      const indicator = page.locator('.page-indicator');
+      await indicator.filter({ hasText: /^\s*1 \// }).waitFor();
+      await menuButton(page).click();
+      await page.getByRole('menuitemradio', { name: 'Light' }).waitFor();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowUp');
+      await page.waitForTimeout(300);
+      const text = (await indicator.textContent()).trim();
+      await page.keyboard.press('Escape');
+      await gone(page);
+      check(`${label}: arrow keys in the menu do not turn the slide`, text.startsWith('1 /'), {
+        indicator: text,
+      });
+    }
     if (label === 'Google Slides deck page') {
       await menuButton(page).click();
       await page.getByRole('menuitemradio', { name: 'Light' }).waitFor();
@@ -234,23 +249,35 @@ try {
   );
 
   for (const [key, expected] of [
-    ['Tab', null],
+    ['Tab', 'Search decks by title'],
     ['Shift+Tab', 'Feed'],
   ]) {
     await menuButton(page).click();
     await page.getByRole('menuitemradio', { name: 'Dark' }).waitFor();
     await page.keyboard.press(key);
     const closed = await gone(page);
-    const focus = await page.evaluate(() => ({
-      label: document.activeElement?.getAttribute('aria-label') ?? null,
-      inHeader: Boolean(document.activeElement?.closest('.theme-menu')),
-    }));
+    const focus = await page.evaluate(() => {
+      const element = document.activeElement;
+      return (
+        element?.getAttribute('aria-label') ??
+        element?.labels?.[0]?.textContent.trim() ??
+        element?.tagName ??
+        null
+      );
+    });
     check(
-      `${key} from the open menu closes it and moves the focus out of the theme control`,
-      closed && !focus.inHeader && (expected === null || focus.label === expected),
-      { closed, ...focus },
+      `${key} from the open menu closes it and moves the focus to "${expected}"`,
+      closed && focus === expected,
+      { closed, focus },
     );
   }
+
+  await menuButton(page).click();
+  await page.getByRole('menuitemradio', { name: 'Dark' }).waitFor();
+  await page.locator('a.deck-card').first().focus();
+  check('focus moving outside closes the menu', await gone(page), {
+    menus: await menuCount(page),
+  });
 
   await page.emulateMedia({ colorScheme: 'light' });
   await choose(page, 'System');
