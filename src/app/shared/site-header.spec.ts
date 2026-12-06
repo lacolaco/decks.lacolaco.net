@@ -81,4 +81,21 @@ describe('SiteHeader theme menu', () => {
     await fixture.whenStable();
     expect(options()).toHaveLength(0);
   });
+
+  it('closes when the focus or the window leaves: Tab, focus elsewhere, window blur', async () => {
+    const { fixture, button, options } = await setup();
+    const leave: (() => void)[] = [
+      () => options()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })),
+      () => document.body.dispatchEvent(new FocusEvent('focusin', { bubbles: true })),
+      () => window.dispatchEvent(new Event('blur')),
+    ];
+    for (const action of leave) {
+      button.click();
+      await fixture.whenStable();
+      expect(options()).toHaveLength(3);
+      action();
+      await fixture.whenStable();
+      expect(options()).toHaveLength(0);
+    }
+  });
 });

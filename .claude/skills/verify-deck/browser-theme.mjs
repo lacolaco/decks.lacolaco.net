@@ -77,11 +77,21 @@ const state = (page) =>
   }));
 const menuCount = (page) => page.getByRole('menu', { name: 'Theme' }).count();
 
+// Waits for the menu to close; a menu that stays open is left to the check that follows, not thrown.
+const gone = (page) =>
+  page
+    .getByRole('menu', { name: 'Theme' })
+    .waitFor({ state: 'detached', timeout: 3000 })
+    .then(
+      () => true,
+      () => false,
+    );
+
 // Opens the menu, clicks one setting and waits until the menu is gone.
 const choose = async (page, name) => {
   await menuButton(page).click();
   await page.getByRole('menuitemradio', { name }).click();
-  await page.getByRole('menu', { name: 'Theme' }).waitFor({ state: 'detached' });
+  await gone(page);
 };
 // Opens the menu, reads the settings and the checked ones, and closes it with Escape.
 const readMenu = async (page) => {
@@ -96,7 +106,7 @@ const readMenu = async (page) => {
     focused: document.activeElement?.textContent.trim(),
   }));
   await page.keyboard.press('Escape');
-  await page.getByRole('menu', { name: 'Theme' }).waitFor({ state: 'detached' });
+  await gone(page);
   return read;
 };
 const checkMenu = async (page, label, expected) => {
@@ -175,6 +185,16 @@ try {
       now,
     );
     await choose(page, 'Light');
+    if (label === 'Google Slides deck page') {
+      await menuButton(page).click();
+      await page.getByRole('menuitemradio', { name: 'Light' }).waitFor();
+      await page.locator('iframe').first().click();
+      check(
+        `${label}: a click inside the slide iframe closes the menu`,
+        (await gone(page)) && (await menuCount(page)) === 0,
+        { menus: await menuCount(page) },
+      );
+    }
   }
 
   await page.goto(`${base}/`);
@@ -191,7 +211,7 @@ try {
   await page.getByRole('menuitemradio', { name: 'Light' }).waitFor();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await page.getByRole('menu', { name: 'Theme' }).waitFor({ state: 'detached' });
+  await gone(page);
   now = await state(page);
   const focusOnButton = await menuButton(page).evaluate(
     (element) => element === document.activeElement,
@@ -205,13 +225,32 @@ try {
   await menuButton(page).click();
   await page.getByRole('menuitemradio', { name: 'Dark' }).waitFor();
   await page.locator('main').click({ position: { x: 5, y: 5 } });
-  await page.getByRole('menu', { name: 'Theme' }).waitFor({ state: 'detached' });
+  await gone(page);
   now = await state(page);
   check(
     'a click outside closes the menu without changing the setting',
     (await menuCount(page)) === 0 && now.stored === 'dark',
     now,
   );
+
+  for (const [key, expected] of [
+    ['Tab', null],
+    ['Shift+Tab', 'Feed'],
+  ]) {
+    await menuButton(page).click();
+    await page.getByRole('menuitemradio', { name: 'Dark' }).waitFor();
+    await page.keyboard.press(key);
+    const closed = await gone(page);
+    const focus = await page.evaluate(() => ({
+      label: document.activeElement?.getAttribute('aria-label') ?? null,
+      inHeader: Boolean(document.activeElement?.closest('.theme-menu')),
+    }));
+    check(
+      `${key} from the open menu closes it and moves the focus out of the theme control`,
+      closed && !focus.inHeader && (expected === null || focus.label === expected),
+      { closed, ...focus },
+    );
+  }
 
   await page.emulateMedia({ colorScheme: 'light' });
   await choose(page, 'System');

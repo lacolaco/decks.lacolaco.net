@@ -20,7 +20,12 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
 
 @Component({
   selector: 'deck-site-header',
-  host: { '(document:click)': 'onDocumentClick($event)' },
+  host: {
+    '(document:click)': 'closeIfOutside($event)',
+    '(document:focusin)': 'closeIfOutside($event)',
+    // A click or focus inside the cross-origin slide iframe reaches the document as neither.
+    '(window:blur)': 'themeOpen.set(false)',
+  },
   imports: [RouterLink],
   template: `
     <header class="site-header">
@@ -83,7 +88,6 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
                 tabindex="-1"
                 aria-label="Theme"
                 (keydown)="onMenuKeydown($event)"
-                (focusout)="onMenuFocusOut($event)"
               >
                 @for (option of themeOptions; track option.value) {
                   <li role="none">
@@ -302,7 +306,8 @@ export class SiteHeader {
   }
 
   protected onMenuKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
+    // Tab closes the menu first, so the focus then moves on from the button.
+    if (event.key === 'Escape' || event.key === 'Tab') {
       this.closeThemeMenu();
       return;
     }
@@ -320,17 +325,7 @@ export class SiteHeader {
     }
   }
 
-  /** Tab moves the focus out of the menu; a click on an option in Safari moves it to nothing and must not close. */
-  protected onMenuFocusOut(event: FocusEvent): void {
-    if (
-      event.relatedTarget instanceof Node &&
-      !this.themeMenu().nativeElement.contains(event.relatedTarget)
-    ) {
-      this.themeOpen.set(false);
-    }
-  }
-
-  protected onDocumentClick(event: Event): void {
+  protected closeIfOutside(event: Event): void {
     if (this.themeOpen() && !this.themeMenu().nativeElement.contains(event.target as Node)) {
       this.themeOpen.set(false);
     }
