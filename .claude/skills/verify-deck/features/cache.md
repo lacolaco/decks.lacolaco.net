@@ -4,7 +4,7 @@ Fingerprinted files are cached by the browser without revalidation; pages revali
 
 ## Sub-features
 
-- `cache-immutable` every JS and CSS file the list page references (`main-<hash>.js`, `chunk-<hash>.js`, `styles-<hash>.css`) responds with `Cache-Control: public, max-age=31536000, immutable`.
+- `cache-immutable` every JS and CSS file reachable from the list page (`main-<hash>.js`, `chunk-<hash>.js`, `styles-<hash>.css`) responds with `Cache-Control: public, max-age=31536000, immutable`.
 - `cache-daily` a thumbnail (`/thumbnails/<id>.png`) and a PDF (`/pdf/<stem>.pdf`) respond with `Cache-Control: public, max-age=86400`.
 - `cache-revalidate` HTML keeps `Cache-Control: public, max-age=0, must-revalidate`.
 
