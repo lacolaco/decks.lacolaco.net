@@ -4,7 +4,7 @@ Pasting a deck URL into a social network or chat shows a card with the deck titl
 
 ## Sub-features
 
-- `social-deck` a deck page has exactly one each of `og:type` (`article`), `og:title` (the card title), `og:url` (equals the canonical link), `og:site_name` (`laco²decks`), `og:image`, `og:image:alt`, `article:published_time` and `twitter:card` (`summary_large_image`), plus `og:description` (equal to the meta description) only when the deck has a `description`.
+- `social-deck` a deck page has exactly one each of `og:type` (`article`), `og:title` (the card title), `og:url` (equals the canonical link), `og:site_name` (`laco²decks`), `og:image`, `og:image:alt`, `og:description` (equal to the meta description, which is generated for a deck without a `description`), `article:published_time` and `twitter:card` (`summary_large_image`).
 - `social-list` the list page has exactly one each of `og:type` (`website`), `og:title` (`laco²decks`), `og:url` (`https://deck.lacolaco.net/`), `og:site_name`, `og:description` (equal to the meta description) and `twitter:card` (`summary`), and no `og:image*` tag: the list page image is not decided.
 - `social-image` `og:image` is an absolute `https://deck.lacolaco.net/...` URL (the deck's thumbnail from `getDeckThumbnailPath`) that answers 200 with an `image/*` content type on the target.
 

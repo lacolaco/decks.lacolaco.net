@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AUTHOR,
   SITE_ORIGIN,
+  deckDescription,
+  deckStructuredData,
   formatDeckDate,
   getDeckCanonicalUrl,
   getDeckEmbedUrl,
@@ -204,5 +207,42 @@ describe('validateDecks', () => {
     expect(
       validateDecks([{ ...VALID_DECK, links: [{ title: 'Link', url: 'http://example.com/' }] }]),
     ).toEqual([]);
+  });
+});
+
+describe('deckDescription', () => {
+  it('generates one from title, author and publish date when the deck has none', () => {
+    expect(deckDescription(VALID_DECK)).toBe(
+      'なぜテストを書くか？ — lacolacoの発表資料 (2026-09-12)',
+    );
+  });
+
+  it('uses the own description with whitespace collapsed', () => {
+    expect(deckDescription({ ...VALID_DECK, description: ' A\n\n b  ' })).toBe('A b');
+  });
+});
+
+describe('deckStructuredData', () => {
+  it('describes a Google Slides deck without a description', () => {
+    expect(deckStructuredData(VALID_DECK)).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'PresentationDigitalDocument',
+      name: VALID_DECK.title,
+      datePublished: '2026-09-12T00:00:00+09:00',
+      author: { '@type': 'Person', name: 'lacolaco', url: 'https://lacolaco.net' },
+      url: getDeckCanonicalUrl(VALID_DECK),
+      image: `${SITE_ORIGIN}/thumbnails/${getDeckUrlId(VALID_DECK)}.png`,
+    });
+    expect(AUTHOR).toEqual({ name: 'lacolaco', url: 'https://lacolaco.net' });
+  });
+
+  it('adds the own description and uses the PDF thumbnail', () => {
+    const data = deckStructuredData({
+      ...VALID_DECK,
+      description: 'Own',
+      source: { kind: 'pdf', file: 'talk.pdf' },
+    });
+    expect(data['description']).toBe('Own');
+    expect(data['image']).toBe(`${SITE_ORIGIN}/pdf/talk.png`);
   });
 });
