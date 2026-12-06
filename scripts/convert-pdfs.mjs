@@ -41,6 +41,13 @@ const SLIDES_COM_DECKS = [
   'first-step-to-angular-land',
 ];
 
+// Decks authored at 960px wide whose slides.com deck size is 1280x720: every slide's content sits in the
+// left 960px, so the 16:9 page shows it off-centre. Keep the left part of each page (in PDF points).
+const CROP_WIDTH_PT = {
+  // 32px page margin + 960px content + 32px margin = 1024px = 768pt
+  'light-ts-loader': 768,
+};
+
 const EXTRA_REVEAL_DECKS = [
   {
     name: 'a-way-for-happy-angular-days',
@@ -226,6 +233,16 @@ async function convertRevealDeck(browser, { name, url, isSlidesCom, fixOverflow 
       pdfDoc.getPageCount() === diagnostics.totalSlides + 1
     ) {
       pdfDoc.removePage(pdfDoc.getPageCount() - 1);
+      pdfBytes = Buffer.from(await pdfDoc.save());
+      await fs.writeFile(outPath, pdfBytes);
+    }
+    const cropWidth = CROP_WIDTH_PT[name];
+    if (cropWidth) {
+      for (const pdfPage of pdfDoc.getPages()) {
+        const { height } = pdfPage.getSize();
+        pdfPage.setMediaBox(0, 0, cropWidth, height);
+        pdfPage.setCropBox(0, 0, cropWidth, height);
+      }
       pdfBytes = Buffer.from(await pdfDoc.save());
       await fs.writeFile(outPath, pdfBytes);
     }
