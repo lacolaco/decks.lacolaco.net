@@ -354,10 +354,10 @@ async function main() {
       await fs.writeFile(RESULTS_PATH, JSON.stringify(results, null, 2));
     }
 
-    await renderPdfThumbnails(
-      browser,
-      targets.map((t) => t.name),
-    );
+    // With --thumbnails-only, names are taken as-is so any PDF already in public/pdf can be rendered.
+    const thumbnailNames =
+      thumbnailsOnly && filter.length > 0 ? filter : targets.map((t) => t.name);
+    await renderPdfThumbnails(browser, thumbnailNames);
   } finally {
     await browser.close();
   }

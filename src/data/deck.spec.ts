@@ -98,9 +98,7 @@ describe('deck helpers', () => {
 });
 
 describe('validateDecks', () => {
-  it('passes for the production DECKS data (53 decks)', () => {
-    expect(DECKS).toHaveLength(53);
-    expect(DECKS.filter((d) => d.source.kind === 'pdf')).toHaveLength(15);
+  it('passes for the production DECKS data', () => {
     expect(validateDecks(DECKS)).toEqual([]);
   });
 

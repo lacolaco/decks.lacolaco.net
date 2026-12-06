@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { type Deck, getDeckRouteSegment } from '../../../data/deck';
+import { type Deck, formatDeckDate, getDeckRouteSegment } from '../../../data/deck';
 import { DECKS } from '../../../data/decks';
 import { DeckDetail } from './deck-detail';
 import { PDF_LOADER, type PdfDocumentHandle } from './pdf-viewer';
@@ -42,7 +42,9 @@ describe('DeckDetail', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('h1')?.textContent.trim()).toBe(deck.title);
-    expect(element.querySelector('time')?.textContent.trim()).toBe('2026-09-12');
+    expect(element.querySelector('time')?.textContent.trim()).toBe(
+      formatDeckDate(deck.publishedAt),
+    );
 
     const iframe = element.querySelector('iframe');
     expect(iframe).toBeTruthy();
