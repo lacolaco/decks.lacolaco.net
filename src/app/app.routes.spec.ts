@@ -2,7 +2,14 @@ import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getDeckCanonicalUrl, getDeckPath, SITE_ORIGIN, type Deck } from '../data/deck';
+import {
+  deckDescription,
+  deckStructuredData,
+  getDeckCanonicalUrl,
+  getDeckPath,
+  SITE_ORIGIN,
+  type Deck,
+} from '../data/deck';
 import { DECKS } from '../data/decks';
 import { App } from './app';
 import { routes } from './app.routes';
@@ -111,10 +118,61 @@ describe('app routes meta description', () => {
     expect(descriptions(doc)).toEqual(['Line one line "two" <b> & more']);
 
     await router.navigateByUrl(getDeckPath(plain));
-    expect(descriptions(doc)).toEqual([]);
+    expect(descriptions(doc)).toEqual([deckDescription(plain)]);
 
     await router.navigateByUrl('/');
     expect(descriptions(doc)).toEqual(['lacolacoの発表資料置き場']);
+  });
+});
+
+describe('app routes structured data', () => {
+  const tricky: Deck = {
+    ...DECKS[0],
+    id: '01M28FQ3C071G50PVT7FV1RPBE',
+    slug: 'fixture-tricky',
+    title: 'Evil "quoted" </script><b> & more',
+    description: 'Own description',
+  };
+  const mutableDecks = DECKS as Deck[];
+
+  beforeEach(() => {
+    mutableDecks.push(tricky);
+  });
+
+  afterEach(() => {
+    mutableDecks.splice(mutableDecks.indexOf(tricky), 1);
+    const doc = TestBed.inject(DOCUMENT);
+    for (const tag of Array.from(doc.head.querySelectorAll('script[type="application/ld+json"]'))) {
+      tag.remove();
+    }
+  });
+
+  it('keeps one block across deck, deck, list and an unknown URL', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    const router = TestBed.inject(Router);
+    const doc = TestBed.inject(DOCUMENT);
+    const blocks = () =>
+      Array.from(doc.head.querySelectorAll('script[type="application/ld+json"]')).map(
+        (tag) => tag.textContent,
+      );
+
+    await router.navigateByUrl(getDeckPath(tricky));
+    expect(blocks().length).toBe(1);
+    expect(blocks()[0]).not.toContain('<');
+    expect(JSON.parse(blocks()[0])).toEqual(deckStructuredData(tricky));
+
+    await router.navigateByUrl(getDeckPath(DECKS[1]));
+    expect(blocks().length).toBe(1);
+    expect(JSON.parse(blocks()[0])).toEqual(deckStructuredData(DECKS[1]));
+
+    await router.navigateByUrl('/');
+    expect(blocks()).toEqual([]);
+
+    await router.navigateByUrl(getDeckPath(DECKS[0]));
+    expect(blocks().length).toBe(1);
+
+    await router.navigateByUrl('/unknown-deck-00000000');
+    expect(blocks()).toEqual([]);
   });
 });
 

@@ -2,6 +2,8 @@ import { DOCUMENT, inject } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 import { ActivatedRouteSnapshot, CanMatchFn, ResolveFn, Route, Routes } from '@angular/router';
 import {
+  deckDescription,
+  deckStructuredData,
   getDeckCanonicalUrl,
   getDeckRouteSegment,
   SITE_NAME,
@@ -37,6 +39,18 @@ function setDescription(meta: Meta, content: string | null): void {
   meta.updateTag({ name: 'description', content }, 'name="description"');
 }
 
+function setStructuredData(doc: Document, data: object | null): void {
+  const existing = doc.head.querySelector('script[type="application/ld+json"]');
+  if (!data) {
+    existing?.remove();
+    return;
+  }
+  const script = existing ?? doc.head.appendChild(doc.createElement('script'));
+  script.setAttribute('type', 'application/ld+json');
+  // Escaping `<` keeps a title from closing the element; JSON.parse reads `\u003c` back as `<`.
+  script.textContent = JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
 const resolveDeckTitle: ResolveFn<string> = (route: ActivatedRouteSnapshot) => {
   const deck = findDeck(route);
   return deck ? deck.title : SITE_TITLE;
@@ -56,8 +70,17 @@ const resolveListDescription: ResolveFn<void> = () => {
 };
 
 const resolveDeckDescription: ResolveFn<void> = (route: ActivatedRouteSnapshot) => {
-  const description = findDeck(route)?.description;
-  setDescription(inject(Meta), description ? description.replace(/\s+/g, ' ').trim() : null);
+  const deck = findDeck(route);
+  setDescription(inject(Meta), deck ? deckDescription(deck) : null);
+};
+
+const resolveDeckStructuredData: ResolveFn<void> = (route: ActivatedRouteSnapshot) => {
+  const deck = findDeck(route);
+  setStructuredData(inject(DOCUMENT), deck ? deckStructuredData(deck) : null);
+};
+
+const resolveNoStructuredData: ResolveFn<void> = () => {
+  setStructuredData(inject(DOCUMENT), null);
 };
 
 const resolveListSocial: ResolveFn<void> = () => {
@@ -91,6 +114,7 @@ const notFoundRoute: Route = {
     canonical: resolveNotFoundCanonical,
     description: resolveNotFoundDescription,
     social: resolveNotFoundSocial,
+    structuredData: resolveNoStructuredData,
   },
   loadComponent: () => import('./pages/not-found/not-found').then((m) => m.NotFound),
 };
@@ -103,6 +127,7 @@ export const routes: Routes = [
       canonical: resolveListCanonical,
       description: resolveListDescription,
       social: resolveListSocial,
+      structuredData: resolveNoStructuredData,
     },
     loadComponent: () => import('./pages/deck-list/deck-list').then((m) => m.DeckList),
   },
@@ -114,6 +139,7 @@ export const routes: Routes = [
       canonical: resolveDeckCanonical,
       description: resolveDeckDescription,
       social: resolveDeckSocial,
+      structuredData: resolveDeckStructuredData,
     },
     loadComponent: () => import('./pages/deck-detail/deck-detail').then((m) => m.DeckDetail),
   },

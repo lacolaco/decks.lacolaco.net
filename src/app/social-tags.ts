@@ -1,5 +1,6 @@
 import type { Meta } from '@angular/platform-browser';
 import {
+  deckDescription,
   getDeckCanonicalUrl,
   getDeckThumbnailPath,
   SITE_NAME,
@@ -27,7 +28,6 @@ export function socialTags(page: SocialPage): Record<string, string> {
   }
   const { deck } = page;
   const title = collapse(deck.title);
-  const description = deck.description ? collapse(deck.description) : '';
   return {
     'og:type': 'article',
     'og:title': title,
@@ -35,7 +35,7 @@ export function socialTags(page: SocialPage): Record<string, string> {
     'og:site_name': SITE_NAME,
     'og:image': `${SITE_ORIGIN}${getDeckThumbnailPath(deck)}`,
     'og:image:alt': `${title} — Slide 1`,
-    ...(description ? { 'og:description': description } : {}),
+    'og:description': deckDescription(deck),
     'article:published_time': deck.publishedAt,
     'twitter:card': 'summary_large_image',
   };

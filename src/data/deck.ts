@@ -20,6 +20,7 @@ export interface Deck {
 
 export const SITE_ORIGIN = 'https://deck.lacolaco.net';
 export const SITE_NAME = 'laco²decks';
+export const AUTHOR = { name: 'lacolaco', url: 'https://lacolaco.net' } as const;
 
 const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -76,6 +77,31 @@ export function formatDeckDate(publishedAt: string): string {
     throw new Error(`Invalid publishedAt timestamp: ${publishedAt}`);
   }
   return new Date(timestamp + JST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+const collapseWhitespace = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+/** The deck's own description, or one generated from its title and publish date. */
+export function deckDescription(deck: Deck): string {
+  const own = deck.description ? collapseWhitespace(deck.description) : '';
+  return (
+    own ||
+    `${collapseWhitespace(deck.title)} — ${AUTHOR.name}の発表資料 (${formatDeckDate(deck.publishedAt)})`
+  );
+}
+
+/** The schema.org `PresentationDigitalDocument` of a deck page. */
+export function deckStructuredData(deck: Deck): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'PresentationDigitalDocument',
+    name: collapseWhitespace(deck.title),
+    datePublished: deck.publishedAt,
+    author: { '@type': 'Person', name: AUTHOR.name, url: AUTHOR.url },
+    url: getDeckCanonicalUrl(deck),
+    image: `${SITE_ORIGIN}${getDeckThumbnailPath(deck)}`,
+    ...(deck.description ? { description: collapseWhitespace(deck.description) } : {}),
+  };
 }
 
 export function sortDecksNewestFirst(decks: readonly Deck[]): Deck[] {

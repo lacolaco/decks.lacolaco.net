@@ -156,6 +156,14 @@ function socialMetas(html) {
   return metas;
 }
 
+function jsonLdBlocks(html) {
+  return [
+    ...html.matchAll(
+      /<script\b[^>]*\btype=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
+    ),
+  ].map((match) => match[1]);
+}
+
 async function launch() {
   const state = readState();
   if (state && isOurs(state)) {
@@ -415,7 +423,7 @@ const journeys = {
     const unlisted = new Set();
     for (const page of pages) {
       for (const match of (page.body ?? '').matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
-        if (/\bsrc=|application\/json/.test(match[1])) {
+        if (/\bsrc=|application\/(?:ld\+)?json/.test(match[1])) {
           continue;
         }
         const hash = createHash('sha256').update(match[2]).digest('base64');
@@ -488,11 +496,41 @@ const journeys = {
       const page = await get(base, path);
       const descriptions = metaDescriptions(page.body ?? '');
       check(
-        `deck page ${path} has at most one meta description and it is not empty`,
-        descriptions.length <= 1 && descriptions.every((content) => content.trim().length > 0),
+        `deck page ${path} has exactly one meta description and it is not empty`,
+        descriptions.length === 1 && descriptions[0].trim().length > 0,
         { descriptions },
       );
+      const blocks = jsonLdBlocks(page.body ?? '');
+      let data;
+      try {
+        data = JSON.parse(blocks[0] ?? '');
+      } catch {
+        data = undefined;
+      }
+      const card = cards.find((entry) => entry.path === path);
+      const image = socialMetas(page.body ?? '').find((meta) => meta.key === 'og:image')?.content;
+      check(
+        `deck page ${path} has exactly one JSON-LD block describing the deck`,
+        blocks.length === 1 &&
+          data?.['@type'] === 'PresentationDigitalDocument' &&
+          data.name === card?.title &&
+          typeof data.datePublished === 'string' &&
+          data.author?.name === 'lacolaco' &&
+          data.url === canonicalLinks(page.body ?? '')[0] &&
+          data.image === image,
+        { blocks: blocks.length, data },
+      );
     }
+
+    check('list page has no JSON-LD block', jsonLdBlocks(home.body ?? '').length === 0, {
+      blocks: jsonLdBlocks(home.body ?? '').length,
+    });
+    const missingPage = await get(base, '/no-such-page-00000000');
+    check(
+      'an unknown URL has no JSON-LD block',
+      missingPage.status === 404 && jsonLdBlocks(missingPage.body ?? '').length === 0,
+      { status: missingPage.status, blocks: jsonLdBlocks(missingPage.body ?? '').length },
+    );
 
     const sitemap = await get(base, '/sitemap.xml');
     const sitemapBody = sitemap.body ?? '';
@@ -797,8 +835,9 @@ const journeys = {
       }
       const descriptions = metaDescriptions(page.html);
       check(
-        `${page.path} og:description matches the meta description or both are absent`,
-        one('og:description').length === descriptions.length &&
+        `${page.path} og:description is present and equals the meta description`,
+        one('og:description').length === 1 &&
+          descriptions.length === 1 &&
           one('og:description').every((content, index) => content === descriptions[index]),
         { ogDescription: one('og:description'), descriptions },
       );
@@ -893,7 +932,7 @@ const journeys = {
         { mismatched },
       );
       for (const match of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
-        if (/\bsrc=|application\/json/.test(match[1])) {
+        if (/\bsrc=|application\/(?:ld\+)?json/.test(match[1])) {
           continue;
         }
         const hash = createHash('sha256').update(match[2]).digest('base64');

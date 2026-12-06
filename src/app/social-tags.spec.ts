@@ -30,6 +30,7 @@ describe('socialTags', () => {
       'og:site_name': SITE_NAME,
       'og:image': `${SITE_ORIGIN}/thumbnails/mh6w7ey1.png`,
       'og:image:alt': 'Fixture — Slide 1',
+      'og:description': 'Fixture — lacolacoの発表資料 (2026-09-12)',
       'article:published_time': base.publishedAt,
       'twitter:card': 'summary_large_image',
     });
