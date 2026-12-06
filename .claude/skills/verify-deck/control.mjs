@@ -92,6 +92,31 @@ function deckLinks(html) {
   ];
 }
 
+function decodeEntities(text) {
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  return text.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (whole, dec, hex, name) =>
+    dec || hex
+      ? String.fromCodePoint(Number.parseInt(dec ?? hex, dec ? 10 : 16))
+      : (named[name.toLowerCase()] ?? whole),
+  );
+}
+
+function deckCards(html) {
+  return [
+    ...html.matchAll(
+      /<a\b[^>]*\bclass="deck-card"[^>]*\bhref="([^"]*)"[\s\S]*?<h2\b[^>]*>([\s\S]*?)<\/h2>/g,
+    ),
+  ].map((match) => ({
+    path: match[1],
+    title: decodeEntities(match[2]).replace(/\s+/g, ' ').trim(),
+  }));
+}
+
+function pageTitle(html) {
+  const raw = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1];
+  return raw === undefined ? undefined : decodeEntities(raw).replace(/\s+/g, ' ').trim();
+}
+
 function canonicalLinks(html) {
   const hrefs = [];
   for (const match of html.matchAll(/<link\b([^>]*)>/gi)) {
@@ -385,7 +410,28 @@ const journeys = {
       { canonicals: homeCanonicals },
     );
 
+    check('list page title is laco²decks', pageTitle(home.body ?? '') === 'laco²decks', {
+      title: pageTitle(home.body ?? ''),
+    });
+
     const links = deckLinks(home.body ?? '');
+    const cards = deckCards(home.body ?? '');
+    check(
+      'every deck link on the list page is a card with a title',
+      cards.length === links.length,
+      {
+        cards: cards.length,
+        links: links.length,
+      },
+    );
+    for (const card of cards) {
+      const page = await get(base, card.path);
+      const title = pageTitle(page.body ?? '');
+      check(`deck page ${card.path} title is the deck title only`, title === card.title, {
+        title,
+        expected: card.title,
+      });
+    }
     const firstDeckPath = links[0];
     check('a deck exists to check canonical link', Boolean(firstDeckPath), { count: links.length });
     if (firstDeckPath) {

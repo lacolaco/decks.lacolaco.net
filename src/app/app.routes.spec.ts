@@ -47,3 +47,23 @@ describe('app routes canonical link', () => {
     expect(canonicalHrefs(doc)).toEqual([]);
   });
 });
+
+describe('app routes document title', () => {
+  it('titles the list page laco²decks and a deck page with the deck title only', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes)],
+    });
+
+    const router = TestBed.inject(Router);
+    const doc = TestBed.inject(DOCUMENT);
+
+    await router.navigateByUrl('/');
+    expect(doc.title).toBe('laco²decks');
+
+    for (const deck of DECKS) {
+      await router.navigateByUrl(getDeckPath(deck));
+      // `document.title` collapses runs of whitespace, as browsers show it in the tab.
+      expect(doc.title).toBe(deck.title.replace(/\s+/g, ' ').trim());
+    }
+  });
+});
