@@ -20,7 +20,7 @@ A stored preference `'light' | 'dark'` in `localStorage` key `theme`, or none. T
 ## Driving it with control.mjs and Chrome
 
 - **HTTP.** `C http --feature theme`.
-- **Browser.** `node .claude/skills/verify-deck/browser-theme.mjs` (needs a running instance or `--base`, and Google Chrome). It emulates `colorScheme`, reads the body background at first paint, clicks the toggle on the list, a Google Slides deck page, a PDF deck page and an unknown URL (404 page), and records console messages, page errors and `securitypolicyviolation` events of the site's own origin. Evidence: `.verify/evidence/<stamp>-browser-theme.json`.
+- **Browser.** `node .claude/skills/verify-deck/browser-theme.mjs` (needs a running instance or `--base`, and Google Chrome). It emulates `colorScheme`, reads the body background at first paint, checks that the toggle shows only the moon in light and only the sun in dark, clicks the toggle on the list, a Google Slides deck page, a PDF deck page and an unknown URL (404 page), and records console messages, page errors and `securitypolicyviolation` events of the site's own origin. Evidence: `.verify/evidence/<stamp>-browser-theme.json`.
 
 ## Gotchas
 
