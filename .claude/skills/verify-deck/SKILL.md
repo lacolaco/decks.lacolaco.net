@@ -67,13 +67,13 @@ Exit 0 only when every check passed; evidence goes to `.verify/evidence/<stamp>-
 
 Other browser journeys (embed, PDF viewer, layout) use the Chrome DevTools MCP tools against the URL from `launch`. Handles:
 
-| Element             | Handle                                                                                                                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Deck card           | link inside the list; its accessible name contains the deck title                                                                                                                                            |
-| Deck title, date    | `h1.deck-title`, `time.deck-date`                                                                                                                                                                            |
-| Google Slides embed | `iframe` whose `src` starts with `https://docs.google.com/presentation/`                                                                                                                                     |
-| PDF slide           | `canvas` with role `img`, name `<title> — Slide <n> of <N>` once loaded                                                                                                                                      |
-| PDF controls        | buttons `Previous slide`, `Next slide`; page indicator `<n> / <N>` with `aria-live="polite"`. The toolbar (`<title> slide controls`) does not appear in the accessibility snapshot; find the buttons by name |
+| Element             | Handle                                                                                                                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deck card           | link inside the list; its accessible name contains the deck title                                                                                                                                                                 |
+| Deck title, date    | `h1.deck-title`, `time.deck-date`                                                                                                                                                                                                 |
+| Google Slides embed | `iframe` whose `src` starts with `https://docs.google.com/presentation/`                                                                                                                                                          |
+| PDF slide           | `canvas` with role `img`, name `<title> — Slide <n> of <N>` once loaded                                                                                                                                                           |
+| PDF controls        | buttons `Previous slide`, `Next slide`; link `Download PDF`; page indicator `<n> / <N>` with `aria-live="polite"`. The toolbar (`<title> slide controls`) does not appear in the accessibility snapshot; find the buttons by name |
 
 Recipes per feature are in `features/`. Read `features/README.md` first.
 

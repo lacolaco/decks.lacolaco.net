@@ -299,19 +299,24 @@ const journeys = {
     const bareSlug = await get(base, canonical.slice(0, -9));
     check('slug without ID responds 404', bareSlug.status === 404, { status: bareSlug.status });
   },
-  // Every PDF deck's file is served as a PDF. A PDF deck's card thumbnail is /pdf/<stem>.png and its
+  // Every PDF deck's page links to its file for download, and the file is served as a PDF. A PDF deck's card thumbnail is /pdf/<stem>.png and its
   // viewer loads /pdf/<stem>.pdf (getDeckThumbnailPath and the viewer source in src/data/deck.ts).
   async pdf(base, check) {
     const home = await get(base, '/');
-    const files = [
-      ...new Set(
-        [...(home.body ?? '').matchAll(/<img[^>]+src="(\/pdf\/[^"]+)\.png"/g)].map(
-          (match) => `${match[1]}.pdf`,
-        ),
+    const decks = [
+      ...(home.body ?? '').matchAll(
+        /<a[^>]+class="deck-card"[^>]+href="([^"]+)"[^>]*>(?:(?!<\/a>)[\s\S])*?<img[^>]+src="(\/pdf\/[^"]+)\.png"/g,
       ),
-    ];
-    check('the list has PDF decks', files.length > 0, { count: files.length });
-    for (const path of files) {
+    ].map((match) => ({ page: match[1], file: `${match[2]}.pdf` }));
+    check('the list has PDF decks', decks.length > 0, { count: decks.length });
+    for (const { page, file: path } of decks) {
+      const html = (await get(base, page)).body ?? '';
+      const link = html.match(/<a[^>]+aria-label="Download PDF"[^>]*>/)?.[0];
+      check(
+        `${page} has a download link to ${path}`,
+        Boolean(link?.includes(`href="${path}"`) && /\sdownload[\s=>]/.test(link)),
+        { link },
+      );
       const file = await get(base, path);
       check(
         `${path} is served as a PDF`,
