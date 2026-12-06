@@ -8,7 +8,7 @@ The site is an Angular application prerendered to static files and served by Clo
 
 - Node.js in the version of `.node-version`
 - pnpm in the version of `packageManager` in `package.json`
-- Google Chrome, only to render the thumbnail of a new PDF deck
+- Google Chrome at its default macOS location (`/Applications/Google Chrome.app`), only to render the thumbnail of a new PDF deck
 
 Cloudflare is operated with the `cf` CLI, which `pnpm install` provides. This repository does not use wrangler.
 
@@ -19,7 +19,7 @@ pnpm install --frozen-lockfile
 pnpm start            # Angular dev server on http://localhost:4200
 ```
 
-The dev server does not run the Worker and does not apply `public/_headers`. To see the site as it is served, build it and run `pnpm exec vite preview`.
+The dev server does not run the Worker and does not apply `public/_headers`. To see the site as it is served, build it and run `pnpm exec vite preview`. `pnpm run preview` (`cf dev`) runs the Worker but does not apply `public/_headers` either.
 
 ## Checks
 
@@ -50,7 +50,7 @@ node scripts/add-deck.mts --title <title> --slug <ascii-slug> --published <ISO d
 
 Cloudflare Workers Builds deploys every push to `main` after `pnpm run check`, `pnpm test` and `pnpm run build` pass. No manual step is needed.
 
-Every other pushed branch gets a preview at `https://<branch>-deck-lacolaco-net.lacolaco.workers.dev`. Previews sit behind Cloudflare Access and are removed when the branch is deleted.
+Every other pushed branch gets a preview at `https://<branch>-deck-lacolaco-net.lacolaco.workers.dev`, where `<branch>` is the branch name turned into a URL slug. Previews sit behind Cloudflare Access and are removed when the branch is deleted.
 
 ## Verification
 
