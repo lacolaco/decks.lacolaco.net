@@ -19,6 +19,11 @@ The script generates the ULID, inserts the entry in `src/data/decks.ts` in newes
 - `--slug`: lowercase ASCII words joined by `-`, taken from the title like the existing entries (`whats-new-in-angular-2026`). Add the year when a title repeats.
 - `--source`: pass the URL exactly as shared. Both `/presentation/d/<id>/...` and published `/presentation/d/e/<id>/pub...` URLs work.
 
+## Description and links
+
+- `description` (plain text, line breaks kept) and `links` (`{ title: string; url: string }[]`, absolute `https:` or `http:` URLs, at least one) are optional and edited by hand in `src/data/decks.ts`; the script has no flags for them.
+- The description is shown on the deck page and used as its `<meta name="description">`; omit either field instead of leaving it empty.
+
 ## Resource key (old Google Slides files)
 
 Files created before Google's 2021 link-security update are not viewable in the embed without `resourcekey`. The script keeps it only if the URL has `?resourcekey=...`. To get it, open the file in Google Slides while signed in, choose Share, and copy the link: the key is in that link. Without it the deck page shows an unavailable embed, so check the embed in the verification step below.

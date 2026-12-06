@@ -1,8 +1,8 @@
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { afterEach, describe, expect, it } from 'vitest';
-import { getDeckCanonicalUrl, getDeckPath, SITE_ORIGIN } from '../data/deck';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { getDeckCanonicalUrl, getDeckPath, SITE_ORIGIN, type Deck } from '../data/deck';
 import { DECKS } from '../data/decks';
 import { routes } from './app.routes';
 
@@ -65,5 +65,53 @@ describe('app routes document title', () => {
       // `document.title` collapses runs of whitespace, as browsers show it in the tab.
       expect(doc.title).toBe(deck.title.replace(/\s+/g, ' ').trim());
     }
+  });
+});
+
+describe('app routes meta description', () => {
+  const described: Deck = {
+    ...DECKS[0],
+    id: '01M28FQ3C071G50PVT7FV1RPBE',
+    slug: 'fixture-described',
+    description: 'Line one\n\n  line "two" <b> & more  ',
+  };
+  const plain: Deck = { ...DECKS[0], id: '01M28FQ3C071G50PVT7FV1RPBF', slug: 'fixture-plain' };
+  const mutableDecks = DECKS as Deck[];
+
+  beforeEach(() => {
+    mutableDecks.push(described, plain);
+  });
+
+  afterEach(() => {
+    mutableDecks.splice(mutableDecks.indexOf(described), 1);
+    mutableDecks.splice(mutableDecks.indexOf(plain), 1);
+    const doc = TestBed.inject(DOCUMENT);
+    for (const tag of Array.from(doc.head.querySelectorAll('meta[name="description"]'))) {
+      tag.remove();
+    }
+  });
+
+  function descriptions(doc: Document): (string | null)[] {
+    return Array.from(doc.head.querySelectorAll('meta[name="description"]')).map((tag) =>
+      tag.getAttribute('content'),
+    );
+  }
+
+  it('keeps one tag updated across list, described deck, plain deck and list', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    const router = TestBed.inject(Router);
+    const doc = TestBed.inject(DOCUMENT);
+
+    await router.navigateByUrl('/');
+    expect(descriptions(doc)).toEqual(['lacolacoの発表資料置き場']);
+
+    await router.navigateByUrl(getDeckPath(described));
+    expect(descriptions(doc)).toEqual(['Line one line "two" <b> & more']);
+
+    await router.navigateByUrl(getDeckPath(plain));
+    expect(descriptions(doc)).toEqual([]);
+
+    await router.navigateByUrl('/');
+    expect(descriptions(doc)).toEqual(['lacolacoの発表資料置き場']);
   });
 });

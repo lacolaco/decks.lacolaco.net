@@ -91,4 +91,67 @@ describe('DeckDetail', () => {
     expect(element.querySelector('iframe')).toBeNull();
     expect(element.querySelector('deck-pdf-viewer')).toBeTruthy();
   });
+
+  describe('description and links', () => {
+    const base = findRequiredDeck((entry) => entry.source.kind === 'google-slides');
+    const described: Deck = {
+      ...base,
+      id: '01M28FQ3C071G50PVT7FV1RPBE',
+      slug: 'fixture-with-extras',
+      description: 'First line\nSecond <b>line</b>',
+      links: [
+        { title: 'Repository', url: 'https://example.com/repo' },
+        { title: 'Blog "post" & more', url: 'https://example.com/post?a=1&b=2' },
+      ],
+    };
+    const plain: Deck = { ...base, id: '01M28FQ3C071G50PVT7FV1RPBF', slug: 'fixture-plain' };
+    const mutableDecks = DECKS as Deck[];
+
+    beforeEach(() => {
+      mutableDecks.push(described, plain);
+    });
+
+    afterEach(() => {
+      mutableDecks.splice(mutableDecks.indexOf(described), 1);
+      mutableDecks.splice(mutableDecks.indexOf(plain), 1);
+    });
+
+    async function render(deck: Deck): Promise<HTMLElement> {
+      const fixture = TestBed.createComponent(DeckDetail);
+      fixture.componentRef.setInput('deckSlugId', getDeckRouteSegment(deck));
+      await fixture.whenStable();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('shows the description as plain text with line breaks preserved', async () => {
+      const element = await render(described);
+      const description = element.querySelector('.deck-description');
+      if (!description) {
+        throw new Error('Expected a description element');
+      }
+      expect(description.textContent).toBe('First line\nSecond <b>line</b>');
+      expect(description.querySelector('b')).toBeNull();
+      expect(getComputedStyle(description).whiteSpace).toBe('pre-line');
+    });
+
+    it('lists the links in a named section', async () => {
+      const element = await render(described);
+      const section = element.querySelector('section.deck-links');
+      const heading = section?.querySelector('h2');
+      expect(heading?.textContent.trim()).toBe('Related links');
+      expect(section?.getAttribute('aria-labelledby')).toBe(heading?.id);
+      const anchors = Array.from(section?.querySelectorAll('li > a') ?? []);
+      expect(anchors.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+        ['Repository', 'https://example.com/repo'],
+        ['Blog "post" & more', 'https://example.com/post?a=1&b=2'],
+      ]);
+    });
+
+    it('shows no description, section or heading for a deck without the fields', async () => {
+      const element = await render(plain);
+      expect(element.querySelector('.deck-description')).toBeNull();
+      expect(element.querySelector('section.deck-links')).toBeNull();
+      expect(element.querySelectorAll('h2')).toHaveLength(0);
+    });
+  });
 });
