@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '../../..');
 const runDir = join(root, '.verify');
 const statePath = join(runDir, 'instance.json');
-const logPath = join(runDir, 'cf-dev.log');
+const logPath = join(runDir, 'preview.log');
 const evidenceDir = join(runDir, 'evidence');
 
 const args = process.argv.slice(2);
@@ -66,6 +66,7 @@ async function get(base, path) {
       status: 0,
       location: null,
       contentType: null,
+      cacheControl: null,
       body: undefined,
       error: error.cause?.code ?? error.cause?.errors?.[0]?.code ?? String(error.cause ?? error),
     };
@@ -77,6 +78,7 @@ async function get(base, path) {
     status: response.status,
     location: response.headers.get('location'),
     contentType,
+    cacheControl: response.headers.get('cache-control'),
     body: isText ? await response.text() : undefined,
   };
 }
@@ -116,7 +118,8 @@ async function launch() {
   mkdirSync(runDir, { recursive: true });
   writeFileSync(logPath, '');
   const log = openSync(logPath, 'a');
-  const child = spawn('pnpm', ['exec', 'cf', 'dev'], {
+  // `vite preview` serves the build output with `_headers` applied; `cf dev` ignores `_headers`.
+  const child = spawn('pnpm', ['exec', 'vite', 'preview'], {
     cwd: root,
     detached: true,
     stdio: ['ignore', log, log],
@@ -138,12 +141,12 @@ async function launch() {
       }
     }
     if (!isAlive(child.pid)) {
-      throw new Error(`cf dev exited before it was ready. Log: ${logPath}`);
+      throw new Error(`vite preview exited before it was ready. Log: ${logPath}`);
     }
     await new Promise((done) => setTimeout(done, 500));
   }
   process.kill(-child.pid);
-  throw new Error(`cf dev was not ready within 60s. Log: ${logPath}`);
+  throw new Error(`vite preview was not ready within 60s. Log: ${logPath}`);
 }
 
 async function doctor() {
@@ -251,6 +254,43 @@ const journeys = {
           contentType: file.contentType,
         },
       );
+    }
+  },
+  // Fingerprinted JS and CSS are cached for a year; unhashed thumbnails and PDFs for a day; HTML revalidates.
+  async cache(base, check) {
+    const immutable = 'public, max-age=31536000, immutable';
+    const daily = 'public, max-age=86400';
+    const revalidate = 'public, max-age=0, must-revalidate';
+    const home = await get(base, '/');
+    const html = home.body ?? '';
+    check('list page revalidates', home.cacheControl === revalidate, {
+      status: home.status,
+      cacheControl: home.cacheControl,
+    });
+    const assets = [
+      ...new Set(
+        [...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))"/g)].map(
+          (match) => new URL(match[1], `${base}/`).pathname,
+        ),
+      ),
+    ];
+    check('the list page references JS and CSS', assets.length > 0, { count: assets.length });
+    for (const path of assets) {
+      const asset = await get(base, path);
+      check(`${path} is immutable`, asset.status === 200 && asset.cacheControl === immutable, {
+        status: asset.status,
+        cacheControl: asset.cacheControl,
+      });
+    }
+    const thumbnail = html.match(/<img[^>]+src="(\/thumbnails\/[^"]+)"/)?.[1];
+    const pdf = html.match(/<img[^>]+src="(\/pdf\/[^"]+)\.png"/)?.[1];
+    check('the list has a thumbnail and a PDF deck', Boolean(thumbnail && pdf), { thumbnail, pdf });
+    for (const path of [thumbnail, pdf && `${pdf}.pdf`].filter(Boolean)) {
+      const file = await get(base, path);
+      check(`${path} is cached for a day`, file.status === 200 && file.cacheControl === daily, {
+        status: file.status,
+        cacheControl: file.cacheControl,
+      });
     }
   },
   // Search engines discover every page via robots.txt, sitemap.xml and canonical link elements.
@@ -376,7 +416,7 @@ async function stop() {
 const commands = { launch, doctor, http, stop };
 if (!commands[command]) {
   console.error(
-    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo>]',
+    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache>]',
   );
   process.exit(2);
 }
