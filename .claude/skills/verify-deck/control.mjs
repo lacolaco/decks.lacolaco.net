@@ -477,6 +477,18 @@ const journeys = {
         ['id', 'title', 'updated', 'author'].every((tag) => new RegExp(`<${tag}>`).test(head)),
       { head: head.slice(0, 300) },
     );
+    check(
+      'the feed links to itself',
+      /<link\b[^>]*\brel="self"[^>]*\bhref="https:\/\/deck\.lacolaco\.net\/feed\.xml"/.test(head),
+      {},
+    );
+    const feedUpdated = head.match(/<updated>([^<]*)<\/updated>/)?.[1];
+    const newestUpdated = entries[0]?.match(/<updated>([^<]*)<\/updated>/)?.[1];
+    check(
+      'the feed is updated when its newest entry is',
+      Boolean(feedUpdated) && feedUpdated === newestUpdated,
+      { feedUpdated, newestUpdated },
+    );
     const links = entries.map((entry) => entry.match(/<link\b[^>]*\bhref="([^"]*)"/)?.[1]);
     const expected = cards.map((path) => `${origin}${path}`);
     check(
