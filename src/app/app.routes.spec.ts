@@ -180,6 +180,24 @@ describe('app routes social tags', () => {
   });
 });
 
+describe('app routes social tags on the not-found page', () => {
+  it('leaves no social tag after navigating from a deck page to an unknown URL', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    const router = TestBed.inject(Router);
+    const doc = TestBed.inject(DOCUMENT);
+    const socialCount = () =>
+      doc.head.querySelectorAll(
+        'meta[property^="og:"], meta[property^="article:"], meta[name^="twitter:"]',
+      ).length;
+
+    await router.navigateByUrl(getDeckPath(DECKS[0]));
+    expect(socialCount()).toBeGreaterThan(0);
+
+    await router.navigateByUrl('/no-such-page');
+    expect(socialCount()).toBe(0);
+  });
+});
+
 describe('app routes not found', () => {
   afterEach(() => {
     const doc = TestBed.inject(DOCUMENT);

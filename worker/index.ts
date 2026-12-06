@@ -3,6 +3,8 @@ import { DECK_ROUTES_BY_ID } from './routes.generated';
 import { SECURITY_HEADERS } from './security-headers';
 
 const NOT_FOUND_PATH = '/404';
+// The value the static HTML pages of this site carry.
+const NOT_FOUND_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -30,7 +32,11 @@ export default {
     const page = await env.ASSETS.fetch(new URL(NOT_FOUND_PATH, url));
     return new Response(request.method === 'HEAD' ? null : page.body, {
       status: 404,
-      headers: { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8' },
+      headers: {
+        ...SECURITY_HEADERS,
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': NOT_FOUND_CACHE_CONTROL,
+      },
     });
   },
 } satisfies ExportedHandler<Env>;

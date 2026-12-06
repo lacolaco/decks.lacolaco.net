@@ -73,6 +73,10 @@ const resolveNotFoundDescription: ResolveFn<void> = () => {
   setDescription(inject(Meta), null);
 };
 
+const resolveNotFoundSocial: ResolveFn<void> = () => {
+  applySocialTags(inject(Meta), null);
+};
+
 const resolveNotFoundCanonical: ResolveFn<void> = () => {
   setCanonicalUrl(inject(DOCUMENT), null);
 };
@@ -83,7 +87,11 @@ const isKnownDeck: CanMatchFn = (_route, segments) =>
 
 const notFoundRoute: Route = {
   title: 'Page not found',
-  resolve: { canonical: resolveNotFoundCanonical, description: resolveNotFoundDescription },
+  resolve: {
+    canonical: resolveNotFoundCanonical,
+    description: resolveNotFoundDescription,
+    social: resolveNotFoundSocial,
+  },
   loadComponent: () => import('./pages/not-found/not-found').then((m) => m.NotFound),
 };
 

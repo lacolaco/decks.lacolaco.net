@@ -23,6 +23,7 @@ describe('worker not found', () => {
       const response = await worker.fetch(new Request(`https://deck.example${path}`), env);
       expect(response.status).toBe(404);
       expect(response.headers.get('Content-Type')).toBe('text/html; charset=utf-8');
+      expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate');
       for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
         expect(response.headers.get(name)).toBe(value);
       }

@@ -872,6 +872,12 @@ const journeys = {
           !deckCards(home.body ?? '').some((card) => card.title === title),
         { title },
       );
+      check(`${path} has no og: tag`, !/\b(?:property|name)=["']og:/i.test(html), {});
+      check(
+        `${path} has the same Cache-Control as the list page`,
+        Boolean(home.cacheControl) && page.cacheControl === home.cacheControl,
+        { page: page.cacheControl, list: home.cacheControl },
+      );
       check(`${path} is noindex`, robots.length === 1 && /noindex/i.test(robots[0] ?? ''), {
         robots,
       });
