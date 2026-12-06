@@ -1,0 +1,23 @@
+# Security headers
+
+Every response carries the same five security headers: `Content-Security-Policy`, `Strict-Transport-Security` (`max-age=31536000`, nothing else), `X-Content-Type-Options: nosniff`, `Referrer-Policy` and `Permissions-Policy`. Static files get them from the `/*` rule in `public/_headers`; the Worker's redirects and 404s set them itself. Both read from one list, `worker/security-headers.ts`, and `scripts/security-headers.spec.ts` checks that `_headers` agrees.
+
+## Sub-features
+
+- `security-headers` the list page, a deck page, a JS file, a PDF, a Worker redirect and a Worker 404 each carry the five headers.
+- `security-csp-hashes` every inline script of every prerendered page has its SHA-256 in the CSP.
+- `security-embeds` the CSP blocks nothing the site needs: the Google Slides embed renders and the PDF viewer loads, with no CSP violation in the console.
+
+## How to get to it (user POV)
+
+- Open any page and read the response headers; open a Google Slides deck and a PDF deck.
+
+## Driving it with control.mjs and Chrome DevTools MCP
+
+- **Headers and hashes.** Run `C http --feature security`. The evidence file holds the observed header values per path.
+- **Embeds.** Run the `embed` and `pdf` browser recipes ([google-slides-deck.md](google-slides-deck.md), [pdf-deck.md](pdf-deck.md)) and list the console messages: none mentions `Content Security Policy`.
+
+## Gotchas
+
+- An Angular upgrade can change the inline scripts of the prerendered pages. The hash check then fails; copy the reported hashes into `INLINE_SCRIPT_HASHES` in `worker/security-headers.ts` and into `public/_headers`.
+- `style-src 'unsafe-inline'` stays because the prerendered HTML has style attributes and inline `<style>` blocks.

@@ -2,6 +2,7 @@
 // Launches, checks, drives and stops a deck.lacolaco.net instance for verification.
 // Usage: node .claude/skills/verify-deck/control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <id>]
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -67,6 +68,7 @@ async function get(base, path) {
       location: null,
       contentType: null,
       cacheControl: null,
+      headers: new Map(),
       body: undefined,
       error: error.cause?.code ?? error.cause?.errors?.[0]?.code ?? String(error.cause ?? error),
     };
@@ -79,6 +81,7 @@ async function get(base, path) {
     location: response.headers.get('location'),
     contentType,
     cacheControl: response.headers.get('cache-control'),
+    headers: response.headers,
     body: isText ? await response.text() : undefined,
   };
 }
@@ -295,6 +298,77 @@ const journeys = {
       });
     }
   },
+  // Every response, the Worker's own included, carries the security headers; the CSP admits every inline script.
+  async security(base, check) {
+    const home = await get(base, '/');
+    const deckPath = deckLinks(home.body ?? '')[0];
+    const script = (home.body ?? '').match(/<script[^>]+src="([^"]+\.js)"/)?.[1];
+    const pdf = (home.body ?? '').match(/<img[^>]+src="(\/pdf\/[^"]+)\.png"/)?.[1];
+    check('the list has a deck, a script and a PDF deck', Boolean(deckPath && script && pdf), {
+      deckPath,
+      script,
+      pdf,
+    });
+    if (!deckPath || !script || !pdf) {
+      return;
+    }
+    const expected = {
+      'x-content-type-options': (value) => value === 'nosniff',
+      'strict-transport-security': (value) => value === 'max-age=31536000',
+      'referrer-policy': (value) => Boolean(value),
+      'permissions-policy': (value) => Boolean(value),
+      'content-security-policy': (value) => Boolean(value),
+    };
+    const id = deckPath.slice(-8);
+    const targets = [
+      ['list page', '/'],
+      ['deck page', deckPath],
+      ['JS file', new URL(script, `${base}/`).pathname],
+      ['PDF', `${pdf}.pdf`],
+      ['Worker redirect', `/wrong-slug-${id}`],
+      ['Worker 404', '/no-such-deck-zzzzzzzz'],
+    ];
+    for (const [label, path] of targets) {
+      const response = await get(base, path);
+      const observed = Object.fromEntries(
+        Object.keys(expected).map((name) => [name, response.headers.get(name)]),
+      );
+      const missing = Object.entries(expected)
+        .filter(([name, valid]) => !valid(observed[name]))
+        .map(([name]) => name);
+      check(
+        `${label} ${path} carries the security headers`,
+        response.status > 0 && !missing.length,
+        {
+          status: response.status,
+          missing,
+          ...observed,
+        },
+      );
+    }
+    // Hashes in the CSP must match the inline scripts the prerendered pages really contain.
+    const csp = home.headers.get('content-security-policy') ?? '';
+    const pages = [
+      home,
+      ...(await Promise.all(deckLinks(home.body ?? '').map((p) => get(base, p)))),
+    ];
+    const unlisted = new Set();
+    for (const page of pages) {
+      for (const match of (page.body ?? '').matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
+        if (/\bsrc=|application\/json/.test(match[1])) {
+          continue;
+        }
+        const hash = createHash('sha256').update(match[2]).digest('base64');
+        if (!csp.includes(`'sha256-${hash}'`)) {
+          unlisted.add(`${page.path}: ${hash}`);
+        }
+      }
+    }
+    check('the CSP lists every inline script of every page', unlisted.size === 0, {
+      pages: pages.length,
+      unlisted: [...unlisted].slice(0, 5),
+    });
+  },
   // Search engines discover every page via robots.txt, sitemap.xml and canonical link elements.
   async seo(base, check) {
     const origin = 'https://deck.lacolaco.net';
@@ -370,7 +444,7 @@ async function http() {
     }
     const checks = [];
     const check = (name, pass, observed) => {
-      const { body: _body, ...rest } = observed ?? {};
+      const { body: _body, headers: _headers, ...rest } = observed ?? {};
       checks.push({ name, pass, observed: rest });
     };
     await journeys[feature](base, check);
@@ -418,7 +492,7 @@ async function stop() {
 const commands = { launch, doctor, http, stop };
 if (!commands[command]) {
   console.error(
-    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache>]',
+    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security>]',
   );
   process.exit(2);
 }
