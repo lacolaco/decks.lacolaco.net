@@ -86,19 +86,24 @@ module.exports = defineConfig([
     },
   },
   {
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', '.claude/**/*.mjs'],
     extends: [eslint.configs.recommended],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
       globals: {
         Buffer: 'readonly',
+        URL: 'readonly',
         console: 'readonly',
         document: 'readonly',
+        fetch: 'readonly',
         process: 'readonly',
         setTimeout: 'readonly',
         window: 'readonly',
       },
+    },
+    rules: {
+      'no-unused-vars': ['error', { ignoreRestSiblings: true }],
     },
   },
 ]);

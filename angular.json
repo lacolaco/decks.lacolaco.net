@@ -83,7 +83,8 @@
               "src/**/*.ts",
               "src/**/*.html",
               "worker/**/*.ts",
-              "scripts/**/*.{ts,mts,mjs}"
+              "scripts/**/*.{ts,mts,mjs}",
+              ".claude/**/*.mjs"
             ]
           }
         }
