@@ -14,7 +14,8 @@ const INLINE_SCRIPT_HASHES = [
 const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   // Cloudflare injects the Web Analytics beacon into HTML at the edge; it loads from
-  // static.cloudflareinsights.com and reports to cloudflareinsights.com.
+  // static.cloudflareinsights.com and reports to the same-origin /cdn-cgi/rum.
+  // cloudflareinsights.com in connect-src is the fallback Cloudflare's CSP reference lists.
   `script-src 'self' https://static.cloudflareinsights.com ${INLINE_SCRIPT_HASHES.map((hash) => `'sha256-${hash}'`).join(' ')}`,
   // Prerendered HTML has inline <style> blocks and style attributes, and Angular adds component styles at runtime.
   "style-src 'self' 'unsafe-inline'",
