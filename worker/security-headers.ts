@@ -2,13 +2,14 @@
 // (scripts/security-headers.spec.ts keeps both in sync) because it does not apply to Worker responses.
 
 // SHA-256 of every inline script the prerendered pages carry: the Angular event-dispatch contract,
-// the `jsaction` bootstrap (two variants) and the stylesheet media swap. Angular upgrades can change them;
+// the `jsaction` bootstrap (three variants) and the stylesheet media swap. Angular upgrades can change them;
 // the `security` journey of the verify-deck skill fails when a page has an unlisted inline script.
 const INLINE_SCRIPT_HASHES = [
   '8sGKvDKC8crv9OBcqEMvqrNDWlm1/80h7NJpJzqOnLI=',
   'LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM=',
   'VM2mZqyEQZoLzoTrp5EigFvzQ0+f1wSeBuoOn95WHCg=',
   'VvjSuXS8BYEJcq+ZzRBAL6FxwukRP7mkl4UHHB9iX5A=',
+  'gjL1xDG4juo/0oBbCcAad50EUkChTqGjtvAD0Pm5Cxw=',
 ];
 
 const CONTENT_SECURITY_POLICY = [

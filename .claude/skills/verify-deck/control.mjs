@@ -237,6 +237,12 @@ const journeys = {
       cards: links.length,
       thumbnails: thumbnails.length,
     });
+    check(
+      'the prerendered list has the search input',
+      /<input\b(?=[^>]*\btype="search")(?=[^>]*\bid="deck-search")[^>]*>/.test(home.body ?? '') &&
+        /<label\b[^>]*\bfor="deck-search"/.test(home.body ?? ''),
+      {},
+    );
     for (const path of links) {
       const page = await get(base, path);
       check(`deck page ${path} responds 200`, page.status === 200, { status: page.status });
