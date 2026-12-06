@@ -747,7 +747,7 @@ const journeys = {
       );
     }
   },
-  // Every page ends with one footer: the author's link, the feed link and the copyright; the list page describes the site.
+  // Every page ends with one footer holding the copyright only; the header links to the feed; the list page describes the site.
   async footer(base, check) {
     const home = await get(base, '/');
     const cards = deckLinks(home.body ?? '');
@@ -761,18 +761,15 @@ const journeys = {
       const html = page?.body ?? '';
       const footers = [...html.matchAll(/<footer\b[^>]*>([\s\S]*?)<\/footer>/gi)].map((m) => m[1]);
       check(`${label} has exactly one footer`, footers.length === 1, { footers: footers.length });
-      const anchors = [...(footers[0] ?? '').matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].map(
-        (m) => ({ href: m[1].match(/\bhref="([^"]*)"/)?.[1], text: m[2].trim() }),
+      check(`${label} footer has no links`, !/<a\b/i.test(footers[0] ?? ''), {});
+      const header = html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/i)?.[1] ?? '';
+      const feedLinks = [...header.matchAll(/<a\b([^>]*)>/gi)].filter((m) =>
+        /\bhref="\/feed\.xml"/.test(m[1]),
       );
       check(
-        `${label} footer links to https://lacolaco.net with the author notation`,
-        anchors.some((a) => a.href === 'https://lacolaco.net' && a.text === 'lacolaco'),
-        { anchors },
-      );
-      check(
-        `${label} footer links to /feed.xml`,
-        anchors.some((a) => a.href === '/feed.xml'),
-        { anchors },
+        `${label} header has one link to /feed.xml labelled Feed`,
+        feedLinks.length === 1 && /\baria-label="Feed"/.test(feedLinks[0][1]),
+        { feedLinks: feedLinks.length },
       );
       check(
         `${label} footer has the copyright`,
