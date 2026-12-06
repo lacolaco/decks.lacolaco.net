@@ -74,7 +74,7 @@ async function get(base, path, method = 'GET') {
     };
   }
   const contentType = response.headers.get('content-type');
-  const isText = contentType ? /^(text\/|application\/xml\b)/i.test(contentType) : false;
+  const isText = contentType ? /^(text\/|application\/(atom\+)?xml\b)/i.test(contentType) : false;
   return {
     path,
     status: response.status,
@@ -435,6 +435,61 @@ const journeys = {
       lines: robotsBody.trim().split(/\r?\n/),
     });
   },
+  // Subscribers read /feed.xml: an Atom feed whose entries mirror the list page's cards, in order.
+  async feed(base, check) {
+    const origin = 'https://deck.lacolaco.net';
+    const alternate = (html) =>
+      [...html.matchAll(/<link\b([^>]*)>/gi)].some(
+        ([, attrs]) =>
+          /\brel=["']alternate["']/i.test(attrs) &&
+          /\btype=["']application\/atom\+xml["']/i.test(attrs) &&
+          /\bhref=["']\/feed\.xml["']/i.test(attrs),
+      );
+    const home = await get(base, '/');
+    const cards = deckLinks(home.body ?? '');
+    check('the list has deck cards', cards.length > 0, {
+      status: home.status,
+      count: cards.length,
+    });
+    check('list page links to /feed.xml', alternate(home.body ?? ''), {});
+    if (cards.length > 0) {
+      const deckPage = await get(base, cards[0]);
+      check(`deck page ${cards[0]} links to /feed.xml`, alternate(deckPage.body ?? ''), {
+        status: deckPage.status,
+      });
+    }
+
+    const feed = await get(base, '/feed.xml');
+    const xml = feed.body ?? '';
+    check(
+      '/feed.xml responds 200 with an XML content type',
+      feed.status === 200 && /xml/i.test(feed.contentType ?? ''),
+      {
+        status: feed.status,
+        contentType: feed.contentType,
+      },
+    );
+    const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((match) => match[1]);
+    const head = xml.replace(/<entry>[\s\S]*?<\/entry>/g, '');
+    check(
+      '/feed.xml is an Atom feed with id, title, updated and author',
+      /<feed\s[^>]*xmlns="http:\/\/www\.w3\.org\/2005\/Atom"/.test(head) &&
+        ['id', 'title', 'updated', 'author'].every((tag) => new RegExp(`<${tag}>`).test(head)),
+      { head: head.slice(0, 300) },
+    );
+    const links = entries.map((entry) => entry.match(/<link\b[^>]*\bhref="([^"]*)"/)?.[1]);
+    const expected = cards.map((path) => `${origin}${path}`);
+    check(
+      'feed entries match the list cards in order',
+      links.length === expected.length && links.every((link, index) => link === expected[index]),
+      { entries: links.length, cards: expected.length, links, expected },
+    );
+    for (const link of links) {
+      const path = link?.startsWith(origin) ? link.slice(origin.length) : undefined;
+      const page = path ? await get(base, path) : undefined;
+      check(`entry ${link} responds 200`, page?.status === 200, { status: page?.status });
+    }
+  },
 };
 
 async function http() {
@@ -496,7 +551,7 @@ async function stop() {
 const commands = { launch, doctor, http, stop };
 if (!commands[command]) {
   console.error(
-    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security>]',
+    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed>]',
   );
   process.exit(2);
 }

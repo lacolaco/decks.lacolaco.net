@@ -8,6 +8,7 @@
 /.cache
 /.cloudflare
 /public/sitemap.xml
+/public/feed.xml
 /public/thumbnails
 /worker/routes.generated.ts
 

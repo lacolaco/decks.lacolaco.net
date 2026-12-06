@@ -19,6 +19,7 @@ The maintained source for verifying what a visitor can do. Read this, then the m
 | `seo`      | [seo.md](seo.md)                               | `C http --feature seo`                          |
 | `cache`    | [cache.md](cache.md)                           | `C http --feature cache`                        |
 | `security` | [security.md](security.md)                     | `C http --feature security`, browser for embeds |
+| `feed`     | [feed.md](feed.md)                             | `C http --feature feed`                         |
 
 ## Proof and skip reporting
 
