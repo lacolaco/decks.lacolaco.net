@@ -1,8 +1,8 @@
-import { randomBytes } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { stripTypeScriptTypes } from 'node:module';
 import type { Deck, DeckSource } from '../src/data/deck.ts';
+import { generateUlid } from './deck-entry.mts';
 
 interface LegacySlideItem {
   date: string;
@@ -14,8 +14,6 @@ interface LegacySlideItem {
 const DEFAULT_SOURCE_PATH =
   '/private/tmp/claude-501/-Users-lacolaco-works-ai-home/274f2d64-5418-40c3-9924-3d51ce5ef9c9/scratchpad/proto/slides.ts';
 const OUTPUT_PATH = resolve(import.meta.dirname, '../src/data/decks.ts');
-
-const CROCKFORD_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 const RESOURCE_KEYS_BY_PRESENTATION_ID: Record<string, string> = {
   '1lJ-4kesn8L0SnIJp1Ga69NXTI5Hc95ZaCwfns0PYfhw': '0-b0IY1EbZVyoSESDxc1THDQ',
@@ -86,30 +84,6 @@ const SLUGS_BY_SOURCE_ID: Record<string, string> = {
   '2PACX-1vSoUgAHOB2kr12FvhAJS_D2MJYHYnBfoGraGfKYO6blv-_TSKwzYh1c6zDVdahIGO_iLq51iYDgg7L0':
     'guide-for-type-safe-angular',
 };
-
-function generateUlid(timestampMs: number): string {
-  let time = timestampMs;
-  const timeChars = new Array<string>(10);
-  for (let i = 9; i >= 0; i--) {
-    timeChars[i] = CROCKFORD_ALPHABET[time % 32];
-    time = Math.floor(time / 32);
-  }
-
-  const random = randomBytes(10);
-  let bitBuffer = 0;
-  let bitCount = 0;
-  const randomChars: string[] = [];
-  for (const byte of random) {
-    bitBuffer = (bitBuffer << 8) | byte;
-    bitCount += 8;
-    while (bitCount >= 5) {
-      bitCount -= 5;
-      randomChars.push(CROCKFORD_ALPHABET[(bitBuffer >> bitCount) & 31]);
-    }
-  }
-
-  return `${timeChars.join('')}${randomChars.join('')}`;
-}
 
 function parseGoogleSlidesSource(url: string): { source: DeckSource; sourceId: string } | null {
   const publishedMatch = /^https:\/\/docs\.google\.com\/presentation\/d\/e\/([^/]+)/.exec(url);
