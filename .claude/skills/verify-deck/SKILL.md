@@ -22,7 +22,7 @@ C launch              # starts `vite preview` detached; prints {"ready":true,"pi
 ```
 
 - Ready means the list page answers 200 and contains deck cards, not that the port is open. `launch` waits for that, up to 60 seconds.
-- The port is whatever Vite picked (5173, or the next free one). Read it from the output; `C` remembers it in `.verify/instance.json`.
+- The port is whatever Vite picked (4173, or the next free one). Read it from the output; `C` remembers it in `.verify/instance.json`.
 - One instance per checkout. Use a second worktree for a second instance.
 - The live site needs no launch: pass `--base https://deck.lacolaco.net` to `doctor` and `http`.
 - `https://deck-lacolaco-net.lacolaco.workers.dev` sits behind Cloudflare Access and answers 302 to a login; do not verify there.
