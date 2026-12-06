@@ -3,6 +3,8 @@ import { ActivatedRouteSnapshot, ResolveFn, Routes } from '@angular/router';
 import { getDeckCanonicalUrl, getDeckRouteSegment, SITE_ORIGIN, type Deck } from '../data/deck';
 import { DECKS } from '../data/decks';
 
+const SITE_TITLE = 'laco²decks';
+
 function findDeck(route: ActivatedRouteSnapshot): Deck | undefined {
   const slugId = route.paramMap.get('deckSlugId');
   return DECKS.find((entry) => getDeckRouteSegment(entry) === slugId);
@@ -21,7 +23,7 @@ function setCanonicalUrl(doc: Document, url: string | null): void {
 
 const resolveDeckTitle: ResolveFn<string> = (route: ActivatedRouteSnapshot) => {
   const deck = findDeck(route);
-  return deck ? `${deck.title} — deck.lacolaco.net` : 'deck.lacolaco.net';
+  return deck ? deck.title : SITE_TITLE;
 };
 
 const resolveListCanonical: ResolveFn<void> = () => {
@@ -36,7 +38,7 @@ const resolveDeckCanonical: ResolveFn<void> = (route: ActivatedRouteSnapshot) =>
 export const routes: Routes = [
   {
     path: '',
-    title: 'deck.lacolaco.net',
+    title: SITE_TITLE,
     resolve: { canonical: resolveListCanonical },
     loadComponent: () => import('./pages/deck-list/deck-list').then((m) => m.DeckList),
   },
