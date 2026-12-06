@@ -112,7 +112,7 @@ function generateUlid(timestampMs: number): string {
 }
 
 function parseGoogleSlidesSource(url: string): { source: DeckSource; sourceId: string } | null {
-  const publishedMatch = url.match(/^https:\/\/docs\.google\.com\/presentation\/d\/e\/([^/]+)/);
+  const publishedMatch = /^https:\/\/docs\.google\.com\/presentation\/d\/e\/([^/]+)/.exec(url);
   if (publishedMatch) {
     const publishedId = publishedMatch[1];
     return {
@@ -121,7 +121,7 @@ function parseGoogleSlidesSource(url: string): { source: DeckSource; sourceId: s
     };
   }
 
-  const standardMatch = url.match(/^https:\/\/docs\.google\.com\/presentation\/d\/([^/]+)/);
+  const standardMatch = /^https:\/\/docs\.google\.com\/presentation\/d\/([^/]+)/.exec(url);
   if (standardMatch) {
     const presentationId = standardMatch[1];
     const resourceKey = RESOURCE_KEYS_BY_PRESENTATION_ID[presentationId];
@@ -192,7 +192,7 @@ export const DECKS: readonly Deck[] = ${JSON.stringify(decks, null, 2)} as const
   console.log(`Generated ${decks.length} decks in ${OUTPUT_PATH}`);
 }
 
-main().catch((error) => {
+main().catch((error: unknown) => {
   console.error(error);
   process.exitCode = 1;
 });

@@ -124,7 +124,14 @@ describe('validateDecks', () => {
   });
 
   it('rejects invalid slugs', () => {
-    for (const slug of ['', 'Upper-Case', 'has_underscore', '-leading', 'trailing-', 'double--dash']) {
+    for (const slug of [
+      '',
+      'Upper-Case',
+      'has_underscore',
+      '-leading',
+      'trailing-',
+      'double--dash',
+    ]) {
       const errors = validateDecks([{ ...VALID_DECK, slug }]);
       expect(errors).toEqual([expect.stringContaining('Invalid slug')]);
     }

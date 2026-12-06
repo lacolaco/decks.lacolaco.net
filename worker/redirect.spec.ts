@@ -3,7 +3,7 @@ import { extractDeckUrlId, resolveDeckRedirect } from './redirect';
 
 const ROUTES = {
   '7fv1rpbe': '/why-write-tests-7fv1rpbe',
-  'r4xz5fxs': '/when-to-write-tests-r4xz5fxs',
+  r4xz5fxs: '/when-to-write-tests-r4xz5fxs',
 } as const;
 
 describe('extractDeckUrlId', () => {

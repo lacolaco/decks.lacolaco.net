@@ -61,7 +61,14 @@ async function get(base, path) {
   try {
     response = await fetch(base + path, { redirect: 'manual' });
   } catch (error) {
-    return { path, status: 0, location: null, contentType: null, body: undefined, error: error.cause?.code ?? error.cause?.errors?.[0]?.code ?? String(error.cause ?? error) };
+    return {
+      path,
+      status: 0,
+      location: null,
+      contentType: null,
+      body: undefined,
+      error: error.cause?.code ?? error.cause?.errors?.[0]?.code ?? String(error.cause ?? error),
+    };
   }
   const contentType = response.headers.get('content-type');
   const isText = contentType ? /^(text\/|application\/xml\b)/i.test(contentType) : false;
@@ -75,7 +82,9 @@ async function get(base, path) {
 }
 
 function deckLinks(html) {
-  return [...new Set([...html.matchAll(/href="(\/[a-z0-9-]+-[0-9a-z]{8})"/g)].map((match) => match[1]))];
+  return [
+    ...new Set([...html.matchAll(/href="(\/[a-z0-9-]+-[0-9a-z]{8})"/g)].map((match) => match[1])),
+  ];
 }
 
 function canonicalLinks(html) {
@@ -95,15 +104,23 @@ function canonicalLinks(html) {
 async function launch() {
   const state = readState();
   if (state && isOurs(state)) {
-    throw new Error(`An instance from this checkout already runs at ${state.url} (pid ${state.pid}). Run \`stop\` first.`);
+    throw new Error(
+      `An instance from this checkout already runs at ${state.url} (pid ${state.pid}). Run \`stop\` first.`,
+    );
   }
   if (!existsSync(join(root, 'dist/deck.lacolaco.net/browser/index.html'))) {
-    throw new Error('No build output: run `pnpm install --frozen-lockfile && pnpm run build` first.');
+    throw new Error(
+      'No build output: run `pnpm install --frozen-lockfile && pnpm run build` first.',
+    );
   }
   mkdirSync(runDir, { recursive: true });
   writeFileSync(logPath, '');
   const log = openSync(logPath, 'a');
-  const child = spawn('pnpm', ['exec', 'cf', 'dev'], { cwd: root, detached: true, stdio: ['ignore', log, log] });
+  const child = spawn('pnpm', ['exec', 'cf', 'dev'], {
+    cwd: root,
+    detached: true,
+    stdio: ['ignore', log, log],
+  });
   child.unref();
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
@@ -112,7 +129,10 @@ async function launch() {
       const url = match[1];
       const home = await get(url, '/').catch(() => undefined);
       if (home?.status === 200 && deckLinks(home.body ?? '').length > 0) {
-        writeFileSync(statePath, JSON.stringify({ pid: child.pid, started: startTime(child.pid), url }, null, 2));
+        writeFileSync(
+          statePath,
+          JSON.stringify({ pid: child.pid, started: startTime(child.pid), url }, null, 2),
+        );
         console.log(JSON.stringify({ ready: true, pid: child.pid, url }));
         return;
       }
@@ -139,7 +159,8 @@ async function doctor() {
     siteTitle: /deck\.lacolaco\.net/.test(home.body ?? ''),
     decks: deckLinks(home.body ?? '').length,
   };
-  const healthy = report.owned !== false && report.homeStatus === 200 && report.siteTitle && report.decks > 0;
+  const healthy =
+    report.owned !== false && report.homeStatus === 200 && report.siteTitle && report.decks > 0;
   console.log(JSON.stringify({ healthy, ...report }, null, 2));
   process.exitCode = healthy ? 0 : 1;
 }
@@ -151,7 +172,11 @@ const journeys = {
     check('list page responds 200', home.status === 200, home);
     const links = deckLinks(home.body ?? '');
     check('list has deck cards', links.length > 0, { count: links.length });
-    const thumbnails = [...new Set([...(home.body ?? '').matchAll(/<img[^>]+src="([^"]+)"/g)].map((match) => match[1]))];
+    const thumbnails = [
+      ...new Set(
+        [...(home.body ?? '').matchAll(/<img[^>]+src="([^"]+)"/g)].map((match) => match[1]),
+      ),
+    ];
     check('every card has a thumbnail', thumbnails.length === links.length, {
       cards: links.length,
       thumbnails: thumbnails.length,
@@ -162,17 +187,24 @@ const journeys = {
     }
     for (const path of thumbnails) {
       const image = await get(base, path);
-      check(`thumbnail ${path} is an image`, image.status === 200 && Boolean(image.contentType?.startsWith('image/')), {
-        status: image.status,
-        contentType: image.contentType,
-      });
+      check(
+        `thumbnail ${path} is an image`,
+        image.status === 200 && Boolean(image.contentType?.startsWith('image/')),
+        {
+          status: image.status,
+          contentType: image.contentType,
+        },
+      );
     }
   },
   // A deck is identified by the 8-character ID alone; other spellings redirect permanently.
   async redirect(base, check) {
     const home = await get(base, '/');
     const canonical = deckLinks(home.body ?? '')[0];
-    check('a deck exists to redirect to', Boolean(canonical), { status: home.status, error: home.error });
+    check('a deck exists to redirect to', Boolean(canonical), {
+      status: home.status,
+      error: home.error,
+    });
     if (!canonical) {
       return;
     }
@@ -180,10 +212,14 @@ const journeys = {
     const expectRedirect = async (label, path) => {
       const response = await get(base, path);
       const target = response.location ? new URL(response.location, base).pathname : undefined;
-      check(`${label} ${path} redirects 308 to ${canonical}`, response.status === 308 && target === canonical, {
-        status: response.status,
-        location: response.location,
-      });
+      check(
+        `${label} ${path} redirects 308 to ${canonical}`,
+        response.status === 308 && target === canonical,
+        {
+          status: response.status,
+          location: response.location,
+        },
+      );
     };
     await expectRedirect('wrong slug', `/wrong-slug-${id}`);
     await expectRedirect('ID only', `/${id}`);
@@ -197,14 +233,24 @@ const journeys = {
   // viewer loads /pdf/<stem>.pdf (getDeckThumbnailPath and the viewer source in src/data/deck.ts).
   async pdf(base, check) {
     const home = await get(base, '/');
-    const files = [...new Set([...(home.body ?? '').matchAll(/<img[^>]+src="(\/pdf\/[^"]+)\.png"/g)].map((match) => `${match[1]}.pdf`))];
+    const files = [
+      ...new Set(
+        [...(home.body ?? '').matchAll(/<img[^>]+src="(\/pdf\/[^"]+)\.png"/g)].map(
+          (match) => `${match[1]}.pdf`,
+        ),
+      ),
+    ];
     check('the list has PDF decks', files.length > 0, { count: files.length });
     for (const path of files) {
       const file = await get(base, path);
-      check(`${path} is served as a PDF`, file.status === 200 && file.contentType === 'application/pdf', {
-        status: file.status,
-        contentType: file.contentType,
-      });
+      check(
+        `${path} is served as a PDF`,
+        file.status === 200 && file.contentType === 'application/pdf',
+        {
+          status: file.status,
+          contentType: file.contentType,
+        },
+      );
     }
   },
   // Search engines discover every page via robots.txt, sitemap.xml and canonical link elements.
@@ -291,7 +337,9 @@ async function http() {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const file = join(evidenceDir, `${stamp}-${feature}.json`);
     writeFileSync(file, JSON.stringify({ feature, base, checks }, null, 2));
-    console.log(`${failures.length === 0 ? 'PASS' : 'FAIL'} ${feature}: ${checks.length - failures.length}/${checks.length} checks, evidence ${file}`);
+    console.log(
+      `${failures.length === 0 ? 'PASS' : 'FAIL'} ${feature}: ${checks.length - failures.length}/${checks.length} checks, evidence ${file}`,
+    );
     for (const failure of failures) {
       console.log(`  FAILED ${failure.name} ${JSON.stringify(failure.observed)}`);
     }
@@ -320,12 +368,16 @@ async function stop() {
   }
   rmSync(statePath);
   rmSync(logPath, { force: true });
-  console.log(`${reused ? 'Recorded pid was reused by another process; nothing killed' : `Stopped pid ${state.pid}`}. Evidence kept in ${evidenceDir}`);
+  console.log(
+    `${reused ? 'Recorded pid was reused by another process; nothing killed' : `Stopped pid ${state.pid}`}. Evidence kept in ${evidenceDir}`,
+  );
 }
 
 const commands = { launch, doctor, http, stop };
 if (!commands[command]) {
-  console.error('Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo>]');
+  console.error(
+    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo>]',
+  );
   process.exit(2);
 }
 await commands[command]();

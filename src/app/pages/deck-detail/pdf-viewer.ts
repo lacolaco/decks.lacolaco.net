@@ -75,7 +75,11 @@ function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {
     return false;
   }
-  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
+  if (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement
+  ) {
     return true;
   }
   return target instanceof HTMLElement && target.isContentEditable;
@@ -202,7 +206,9 @@ function isEditableTarget(target: EventTarget | null): boolean {
       font-size: 0.875rem;
       font-weight: 500;
       cursor: pointer;
-      transition: border-color 150ms ease, background-color 150ms ease;
+      transition:
+        border-color 150ms ease,
+        background-color 150ms ease;
     }
 
     .nav-button:hover:not(:disabled) {
@@ -313,7 +319,9 @@ export class PdfViewer {
         }
       });
       observer.observe(stage);
-      onCleanup(() => observer.disconnect());
+      onCleanup(() => {
+        observer.disconnect();
+      });
     });
 
     effect((onCleanup) => {

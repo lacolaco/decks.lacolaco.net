@@ -132,7 +132,7 @@ export function validateDecks(decks: readonly Deck[]): string[] {
         if (deck.source.presentationId.trim().length === 0) {
           errors.push(`Empty presentationId for ${label}`);
         }
-        if (deck.source.resourceKey !== undefined && deck.source.resourceKey.trim().length === 0) {
+        if (deck.source.resourceKey?.trim().length === 0) {
           errors.push(`Empty resourceKey for ${label}`);
         }
         break;

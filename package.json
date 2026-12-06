@@ -8,7 +8,11 @@
     "watch": "ng build --watch --configuration development",
     "preview": "cf dev",
     "deploy": "cf deploy",
-    "test": "node scripts/prepare-build.mts --routes-only && ng test --watch=false && vitest run worker scripts"
+    "test": "node scripts/prepare-build.mts --routes-only && ng test --watch=false && vitest run worker scripts",
+    "lint": "ng lint",
+    "typecheck": "tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "format:check": "prettier --check .",
+    "check": "node scripts/prepare-build.mts --routes-only && pnpm run lint && pnpm run typecheck && pnpm run format:check"
   },
   "private": true,
   "packageManager": "pnpm@12.15.0",
@@ -26,19 +30,24 @@
     "tslib": "^2.3.0"
   },
   "devDependencies": {
+    "@angular-eslint/builder": "22.8.0",
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
     "@cloudflare/config": "0.23.0",
     "@cloudflare/vite-plugin": "2.0.0-beta.v.17",
     "@cloudflare/workers-types": "^5.20261202.1",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.12.0",
+    "angular-eslint": "22.8.0",
     "cf": "1.0.0-beta.12",
+    "eslint": "^10.14.0",
     "jsdom": "^31.0.0",
     "pdf-lib": "^1.17.1",
     "playwright-core": "^1.65.2",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
+    "typescript-eslint": "8.72.2",
     "vite": "^8.4.1",
     "vitest": "^5.0.0"
   }

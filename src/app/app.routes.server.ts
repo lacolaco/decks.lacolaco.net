@@ -10,8 +10,8 @@ export const serverRoutes: ServerRoute[] = [
   {
     path: ':deckSlugId',
     renderMode: RenderMode.Prerender,
-    async getPrerenderParams() {
-      return DECKS.map((deck) => ({ deckSlugId: getDeckRouteSegment(deck) }));
+    getPrerenderParams() {
+      return Promise.resolve(DECKS.map((deck) => ({ deckSlugId: getDeckRouteSegment(deck) })));
     },
   },
 ];
