@@ -143,6 +143,19 @@ function metaDescriptions(html) {
   return contents;
 }
 
+function socialMetas(html) {
+  const metas = [];
+  for (const match of html.matchAll(/<meta\b([^>]*)>/gi)) {
+    const attrs = match[1];
+    const key = attrs.match(/\b(?:property|name)=["']((?:og|article|twitter):[^"']*)["']/i)?.[1];
+    if (key) {
+      const content = attrs.match(/\bcontent=(?:"([^"]*)"|'([^']*)')/i);
+      metas.push({ key, content: content ? decodeEntities(content[1] ?? content[2]) : '' });
+    }
+  }
+  return metas;
+}
+
 async function launch() {
   const state = readState();
   if (state && isOurs(state)) {
@@ -688,6 +701,118 @@ const journeys = {
         png.response.status === 200 && png.response.headers.get('content-type') === 'image/png',
         { status: png.response.status, contentType: png.response.headers.get('content-type') },
       );
+    }
+  },
+  // Pasting a URL into a social network or chat shows a card: the Open Graph and Twitter tags of every page.
+  async social(base, check) {
+    const origin = 'https://deck.lacolaco.net';
+    const fetchBytes = async (path) => {
+      const response = await fetch(base + path, { redirect: 'manual' });
+      return { response, bytes: Buffer.from(await response.arrayBuffer()) };
+    };
+    const home = await get(base, '/');
+    const cards = deckCards(home.body ?? '');
+    check('list page responds 200 with deck cards', home.status === 200 && cards.length > 0, {
+      status: home.status,
+      cards: cards.length,
+    });
+    const pages = [
+      { path: '/', html: home.body ?? '', title: 'laco²decks', url: `${origin}/`, type: 'website' },
+    ];
+    for (const card of cards) {
+      const page = await get(base, card.path);
+      pages.push({
+        path: card.path,
+        html: page.body ?? '',
+        title: card.title,
+        url: `${origin}${card.path}`,
+        type: 'article',
+      });
+    }
+    for (const page of pages) {
+      const metas = socialMetas(page.html);
+      const one = (key) => metas.filter((meta) => meta.key === key).map((meta) => meta.content);
+      const keys = [...new Set(metas.map((meta) => meta.key))];
+      const duplicated = keys.filter((key) => one(key).length !== 1);
+      const isList = page.path === '/';
+      const required = isList
+        ? ['og:type', 'og:title', 'og:url', 'og:site_name', 'og:description', 'twitter:card']
+        : [
+            'og:type',
+            'og:title',
+            'og:url',
+            'og:site_name',
+            'og:image',
+            'article:published_time',
+            'twitter:card',
+          ];
+      const missing = required.filter((key) => !keys.includes(key));
+      check(
+        `${page.path} has each social tag exactly once`,
+        duplicated.length === 0 && missing.length === 0,
+        {
+          duplicated,
+          missing,
+        },
+      );
+      check(`${page.path} og:type is ${page.type}`, one('og:type')[0] === page.type, {
+        ogType: one('og:type'),
+      });
+      check(`${page.path} og:title is the card title`, one('og:title')[0] === page.title, {
+        ogTitle: one('og:title'),
+        expected: page.title,
+      });
+      const canonical = canonicalLinks(page.html);
+      check(
+        `${page.path} og:url equals the canonical link`,
+        canonical.length === 1 && one('og:url')[0] === canonical[0] && canonical[0] === page.url,
+        { ogUrl: one('og:url'), canonical },
+      );
+      check(`${page.path} og:site_name is laco²decks`, one('og:site_name')[0] === 'laco²decks', {
+        siteName: one('og:site_name'),
+      });
+      check(
+        `${page.path} twitter:card is ${isList ? 'summary' : 'summary_large_image'}`,
+        one('twitter:card')[0] === (isList ? 'summary' : 'summary_large_image'),
+        { card: one('twitter:card') },
+      );
+      if (isList) {
+        check(
+          '/ has no og:image',
+          keys.every((key) => !key.startsWith('og:image')),
+          { keys },
+        );
+        check(
+          '/ og:description is the meta description',
+          one('og:description')[0] === metaDescriptions(page.html)[0],
+          { ogDescription: one('og:description'), description: metaDescriptions(page.html) },
+        );
+        continue;
+      }
+      const descriptions = metaDescriptions(page.html);
+      check(
+        `${page.path} og:description matches the meta description or both are absent`,
+        one('og:description').length === descriptions.length &&
+          one('og:description').every((content, index) => content === descriptions[index]),
+        { ogDescription: one('og:description'), descriptions },
+      );
+      check(
+        `${page.path} article:published_time is an ISO date-time`,
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(one('article:published_time')[0] ?? ''),
+        { publishedTime: one('article:published_time') },
+      );
+      const image = one('og:image')[0] ?? '';
+      const imagePath = image.startsWith(`${origin}/`) ? image.slice(origin.length) : null;
+      check(`${page.path} og:image is an absolute ${origin}/ URL`, imagePath !== null, { image });
+      if (imagePath !== null) {
+        const file = await fetchBytes(imagePath);
+        const contentType = file.response.headers.get('content-type') ?? '';
+        check(
+          `${page.path} og:image answers 200 with an image content type`,
+          file.response.status === 200 && contentType.startsWith('image/') && file.bytes.length > 0,
+          { image, status: file.response.status, contentType },
+        );
+      }
     }
   },
 };

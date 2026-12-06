@@ -9,9 +9,9 @@ import {
   type Deck,
 } from '../data/deck';
 import { DECKS } from '../data/decks';
+import { applySocialTags, LIST_DESCRIPTION, socialTags } from './social-tags';
 
 const SITE_TITLE = SITE_NAME;
-const LIST_DESCRIPTION = 'lacolacoの発表資料置き場';
 
 function findDeck(route: ActivatedRouteSnapshot): Deck | undefined {
   const slugId = route.paramMap.get('deckSlugId');
@@ -60,17 +60,34 @@ const resolveDeckDescription: ResolveFn<void> = (route: ActivatedRouteSnapshot) 
   setDescription(inject(Meta), description ? description.replace(/\s+/g, ' ').trim() : null);
 };
 
+const resolveListSocial: ResolveFn<void> = () => {
+  applySocialTags(inject(Meta), socialTags({ kind: 'list' }));
+};
+
+const resolveDeckSocial: ResolveFn<void> = (route: ActivatedRouteSnapshot) => {
+  const deck = findDeck(route);
+  applySocialTags(inject(Meta), deck ? socialTags({ kind: 'deck', deck }) : null);
+};
+
 export const routes: Routes = [
   {
     path: '',
     title: SITE_TITLE,
-    resolve: { canonical: resolveListCanonical, description: resolveListDescription },
+    resolve: {
+      canonical: resolveListCanonical,
+      description: resolveListDescription,
+      social: resolveListSocial,
+    },
     loadComponent: () => import('./pages/deck-list/deck-list').then((m) => m.DeckList),
   },
   {
     path: ':deckSlugId',
     title: resolveDeckTitle,
-    resolve: { canonical: resolveDeckCanonical, description: resolveDeckDescription },
+    resolve: {
+      canonical: resolveDeckCanonical,
+      description: resolveDeckDescription,
+      social: resolveDeckSocial,
+    },
     loadComponent: () => import('./pages/deck-detail/deck-detail').then((m) => m.DeckDetail),
   },
 ];
