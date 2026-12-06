@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { formatDeckDate, sortDecksNewestFirst } from '../../../data/deck';
+import { formatDeckDate, getDeckThumbnailPath, sortDecksNewestFirst } from '../../../data/deck';
 import { DECKS } from '../../../data/decks';
 import { DeckList } from './deck-list';
 
@@ -30,7 +30,7 @@ describe('DeckList', () => {
     );
     const firstImg = firstCard.querySelector('img');
     expect(firstImg?.getAttribute('alt')).toBe(sorted[0].title);
-    expect(firstImg?.getAttribute('src')).toMatch(/^\/thumbnails\/[0-9a-z]{8}\.png$/);
+    expect(firstImg?.getAttribute('src')).toBe(getDeckThumbnailPath(sorted[0]));
 
     const lastCard = cards[cards.length - 1];
     expect(lastCard.querySelector('h2')?.textContent.trim()).toBe('A Way for Happy Angular Days');

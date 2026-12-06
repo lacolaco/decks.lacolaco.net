@@ -15,7 +15,7 @@ The script generates the ULID, inserts the entry in `src/data/decks.ts` in newes
 
 ## Inputs
 
-- `--published`: the talk date as `YYYY-MM-DDTHH:mm+09:00` (JST). Existing entries use `T00:00:00+09:00` when only the date is known.
+- `--published`: the talk date as `YYYY-MM-DDTHH:mm:ss+09:00` (JST). Existing entries use `T00:00:00+09:00` when only the date is known.
 - `--slug`: lowercase ASCII words joined by `-`, taken from the title like the existing entries (`whats-new-in-angular-2026`). Add the year when a title repeats.
 - `--source`: pass the URL exactly as shared. Both `/presentation/d/<id>/...` and published `/presentation/d/e/<id>/pub...` URLs work.
 

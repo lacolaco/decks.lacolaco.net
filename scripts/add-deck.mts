@@ -11,7 +11,13 @@ import { copyFile, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { format, resolveConfig } from 'prettier';
-import { getDeckPath, validateDecks, type Deck, type DeckSource } from '../src/data/deck.ts';
+import {
+  getDeckPath,
+  isValidPublishedAt,
+  validateDecks,
+  type Deck,
+  type DeckSource,
+} from '../src/data/deck.ts';
 import { DECKS } from '../src/data/decks.ts';
 import { generateUniqueUlid, insertDeckEntry, parseGoogleSlidesUrl } from './deck-entry.mts';
 import { fileExistsAndNonEmpty, validatePdfAssets } from './validate-pdf-assets.mts';
@@ -42,6 +48,14 @@ async function main(): Promise<void> {
   const source: DeckSource = pdfFile
     ? { kind: 'pdf', file: pdfFile }
     : parseGoogleSlidesUrl(sourceArg);
+
+  if (!isValidPublishedAt(published)) {
+    throw new Error(`Invalid --published (expected an ISO date-time with offset): ${published}`);
+  }
+  const duplicate = DECKS.find((d) => JSON.stringify(d.source) === JSON.stringify(source));
+  if (duplicate) {
+    throw new Error(`"${duplicate.title}" already uses this source; the deck is already listed`);
+  }
 
   const deck: Deck = {
     id: generateUniqueUlid(Date.parse(published), DECKS),
