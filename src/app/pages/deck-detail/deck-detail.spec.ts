@@ -1,38 +1,48 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { getDeckRouteSegment } from '../../../data/deck';
+import { type Deck, getDeckRouteSegment } from '../../../data/deck';
 import { DECKS } from '../../../data/decks';
 import { DeckDetail } from './deck-detail';
 import { PDF_LOADER, type PdfDocumentHandle } from './pdf-viewer';
+
+function findRequiredDeck(predicate: (deck: Deck) => boolean): Deck {
+  const deck = DECKS.find(predicate);
+  if (!deck) {
+    throw new Error('Expected matching deck in DECKS');
+  }
+  return deck;
+}
 
 describe('DeckDetail', () => {
   beforeEach(async () => {
     const fakeDoc: PdfDocumentHandle = {
       numPages: 1,
-      async getPage() {
-        return {
+      getPage: () =>
+        Promise.resolve({
           getViewport: ({ scale }) => ({ width: 800 * scale, height: 600 * scale }),
-          render: () => ({ promise: Promise.resolve(), cancel() {} }),
-        };
-      },
-      async destroy() {},
+          render: () => ({ promise: Promise.resolve(), cancel: () => undefined }),
+        }),
+      destroy: () => Promise.resolve(),
     };
 
     await TestBed.configureTestingModule({
       imports: [DeckDetail],
-      providers: [provideRouter([]), { provide: PDF_LOADER, useValue: async () => fakeDoc }],
+      providers: [
+        provideRouter([]),
+        { provide: PDF_LOADER, useValue: () => Promise.resolve(fakeDoc) },
+      ],
     }).compileComponents();
   });
 
   it('renders iframe embed, title, and YYYY-MM-DD date for a standard google-slides deck', async () => {
-    const deck = DECKS.find((entry) => entry.source.kind === 'google-slides')!;
+    const deck = findRequiredDeck((entry) => entry.source.kind === 'google-slides');
     const fixture = TestBed.createComponent(DeckDetail);
     fixture.componentRef.setInput('deckSlugId', getDeckRouteSegment(deck));
     await fixture.whenStable();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('h1')?.textContent?.trim()).toBe(deck.title);
-    expect(element.querySelector('time')?.textContent?.trim()).toBe('2026-09-12');
+    expect(element.querySelector('h1')?.textContent.trim()).toBe(deck.title);
+    expect(element.querySelector('time')?.textContent.trim()).toBe('2026-09-12');
 
     const iframe = element.querySelector('iframe');
     expect(iframe).toBeTruthy();
@@ -42,7 +52,7 @@ describe('DeckDetail', () => {
   });
 
   it('renders iframe embed for a published google-slides deck', async () => {
-    const deck = DECKS.find((entry) => entry.source.kind === 'google-slides-published')!;
+    const deck = findRequiredDeck((entry) => entry.source.kind === 'google-slides-published');
     const fixture = TestBed.createComponent(DeckDetail);
     fixture.componentRef.setInput('deckSlugId', getDeckRouteSegment(deck));
     await fixture.whenStable();
@@ -55,9 +65,9 @@ describe('DeckDetail', () => {
   });
 
   it('appends resourcekey to iframe src when deck source has a resourceKey', async () => {
-    const deck = DECKS.find(
+    const deck = findRequiredDeck(
       (entry) => entry.source.kind === 'google-slides' && entry.source.resourceKey !== undefined,
-    )!;
+    );
     const fixture = TestBed.createComponent(DeckDetail);
     fixture.componentRef.setInput('deckSlugId', getDeckRouteSegment(deck));
     await fixture.whenStable();
@@ -69,13 +79,13 @@ describe('DeckDetail', () => {
   });
 
   it('renders pdf viewer, title, and YYYY-MM-DD date for a pdf deck', async () => {
-    const deck = DECKS.find((entry) => entry.source.kind === 'pdf')!;
+    const deck = findRequiredDeck((entry) => entry.source.kind === 'pdf');
     const fixture = TestBed.createComponent(DeckDetail);
     fixture.componentRef.setInput('deckSlugId', getDeckRouteSegment(deck));
     await fixture.whenStable();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('h1')?.textContent?.trim()).toBe(deck.title);
+    expect(element.querySelector('h1')?.textContent.trim()).toBe(deck.title);
     expect(element.querySelector('iframe')).toBeNull();
     expect(element.querySelector('deck-pdf-viewer')).toBeTruthy();
   });

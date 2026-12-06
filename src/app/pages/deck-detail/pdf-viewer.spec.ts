@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { PDF_LOADER, PdfDocumentHandle, PdfViewer } from './pdf-viewer';
 
-function createFakePdfDocument(pages: Array<{ width: number; height: number }>): {
+function createFakePdfDocument(pages: { width: number; height: number }[]): {
   doc: PdfDocumentHandle;
   renderedPages: number[];
   destroyed: () => boolean;
@@ -11,9 +11,9 @@ function createFakePdfDocument(pages: Array<{ width: number; height: number }>):
 
   const doc: PdfDocumentHandle = {
     numPages: pages.length,
-    async getPage(pageNumber: number) {
+    getPage(pageNumber: number) {
       const dims = pages[pageNumber - 1];
-      return {
+      return Promise.resolve({
         getViewport({ scale }: { scale: number }) {
           return { width: dims.width * scale, height: dims.height * scale };
         },
@@ -21,13 +21,14 @@ function createFakePdfDocument(pages: Array<{ width: number; height: number }>):
           renderedPages.push(pageNumber);
           return {
             promise: Promise.resolve(),
-            cancel() {},
+            cancel: () => undefined,
           };
         },
-      };
+      });
     },
-    async destroy() {
+    destroy() {
       isDestroyed = true;
+      return Promise.resolve();
     },
   };
 
@@ -44,7 +45,7 @@ describe('PdfViewer', () => {
 
     await TestBed.configureTestingModule({
       imports: [PdfViewer],
-      providers: [{ provide: PDF_LOADER, useValue: async () => fake.doc }],
+      providers: [{ provide: PDF_LOADER, useValue: () => Promise.resolve(fake.doc) }],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(PdfViewer);
@@ -55,13 +56,22 @@ describe('PdfViewer', () => {
     await fixture.whenStable();
 
     const el = fixture.nativeElement as HTMLElement;
-    const prevBtn = el.querySelector<HTMLButtonElement>('button[aria-label="Previous slide"]')!;
-    const nextBtn = el.querySelector<HTMLButtonElement>('button[aria-label="Next slide"]')!;
-    const indicator = el.querySelector('.page-indicator')!;
-    const canvas = el.querySelector<HTMLCanvasElement>('canvas')!;
-    const stage = el.querySelector<HTMLElement>('.pdf-stage')!;
+    const prevBtn = el.querySelector('button[aria-label="Previous slide"]');
+    const nextBtn = el.querySelector('button[aria-label="Next slide"]');
+    const indicator = el.querySelector('.page-indicator');
+    const canvas = el.querySelector('canvas');
+    const stage = el.querySelector('.pdf-stage');
+    if (
+      !(prevBtn instanceof HTMLButtonElement) ||
+      !(nextBtn instanceof HTMLButtonElement) ||
+      !(indicator instanceof HTMLElement) ||
+      !(canvas instanceof HTMLCanvasElement) ||
+      !(stage instanceof HTMLElement)
+    ) {
+      throw new Error('Expected PDF viewer elements to be rendered');
+    }
 
-    expect(indicator.textContent?.trim()).toBe('1 / 3');
+    expect(indicator.textContent.trim()).toBe('1 / 3');
     expect(prevBtn.disabled).toBe(true);
     expect(nextBtn.disabled).toBe(false);
     expect(canvas.getAttribute('aria-label')).toBe('Sample Deck — Slide 1 of 3');
@@ -73,7 +83,7 @@ describe('PdfViewer', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await fixture.whenStable();
 
-    expect(indicator.textContent?.trim()).toBe('2 / 3');
+    expect(indicator.textContent.trim()).toBe('2 / 3');
     expect(prevBtn.disabled).toBe(false);
     expect(nextBtn.disabled).toBe(false);
     expect(fake.renderedPages).toEqual([1, 2]);
@@ -83,7 +93,7 @@ describe('PdfViewer', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await fixture.whenStable();
 
-    expect(indicator.textContent?.trim()).toBe('3 / 3');
+    expect(indicator.textContent.trim()).toBe('3 / 3');
     expect(nextBtn.disabled).toBe(true);
     expect(canvas.getAttribute('aria-label')).toBe('Sample Deck — Slide 3 of 3');
 
@@ -92,7 +102,7 @@ describe('PdfViewer', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await fixture.whenStable();
 
-    expect(indicator.textContent?.trim()).toBe('2 / 3');
+    expect(indicator.textContent.trim()).toBe('2 / 3');
     expect(nextBtn.disabled).toBe(false);
 
     fixture.destroy();
@@ -102,7 +112,7 @@ describe('PdfViewer', () => {
   it('shows an error alert when loading fails', async () => {
     await TestBed.configureTestingModule({
       imports: [PdfViewer],
-      providers: [{ provide: PDF_LOADER, useValue: async () => Promise.reject(new Error('404')) }],
+      providers: [{ provide: PDF_LOADER, useValue: () => Promise.reject(new Error('404')) }],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(PdfViewer);
@@ -113,7 +123,7 @@ describe('PdfViewer', () => {
     await fixture.whenStable();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+    expect(el.querySelector('[role="alert"]')?.textContent.trim()).toBe(
       'Failed to load PDF slides.',
     );
   });

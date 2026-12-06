@@ -10,13 +10,13 @@ The maintained source for verifying what a visitor can do. Read this, then the m
 
 ## Features
 
-| ID | File | Driven by |
-| --- | --- | --- |
-| `list` | [deck-list.md](deck-list.md) | `C http --feature list`, browser for layout |
-| `redirect` | [deck-url.md](deck-url.md) | `C http --feature redirect` |
-| `embed` | [google-slides-deck.md](google-slides-deck.md) | browser |
-| `pdf` | [pdf-deck.md](pdf-deck.md) | `C http --feature pdf`, browser for the viewer |
-| `seo` | [seo.md](seo.md) | `C http --feature seo` |
+| ID         | File                                           | Driven by                                      |
+| ---------- | ---------------------------------------------- | ---------------------------------------------- |
+| `list`     | [deck-list.md](deck-list.md)                   | `C http --feature list`, browser for layout    |
+| `redirect` | [deck-url.md](deck-url.md)                     | `C http --feature redirect`                    |
+| `embed`    | [google-slides-deck.md](google-slides-deck.md) | browser                                        |
+| `pdf`      | [pdf-deck.md](pdf-deck.md)                     | `C http --feature pdf`, browser for the viewer |
+| `seo`      | [seo.md](seo.md)                               | `C http --feature seo`                         |
 
 ## Proof and skip reporting
 

@@ -1,0 +1,10 @@
+dist
+.angular
+.cloudflare
+.cache
+.verify
+public/pdf
+public/thumbnails
+public/sitemap.xml
+worker/routes.generated.ts
+pnpm-lock.yaml

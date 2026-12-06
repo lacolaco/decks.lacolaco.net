@@ -6,7 +6,7 @@ export interface Env {
 }
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  fetch(request: Request): Response {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Method Not Allowed', { status: 405 });
     }

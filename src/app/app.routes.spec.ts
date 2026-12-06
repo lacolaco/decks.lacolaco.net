@@ -14,7 +14,7 @@ describe('app routes canonical link', () => {
     }
   });
 
-  function canonicalHrefs(doc: Document): Array<string | null> {
+  function canonicalHrefs(doc: Document): (string | null)[] {
     return Array.from(doc.head.querySelectorAll('link[rel="canonical"]')).map((link) =>
       link.getAttribute('href'),
     );

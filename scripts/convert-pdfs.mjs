@@ -220,7 +220,11 @@ async function convertRevealDeck(browser, { name, url, isSlidesCom, fixOverflow 
     const pdfDoc = await PDFDocument.load(pdfBytes);
     // Legacy reveal.js 2016 pdf.css puts page-break-after: always on the final <section>,
     // emitting one trailing empty page; drop it while keeping the final slide intact.
-    if (fixOverflow && diagnostics.totalSlides && pdfDoc.getPageCount() === diagnostics.totalSlides + 1) {
+    if (
+      fixOverflow &&
+      diagnostics.totalSlides &&
+      pdfDoc.getPageCount() === diagnostics.totalSlides + 1
+    ) {
       pdfDoc.removePage(pdfDoc.getPageCount() - 1);
       pdfBytes = Buffer.from(await pdfDoc.save());
       await fs.writeFile(outPath, pdfBytes);

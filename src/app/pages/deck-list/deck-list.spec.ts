@@ -15,21 +15,21 @@ describe('DeckList', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('h1')?.textContent?.trim()).toBe('deck.lacolaco.net');
+    expect(element.querySelector('h1')?.textContent.trim()).toBe('deck.lacolaco.net');
 
     const cards = element.querySelectorAll('a.deck-card');
     expect(cards).toHaveLength(53);
 
     const firstCard = cards[0];
-    expect(firstCard.querySelector('h2')?.textContent?.trim()).toBe('なぜテストを書くか？');
-    expect(firstCard.querySelector('time')?.textContent?.trim()).toBe('2026-09-12');
+    expect(firstCard.querySelector('h2')?.textContent.trim()).toBe('なぜテストを書くか？');
+    expect(firstCard.querySelector('time')?.textContent.trim()).toBe('2026-09-12');
     const firstImg = firstCard.querySelector('img');
     expect(firstImg?.getAttribute('alt')).toBe('なぜテストを書くか？');
     expect(firstImg?.getAttribute('src')).toMatch(/^\/thumbnails\/[0-9a-z]{8}\.png$/);
 
     const lastCard = cards[cards.length - 1];
-    expect(lastCard.querySelector('h2')?.textContent?.trim()).toBe('A Way for Happy Angular Days');
-    expect(lastCard.querySelector('time')?.textContent?.trim()).toBe('2016-03-21');
+    expect(lastCard.querySelector('h2')?.textContent.trim()).toBe('A Way for Happy Angular Days');
+    expect(lastCard.querySelector('time')?.textContent.trim()).toBe('2016-03-21');
     const lastImg = lastCard.querySelector('img');
     expect(lastImg?.getAttribute('src')).toBe('/pdf/a-way-for-happy-angular-days.png');
   });

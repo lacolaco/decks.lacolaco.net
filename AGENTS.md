@@ -56,3 +56,7 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Design services around a single responsibility
 - Prefer the `@Service` decorator over `@Injectable({providedIn: 'root'})` for new singleton services (Angular v22+)
 - Use the `inject()` function instead of constructor injection
+
+## Pre-PR Verification
+
+- Run `pnpm run check` before opening a PR; it runs linting, type-checking, and formatting checks.

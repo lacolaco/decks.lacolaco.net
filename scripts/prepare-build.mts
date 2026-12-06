@@ -36,8 +36,8 @@ function getCacheKey(source: DeckSource): string | null {
 
 function extractOgImageUrl(html: string): string | null {
   const match =
-    html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ??
-    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+    /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i.exec(html) ??
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i.exec(html);
   if (!match) {
     return null;
   }
@@ -64,9 +64,7 @@ async function fetchThumbnail(deck: Deck, cachePath: string): Promise<void> {
   const html = await pageRes.text();
   const ogImageUrl = extractOgImageUrl(html);
   if (!ogImageUrl) {
-    throw new Error(
-      `Missing og:image meta tag for "${deck.title}" (${deck.id}) at ${embedUrl}`,
-    );
+    throw new Error(`Missing og:image meta tag for "${deck.title}" (${deck.id}) at ${embedUrl}`);
   }
 
   const imageUrl = toWideThumbnailUrl(ogImageUrl);
@@ -93,12 +91,14 @@ async function fetchThumbnail(deck: Deck, cachePath: string): Promise<void> {
   await writeFile(cachePath, buffer);
 }
 
-async function ensureThumbnails(decks: readonly Deck[]): Promise<{ fetched: number; cached: number }> {
+async function ensureThumbnails(
+  decks: readonly Deck[],
+): Promise<{ fetched: number; cached: number }> {
   await mkdir(CACHE_DIR, { recursive: true });
   await mkdir(PUBLIC_THUMBNAILS_DIR, { recursive: true });
 
   const expectedFiles = new Set<string>();
-  const tasks: Array<() => Promise<'fetched' | 'cached'>> = [];
+  const tasks: (() => Promise<'fetched' | 'cached'>)[] = [];
 
   for (const deck of decks) {
     const cacheKey = getCacheKey(deck.source);
@@ -173,10 +173,7 @@ async function writeSitemap(decks: readonly Deck[]): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const errors = [
-    ...validateDecks(DECKS),
-    ...(await validatePdfAssets(DECKS, PUBLIC_PDF_DIR)),
-  ];
+  const errors = [...validateDecks(DECKS), ...(await validatePdfAssets(DECKS, PUBLIC_PDF_DIR))];
   if (errors.length > 0) {
     for (const error of errors) {
       console.error(`Validation error: ${error}`);
@@ -197,7 +194,7 @@ async function main(): Promise<void> {
   );
 }
 
-main().catch((error) => {
+main().catch((error: unknown) => {
   console.error(error);
   process.exitCode = 1;
 });
