@@ -131,6 +131,18 @@ function canonicalLinks(html) {
   return hrefs;
 }
 
+function metaDescriptions(html) {
+  const contents = [];
+  for (const match of html.matchAll(/<meta\b([^>]*)>/gi)) {
+    const attrs = match[1];
+    if (/\bname=["']description["']/i.test(attrs)) {
+      const content = attrs.match(/\bcontent=(?:"([^"]*)"|'([^']*)')/i);
+      contents.push(content ? decodeEntities(content[1] ?? content[2]) : '');
+    }
+  }
+  return contents;
+}
+
 async function launch() {
   const state = readState();
   if (state && isOurs(state)) {
@@ -444,6 +456,22 @@ const journeys = {
         `deck page ${firstDeckPath} has canonical link`,
         deckCanonicals.length === 1 && deckCanonicals[0] === `${origin}${firstDeckPath}`,
         { canonicals: deckCanonicals },
+      );
+    }
+
+    const listDescriptions = metaDescriptions(home.body ?? '');
+    check(
+      'list page has exactly one meta description, lacolacoの発表資料置き場',
+      listDescriptions.length === 1 && listDescriptions[0] === 'lacolacoの発表資料置き場',
+      { descriptions: listDescriptions },
+    );
+    for (const path of links) {
+      const page = await get(base, path);
+      const descriptions = metaDescriptions(page.body ?? '');
+      check(
+        `deck page ${path} has at most one meta description and it is not empty`,
+        descriptions.length <= 1 && descriptions.every((content) => content.trim().length > 0),
+        { descriptions },
       );
     }
 

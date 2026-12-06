@@ -40,6 +40,21 @@ import { PdfViewer } from './pdf-viewer';
                   {{ publishedDate() }}
                 </time>
               </header>
+              @if (current.description; as description) {
+                <p class="deck-description">{{ description }}</p>
+              }
+              @if (current.links; as links) {
+                <section class="deck-links" aria-labelledby="deck-links-heading">
+                  <h2 id="deck-links-heading" class="deck-links-heading">Related links</h2>
+                  <ul class="deck-links-list">
+                    @for (link of links; track link.url) {
+                      <li>
+                        <a [href]="link.url">{{ link.title }}</a>
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
             </article>
           }
         </div>
@@ -99,6 +114,31 @@ import { PdfViewer } from './pdf-viewer';
       font-weight: 600;
       line-height: 1.35;
       letter-spacing: -0.015em;
+    }
+
+    .deck-description {
+      margin: 0;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+      line-height: 1.7;
+    }
+
+    .deck-links {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .deck-links-heading {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .deck-links-list {
+      margin: 0;
+      padding-left: 1.25rem;
+      overflow-wrap: anywhere;
     }
 
     .deck-date {

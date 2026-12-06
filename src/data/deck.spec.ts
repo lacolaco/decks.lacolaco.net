@@ -156,4 +156,53 @@ describe('validateDecks', () => {
     ]);
     expect(errors).toEqual([expect.stringContaining('Empty resourceKey')]);
   });
+
+  it('accepts a description and links', () => {
+    expect(
+      validateDecks([
+        {
+          ...VALID_DECK,
+          description: 'About the talk',
+          links: [{ title: 'Repository', url: 'https://github.com/lacolaco' }],
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('rejects an empty or whitespace-only description', () => {
+    for (const description of ['', '  \n ']) {
+      expect(validateDecks([{ ...VALID_DECK, description }])).toEqual([
+        expect.stringContaining('Empty description'),
+      ]);
+    }
+  });
+
+  it('rejects an empty links array', () => {
+    expect(validateDecks([{ ...VALID_DECK, links: [] }])).toEqual([
+      expect.stringContaining('Empty links'),
+    ]);
+  });
+
+  it('rejects a link with an empty title', () => {
+    expect(
+      validateDecks([{ ...VALID_DECK, links: [{ title: ' ', url: 'https://example.com/' }] }]),
+    ).toEqual([expect.stringContaining('Empty link title')]);
+  });
+
+  it('rejects a link url that is not an absolute http(s) URL', () => {
+    for (const url of [
+      '',
+      '/relative',
+      'example.com',
+      'javascript:alert(1)',
+      'ftp://example.com/',
+    ]) {
+      expect(validateDecks([{ ...VALID_DECK, links: [{ title: 'Link', url }] }])).toEqual([
+        expect.stringContaining('Invalid link url'),
+      ]);
+    }
+    expect(
+      validateDecks([{ ...VALID_DECK, links: [{ title: 'Link', url: 'http://example.com/' }] }]),
+    ).toEqual([]);
+  });
 });

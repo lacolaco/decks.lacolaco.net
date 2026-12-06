@@ -46,6 +46,8 @@ node scripts/add-deck.mts --title <title> --slug <ascii-slug> --published <ISO d
 
 `.claude/skills/add-deck/SKILL.md` describes the inputs and the steps after the script.
 
+A deck may also have a `description` (plain text, used as the page's meta description) and `links` (`{ title, url }[]`), both optional and edited by hand in `src/data/decks.ts`.
+
 ## Deploy
 
 Cloudflare Workers Builds deploys every push to `main` after `pnpm run check`, `pnpm test` and `pnpm run build` pass. No manual step is needed.

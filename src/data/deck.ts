@@ -3,12 +3,19 @@ export type DeckSource =
   | { kind: 'google-slides-published'; publishedId: string }
   | { kind: 'pdf'; file: string };
 
+export interface DeckLink {
+  title: string;
+  url: string;
+}
+
 export interface Deck {
   id: string;
   slug: string;
   title: string;
   publishedAt: string;
   source: DeckSource;
+  description?: string;
+  links?: DeckLink[];
 }
 
 export const SITE_ORIGIN = 'https://deck.lacolaco.net';
@@ -97,6 +104,15 @@ export function isValidPublishedAt(publishedAt: string): boolean {
   return formatDeckDate(publishedAt) === match[1];
 }
 
+export function isAbsoluteHttpUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 export function validateDecks(decks: readonly Deck[]): string[] {
   const errors: string[] = [];
   const seenUrlIds = new Map<string, string>();
@@ -126,6 +142,22 @@ export function validateDecks(decks: readonly Deck[]): string[] {
 
     if (deck.title.trim().length === 0) {
       errors.push(`Empty title for deck #${index}`);
+    }
+
+    if (deck.description?.trim().length === 0) {
+      errors.push(`Empty description for ${label}`);
+    }
+
+    if (deck.links?.length === 0) {
+      errors.push(`Empty links for ${label}; omit the field instead`);
+    }
+    for (const [linkIndex, link] of (deck.links ?? []).entries()) {
+      if (link.title.trim().length === 0) {
+        errors.push(`Empty link title for ${label} (link #${linkIndex})`);
+      }
+      if (!isAbsoluteHttpUrl(link.url)) {
+        errors.push(`Invalid link url for ${label} (link #${linkIndex}): ${link.url}`);
+      }
     }
 
     switch (deck.source.kind) {
