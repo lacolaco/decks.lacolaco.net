@@ -64,47 +64,56 @@ async function open(colorScheme) {
   return { context, page };
 }
 
-const toggleOf = (page) => page.getByRole('button', { name: 'Dark mode' });
+const menuButton = (page) => page.getByRole('button', { name: 'Theme' });
 const firstPaint = async (page) => {
   await page.waitForFunction(() => window.__firstPaint !== undefined);
   return page.evaluate(() => window.__firstPaint);
 };
-const bodyBackground = (page) =>
-  page.evaluate(() => window.getComputedStyle(document.body).backgroundColor);
-const stored = (page) => page.evaluate(() => window.localStorage.getItem('theme'));
+const state = (page) =>
+  page.evaluate(() => ({
+    background: window.getComputedStyle(document.body).backgroundColor,
+    stored: window.localStorage.getItem('theme'),
+    dataTheme: document.documentElement.dataset.theme ?? null,
+  }));
+const menuCount = (page) => page.getByRole('menu', { name: 'Theme' }).count();
 
-// The toggle shows the moon while light is effective and the sun while dark is effective, never both.
-const visibleIcons = (page) =>
-  page.evaluate(() =>
-    ['moon', 'sun'].filter(
-      (name) => document.querySelector(`.theme-toggle .icon-${name}`)?.getClientRects().length,
-    ),
+// Opens the menu, clicks one setting and waits until the menu is gone.
+const choose = async (page, name) => {
+  await menuButton(page).click();
+  await page.getByRole('menuitemradio', { name }).click();
+  await page.getByRole('menu', { name: 'Theme' }).waitFor({ state: 'detached' });
+};
+// Opens the menu, reads the settings and the checked ones, and closes it with Escape.
+const readMenu = async (page) => {
+  await menuButton(page).click();
+  const items = page.getByRole('menuitemradio');
+  await items.first().waitFor();
+  const read = await items.evaluateAll((elements) => ({
+    all: elements.map((element) => element.textContent.trim()),
+    checked: elements
+      .filter((element) => element.getAttribute('aria-checked') === 'true')
+      .map((element) => element.textContent.trim()),
+    focused: document.activeElement?.textContent.trim(),
+  }));
+  await page.keyboard.press('Escape');
+  await page.getByRole('menu', { name: 'Theme' }).waitFor({ state: 'detached' });
+  return read;
+};
+const checkMenu = async (page, label, expected) => {
+  const menu = await readMenu(page);
+  check(
+    `${label}: the menu lists System, Light, Dark with only ${expected} checked and focused`,
+    menu.all.join() === 'System,Light,Dark' &&
+      menu.checked.join() === expected &&
+      menu.focused === expected,
+    menu,
   );
-const checkIcon = async (page, label, expected) => {
-  const icons = await visibleIcons(page);
-  check(`${label}: the toggle shows only the ${expected} icon`, icons.join() === expected, {
-    icons,
-  });
 };
 
-// Hydration finished once the toggle's pressed state reflects the effective theme.
-// A toggle that never reaches the state is recorded as a failed check, not a crash.
-const settled = (page, pressed) =>
-  page
-    .waitForFunction(
-      ([expected]) =>
-        document.querySelector('button.theme-toggle')?.getAttribute('aria-pressed') === expected,
-      [String(pressed)],
-      { timeout: 5000 },
-    )
-    .catch((error) => {
-      check(`toggle reaches aria-pressed=${pressed}`, false, { error: error.message });
-    });
-
 try {
-  for (const [scheme, background, pressed] of [
-    ['dark', DARK_BG, true],
-    ['light', LIGHT_BG, false],
+  for (const [scheme, background] of [
+    ['dark', DARK_BG],
+    ['light', LIGHT_BG],
   ]) {
     const { context, page } = await open(scheme);
     await page.goto(`${base}/`);
@@ -114,30 +123,22 @@ try {
       paint.background === background,
       paint,
     );
-    await settled(page, pressed);
-    await checkIcon(page, `${scheme} OS, empty storage`, pressed ? 'sun' : 'moon');
-    check(
-      `${scheme} OS, empty storage: toggle reads aria-pressed=${pressed} and nothing is stored`,
-      (await stored(page)) === null,
-      {
-        stored: await stored(page),
-      },
-    );
+    await checkMenu(page, `${scheme} OS, empty storage`, 'System');
+    const after = await state(page);
+    check(`${scheme} OS, empty storage: nothing is stored`, after.stored === null, after);
     await context.close();
   }
 
   const { context, page } = await open('dark');
   await page.goto(`${base}/`);
-  await settled(page, true);
-  await toggleOf(page).click();
-  await settled(page, false);
-  check('click in a dark OS switches to light', (await bodyBackground(page)) === LIGHT_BG, {
-    background: await bodyBackground(page),
-  });
-  await checkIcon(page, 'after a click in a dark OS', 'moon');
-  check('click stores the choice under `theme`', (await stored(page)) === 'light', {
-    stored: await stored(page),
-  });
+  await choose(page, 'Light');
+  let now = await state(page);
+  check(
+    'Light in a dark OS switches to light and stores it',
+    now.background === LIGHT_BG && now.stored === 'light' && now.dataTheme === 'light',
+    now,
+  );
+  await checkMenu(page, 'after choosing Light', 'Light');
 
   await page.reload();
   const reloaded = await firstPaint(page);
@@ -146,8 +147,7 @@ try {
     reloaded.background === LIGHT_BG && reloaded.dataTheme === 'light',
     reloaded,
   );
-  await checkIcon(page, 'after a reload with stored light in a dark OS, before hydration', 'moon');
-  await settled(page, false);
+  await checkMenu(page, 'after a reload with stored light', 'Light');
 
   const decks = await page
     .locator('a.deck-card')
@@ -167,32 +167,90 @@ try {
       paint.background === LIGHT_BG,
       paint,
     );
-    await settled(page, false);
-    await toggleOf(page).click();
-    await settled(page, true);
-    await checkIcon(page, `${label} switched to dark`, 'sun');
+    await choose(page, 'Dark');
+    now = await state(page);
     check(
-      `${label}: toggle switches to dark and stores it`,
-      (await bodyBackground(page)) === DARK_BG && (await stored(page)) === 'dark',
-      {
-        background: await bodyBackground(page),
-        stored: await stored(page),
-      },
+      `${label}: Dark switches to dark and stores it`,
+      now.background === DARK_BG && now.stored === 'dark',
+      now,
     );
-    await toggleOf(page).click();
-    await settled(page, false);
+    await choose(page, 'Light');
   }
 
   await page.goto(`${base}/`);
   const light = await firstPaint(page);
+  now = await state(page);
   check(
     'the choice made on a deck page shows on the list (first paint)',
-    light.background === LIGHT_BG && (await stored(page)) === 'light',
-    light,
+    light.background === LIGHT_BG && now.stored === 'light',
+    { ...light, stored: now.stored },
   );
+
+  await menuButton(page).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitemradio', { name: 'Light' }).waitFor();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.getByRole('menu', { name: 'Theme' }).waitFor({ state: 'detached' });
+  now = await state(page);
+  const focusOnButton = await menuButton(page).evaluate(
+    (element) => element === document.activeElement,
+  );
+  check(
+    'keyboard: Enter opens, ArrowDown moves from Light to Dark, Enter selects and the focus returns to the button',
+    now.stored === 'dark' && now.background === DARK_BG && focusOnButton,
+    { ...now, focusOnButton },
+  );
+
+  await menuButton(page).click();
+  await page.getByRole('menuitemradio', { name: 'Dark' }).waitFor();
+  await page.locator('main').click({ position: { x: 5, y: 5 } });
+  await page.getByRole('menu', { name: 'Theme' }).waitFor({ state: 'detached' });
+  now = await state(page);
+  check(
+    'a click outside closes the menu without changing the setting',
+    (await menuCount(page)) === 0 && now.stored === 'dark',
+    now,
+  );
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await choose(page, 'System');
+  now = await state(page);
+  check(
+    'System after Dark in a light OS follows the OS again and removes the stored choice',
+    now.background === LIGHT_BG && now.stored === null && now.dataTheme === null,
+    now,
+  );
+  await page.emulateMedia({ colorScheme: 'dark' });
+  now = await state(page);
+  check('System follows a live OS change to dark', now.background === DARK_BG, now);
+  await page.reload();
+  const system = await firstPaint(page);
+  check(
+    'reload with System in a dark OS paints dark first',
+    system.background === DARK_BG && system.dataTheme === null,
+    system,
+  );
+  await checkMenu(page, 'after choosing System', 'System');
+
+  await page.setViewportSize({ width: 375, height: 700 });
+  await menuButton(page).click();
+  const box = await page.getByRole('menu', { name: 'Theme' }).boundingBox();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  check(
+    'at width 375 the open menu stays inside the viewport without horizontal scroll',
+    box !== null && box.x >= 0 && box.x + box.width <= 375 && !overflow,
+    { box, overflow },
+  );
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 800 });
+
   const violations = await page.evaluate(() => window.__csp);
   check('no CSP violation on the list page', violations.length === 0, { violations });
 
+  await choose(page, 'Light');
   const missing = await page.goto(`${base}/no-such-page-zzzzzzzz`);
   const notFound = await firstPaint(page);
   check(
@@ -200,13 +258,12 @@ try {
     missing.status() === 404 && notFound.background === LIGHT_BG && notFound.dataTheme === 'light',
     { status: missing.status(), ...notFound },
   );
-  await settled(page, false);
-  await toggleOf(page).click();
-  await settled(page, true);
+  await choose(page, 'Dark');
+  now = await state(page);
   check(
-    'unknown URL (404 page): toggle switches to dark and stores it',
-    (await bodyBackground(page)) === DARK_BG && (await stored(page)) === 'dark',
-    { background: await bodyBackground(page), stored: await stored(page) },
+    'unknown URL (404 page): Dark switches to dark and stores it',
+    now.background === DARK_BG && now.stored === 'dark',
+    now,
   );
   const missingViolations = await page.evaluate(() => window.__csp);
   check('no CSP violation on the 404 page', missingViolations.length === 0, {

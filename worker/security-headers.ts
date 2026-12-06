@@ -9,7 +9,7 @@ const INLINE_SCRIPT_HASHES = [
   'LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM=',
   'VM2mZqyEQZoLzoTrp5EigFvzQ0+f1wSeBuoOn95WHCg=',
   'VvjSuXS8BYEJcq+ZzRBAL6FxwukRP7mkl4UHHB9iX5A=',
-  'gjL1xDG4juo/0oBbCcAad50EUkChTqGjtvAD0Pm5Cxw=',
+  '0ySMYBOajCisatqvRknOufJhm4vwD2PjY5Gz/wa1XiU=',
   'n8CEZ8twB3FhNsxXMph8ac4YDqQQdvAgYH2LOJxlVW0=',
 ];
 
