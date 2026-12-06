@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getDeckCanonicalUrl, getDeckPath, SITE_ORIGIN, type Deck } from '../data/deck';
 import { DECKS } from '../data/decks';
+import { App } from './app';
 import { routes } from './app.routes';
 import { socialTags } from './social-tags';
 
@@ -176,5 +177,42 @@ describe('app routes social tags', () => {
 
     await router.navigateByUrl('/unknown-deck-00000000');
     expect(socialTagList(doc)).toEqual([]);
+  });
+});
+
+describe('app routes not found', () => {
+  afterEach(() => {
+    const doc = TestBed.inject(DOCUMENT);
+    for (const tag of Array.from(doc.head.querySelectorAll('meta[name="robots"]'))) {
+      tag.remove();
+    }
+  });
+
+  it('shows the not-found view for unknown paths and unknown deck slugs, and only there', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    const router = TestBed.inject(Router);
+    const doc = TestBed.inject(DOCUMENT);
+    const fixture = TestBed.createComponent(App);
+    const robots = () =>
+      Array.from(doc.head.querySelectorAll('meta[name="robots"]')).map((tag) =>
+        tag.getAttribute('content'),
+      );
+
+    for (const path of ['/a/b/c', '/unknown-deck-00000000', '/404']) {
+      await router.navigateByUrl(path);
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('h1')?.textContent).toBe('Page not found');
+      expect(element.querySelector('main a')?.getAttribute('href')).toBe('/');
+      expect(element.querySelector('.site-title-link')?.getAttribute('href')).toBe('/');
+      expect(doc.title).toBe('Page not found');
+      expect(robots()).toEqual(['noindex']);
+    }
+
+    await router.navigateByUrl('/');
+    await fixture.whenStable();
+    expect(doc.title).toBe('laco²decks');
+    expect(robots()).toEqual([]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.deck-card')).not.toBeNull();
   });
 });

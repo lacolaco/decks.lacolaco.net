@@ -1,6 +1,6 @@
 import { DOCUMENT, inject } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
-import { ActivatedRouteSnapshot, ResolveFn, Routes } from '@angular/router';
+import { ActivatedRouteSnapshot, CanMatchFn, ResolveFn, Route, Routes } from '@angular/router';
 import {
   getDeckCanonicalUrl,
   getDeckRouteSegment,
@@ -69,6 +69,24 @@ const resolveDeckSocial: ResolveFn<void> = (route: ActivatedRouteSnapshot) => {
   applySocialTags(inject(Meta), deck ? socialTags({ kind: 'deck', deck }) : null);
 };
 
+const resolveNotFoundDescription: ResolveFn<void> = () => {
+  setDescription(inject(Meta), null);
+};
+
+const resolveNotFoundCanonical: ResolveFn<void> = () => {
+  setCanonicalUrl(inject(DOCUMENT), null);
+};
+
+// An unknown :deckSlugId does not match, so it falls through to the not-found route.
+const isKnownDeck: CanMatchFn = (_route, segments) =>
+  DECKS.some((entry) => getDeckRouteSegment(entry) === segments[0]?.path);
+
+const notFoundRoute: Route = {
+  title: 'Page not found',
+  resolve: { canonical: resolveNotFoundCanonical, description: resolveNotFoundDescription },
+  loadComponent: () => import('./pages/not-found/not-found').then((m) => m.NotFound),
+};
+
 export const routes: Routes = [
   {
     path: '',
@@ -82,6 +100,7 @@ export const routes: Routes = [
   },
   {
     path: ':deckSlugId',
+    canMatch: [isKnownDeck],
     title: resolveDeckTitle,
     resolve: {
       canonical: resolveDeckCanonical,
@@ -90,4 +109,7 @@ export const routes: Routes = [
     },
     loadComponent: () => import('./pages/deck-detail/deck-detail').then((m) => m.DeckDetail),
   },
+  // `404` is prerendered to the file the Worker serves for unknown paths; `**` is the client-side router's catch-all.
+  { path: '404', ...notFoundRoute },
+  { path: '**', ...notFoundRoute },
 ];

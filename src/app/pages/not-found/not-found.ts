@@ -1,0 +1,47 @@
+import { Component, DestroyRef, inject } from '@angular/core';
+import { Meta } from '@angular/platform-browser';
+import { RouterLink } from '@angular/router';
+import { SiteHeader } from '../../shared/site-header';
+
+@Component({
+  selector: 'deck-not-found',
+  imports: [RouterLink, SiteHeader],
+  template: `
+    <div class="page-shell">
+      <deck-site-header />
+      <main class="main">
+        <div class="container">
+          <h1 class="heading">Page not found</h1>
+          <p class="back"><a routerLink="/">Back to the deck list</a></p>
+        </div>
+      </main>
+    </div>
+  `,
+  styles: `
+    .main {
+      flex: 1;
+      padding-block: clamp(1.5rem, 3vw, 2.5rem);
+    }
+
+    .heading {
+      margin: 0 0 0.75rem;
+      font-size: clamp(1.25rem, 2.5vw, 1.625rem);
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
+    .back {
+      margin: 0;
+    }
+  `,
+})
+export class NotFound {
+  constructor() {
+    const meta = inject(Meta);
+    // The robots tag belongs to this page only: it goes away when the router leaves it.
+    meta.updateTag({ name: 'robots', content: 'noindex' }, 'name="robots"');
+    inject(DestroyRef).onDestroy(() => {
+      meta.removeTag('name="robots"');
+    });
+  }
+}
