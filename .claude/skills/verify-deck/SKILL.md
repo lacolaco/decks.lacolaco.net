@@ -38,11 +38,11 @@ Read-only. Exit 0 and `"healthy": true` mean: the process this checkout started 
 
 ## Drive
 
-HTTP journeys (list, redirects, PDF files, SEO, cache and security headers):
+HTTP journeys (list, redirects, PDF files, SEO, cache and security headers, feed, site name and icons):
 
 ```sh
 C http                       # all journeys
-C http --feature redirect    # one of: list, redirect, pdf, seo, cache, security
+C http --feature redirect    # one of: list, redirect, pdf, seo, cache, security, feed, brand
 C http --base https://deck.lacolaco.net
 ```
 

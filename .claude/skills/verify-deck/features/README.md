@@ -20,6 +20,7 @@ The maintained source for verifying what a visitor can do. Read this, then the m
 | `cache`    | [cache.md](cache.md)                           | `C http --feature cache`                        |
 | `security` | [security.md](security.md)                     | `C http --feature security`, browser for embeds |
 | `feed`     | [feed.md](feed.md)                             | `C http --feature feed`                         |
+| `brand`    | [brand.md](brand.md)                           | `C http --feature brand`, browser for the icon  |
 
 ## Proof and skip reporting
 

@@ -17,7 +17,7 @@ describe('DeckList', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('h1')?.textContent.trim()).toBe('deck.lacolaco.net');
+    expect(element.querySelector('h1')?.textContent.trim()).toBe('laco²decks');
 
     const cards = element.querySelectorAll('a.deck-card');
     const sorted = sortDecksNewestFirst(DECKS);

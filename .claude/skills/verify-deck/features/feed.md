@@ -5,7 +5,7 @@
 ## Sub-features
 
 - `feed-discovery` the list page and a deck page link to `/feed.xml` with the Atom alternate link.
-- `feed-document` `/feed.xml` answers 200 with an XML content type and is an Atom feed with `id`, `title`, `updated` and `author`; it links to itself (`rel="self"`) and its `updated` equals the newest entry's.
+- `feed-document` `/feed.xml` answers 200 with an XML content type and is an Atom feed with `id`, `title` (`laco²decks`), `updated` and `author`; it links to itself (`rel="self"`) and its `updated` equals the newest entry's.
 - `feed-entries` the entries equal the list page's deck cards in number and order, each entry's link is the card's canonical URL, and each link answers 200 on the target.
 
 ## How to get to it (user POV)

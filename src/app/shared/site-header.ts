@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { SITE_NAME } from '../../data/deck';
 
 @Component({
   selector: 'deck-site-header',
@@ -8,9 +9,9 @@ import { RouterLink } from '@angular/router';
     <header class="site-header">
       <div class="container">
         @if (isHome()) {
-          <h1 class="site-title">deck.lacolaco.net</h1>
+          <h1 class="site-title">{{ siteName }}</h1>
         } @else {
-          <a class="site-title site-title-link" routerLink="/">deck.lacolaco.net</a>
+          <a class="site-title site-title-link" routerLink="/">{{ siteName }}</a>
         }
       </div>
     </header>
@@ -43,5 +44,6 @@ import { RouterLink } from '@angular/router';
   `,
 })
 export class SiteHeader {
+  protected readonly siteName = SITE_NAME;
   readonly isHome = input(false);
 }

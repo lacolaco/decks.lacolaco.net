@@ -1,12 +1,13 @@
 import {
   getDeckCanonicalUrl,
+  SITE_NAME,
   SITE_ORIGIN,
   sortDecksNewestFirst,
   type Deck,
 } from '../src/data/deck.ts';
 import { escapeXml } from './sitemap.mts';
 
-const FEED_TITLE = 'deck.lacolaco.net';
+const FEED_TITLE = SITE_NAME;
 const FEED_AUTHOR = 'lacolaco';
 
 function renderEntry(deck: Deck): string {

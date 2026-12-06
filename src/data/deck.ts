@@ -12,6 +12,7 @@ export interface Deck {
 }
 
 export const SITE_ORIGIN = 'https://deck.lacolaco.net';
+export const SITE_NAME = 'laco²decks';
 
 const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

@@ -1,9 +1,15 @@
 import { DOCUMENT, inject } from '@angular/core';
 import { ActivatedRouteSnapshot, ResolveFn, Routes } from '@angular/router';
-import { getDeckCanonicalUrl, getDeckRouteSegment, SITE_ORIGIN, type Deck } from '../data/deck';
+import {
+  getDeckCanonicalUrl,
+  getDeckRouteSegment,
+  SITE_NAME,
+  SITE_ORIGIN,
+  type Deck,
+} from '../data/deck';
 import { DECKS } from '../data/decks';
 
-const SITE_TITLE = 'laco²decks';
+const SITE_TITLE = SITE_NAME;
 
 function findDeck(route: ActivatedRouteSnapshot): Deck | undefined {
   const slugId = route.paramMap.get('deckSlugId');
