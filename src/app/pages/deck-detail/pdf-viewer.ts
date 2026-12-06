@@ -107,43 +107,61 @@ function isEditableTarget(target: EventTarget | null): boolean {
       </div>
 
       <div class="pdf-controls" role="toolbar" [attr.aria-label]="toolbarAriaLabel()">
-        <button
-          type="button"
-          class="nav-button"
-          aria-label="Previous slide"
-          [disabled]="!previousEnabled()"
-          (click)="previousPage()"
-        >
-          <svg aria-hidden="true" class="nav-icon" viewBox="0 0 20 20" fill="currentColor">
-            <path
-              fill-rule="evenodd"
-              d="M12.79 5.23a.75.75 0 0 1-.02 1.06L8.832 10l3.938 3.71a.75.75 0 1 1-1.04 1.08l-4.5-4.25a.75.75 0 0 1 0-1.08l4.5-4.25a.75.75 0 0 1 1.06.02Z"
-              clip-rule="evenodd"
-            />
-          </svg>
-          <span>Previous</span>
-        </button>
+        <div class="nav-group">
+          <button
+            type="button"
+            class="nav-button"
+            aria-label="Previous slide"
+            [disabled]="!previousEnabled()"
+            (click)="previousPage()"
+          >
+            <svg aria-hidden="true" class="nav-icon" viewBox="0 0 20 20" fill="currentColor">
+              <path
+                fill-rule="evenodd"
+                d="M12.79 5.23a.75.75 0 0 1-.02 1.06L8.832 10l3.938 3.71a.75.75 0 1 1-1.04 1.08l-4.5-4.25a.75.75 0 0 1 0-1.08l4.5-4.25a.75.75 0 0 1 1.06.02Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </button>
 
-        <span class="page-indicator" aria-live="polite" aria-atomic="true">
-          {{ pageIndicator() }}
-        </span>
+          <button
+            type="button"
+            class="nav-button"
+            aria-label="Next slide"
+            [disabled]="!nextEnabled()"
+            (click)="nextPage()"
+          >
+            <svg aria-hidden="true" class="nav-icon" viewBox="0 0 20 20" fill="currentColor">
+              <path
+                fill-rule="evenodd"
+                d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </button>
 
-        <button
-          type="button"
-          class="nav-button"
-          aria-label="Next slide"
-          [disabled]="!nextEnabled()"
-          (click)="nextPage()"
-        >
-          <span>Next</span>
-          <svg aria-hidden="true" class="nav-icon" viewBox="0 0 20 20" fill="currentColor">
-            <path
-              fill-rule="evenodd"
-              d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.168 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z"
-              clip-rule="evenodd"
-            />
+          <span class="page-indicator" aria-live="polite" aria-atomic="true">
+            {{ pageIndicator() }}
+          </span>
+        </div>
+
+        <a class="nav-button" [href]="pdfUrl()" download aria-label="Download PDF">
+          <!-- Icon: Lucide (ISC), https://lucide.dev -->
+          <svg
+            aria-hidden="true"
+            class="nav-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 15V3" />
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <path d="m7 10 5 5 5-5" />
           </svg>
-        </button>
+        </a>
       </div>
     </div>
   `,
@@ -190,21 +208,23 @@ function isEditableTarget(target: EventTarget | null): boolean {
       background-color: var(--surface);
     }
 
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
     .nav-button {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 0.25rem;
       min-height: 36px;
       min-width: 44px;
-      padding: 0.375rem 0.75rem;
+      padding: 0.375rem 0.5rem;
       border: 1px solid var(--border-control);
       border-radius: 6px;
       background-color: var(--surface);
       color: var(--text);
-      font: inherit;
-      font-size: 0.875rem;
-      font-weight: 500;
       cursor: pointer;
       transition:
         border-color 150ms ease,

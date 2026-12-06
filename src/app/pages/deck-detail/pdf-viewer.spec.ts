@@ -71,6 +71,10 @@ describe('PdfViewer', () => {
       throw new Error('Expected PDF viewer elements to be rendered');
     }
 
+    const download = el.querySelector('a[aria-label="Download PDF"]');
+    expect(download?.getAttribute('href')).toBe('/pdf/sample.pdf');
+    expect(download?.hasAttribute('download')).toBe(true);
+
     expect(indicator.textContent.trim()).toBe('1 / 3');
     expect(prevBtn.disabled).toBe(true);
     expect(nextBtn.disabled).toBe(false);
