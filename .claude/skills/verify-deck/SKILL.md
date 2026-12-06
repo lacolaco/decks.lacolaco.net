@@ -38,11 +38,11 @@ Read-only. Exit 0 and `"healthy": true` mean: the process this checkout started 
 
 ## Drive
 
-HTTP journeys (list, redirects, PDF files, SEO, cache and security headers, feed, site name and icons, not-found page):
+HTTP journeys (list, redirects, PDF files, SEO, cache and security headers, feed, site name and icons, not-found page, theme):
 
 ```sh
 C http                       # all journeys
-C http --feature redirect    # one of: list, redirect, pdf, seo, cache, security, feed, brand, social, notfound
+C http --feature redirect    # one of: list, redirect, pdf, seo, cache, security, feed, brand, social, notfound, theme
 C http --base https://deck.lacolaco.net
 ```
 
@@ -55,6 +55,15 @@ node .claude/skills/verify-deck/browser-search.mjs --base https://deck.lacolaco.
 ```
 
 It types queries, asserts the visible cards, the announced count and the empty-result message, clears the box, and fails on any console error, warning or CSP violation. Evidence JSON goes to `.verify/evidence/` like `http`; `--shots` also saves full-page screenshots. Exit code is 0 only when every check passed.
+
+Theme in a real browser (dark/light emulation, first paint, toggle, storage, console and CSP violations; needs Google Chrome):
+
+```sh
+node .claude/skills/verify-deck/browser-theme.mjs                  # the instance from `launch`
+node .claude/skills/verify-deck/browser-theme.mjs --base https://deck.lacolaco.net
+```
+
+Exit 0 only when every check passed; evidence goes to `.verify/evidence/<stamp>-browser-theme.json`.
 
 Other browser journeys (embed, PDF viewer, layout) use the Chrome DevTools MCP tools against the URL from `launch`. Handles:
 
@@ -86,3 +95,4 @@ C stop    # kills only the process group `launch` started, waits until it is gon
 
 - `browser-search.mjs`: the scripted `search` browser journey above.
 - `control.mjs`: `launch`, `doctor`, `http`, `stop` as shown above. Journeys live in its `journeys` object; add a journey there and a file in `features/` together.
+- `browser-theme.mjs`: the browser check of the `theme` feature (playwright-core, Chrome channel).

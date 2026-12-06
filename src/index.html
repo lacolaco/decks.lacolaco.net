@@ -2,6 +2,12 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
+    <script>
+      try {
+        var theme = localStorage.getItem('theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    </script>
     <title>laco²decks</title>
     <link rel="alternate" type="application/atom+xml" href="/feed.xml" title="laco²decks" />
     <base href="/" />
