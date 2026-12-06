@@ -2,7 +2,7 @@
 
 Source of <https://deck.lacolaco.net>, the list of lacolaco's slide decks. Each deck has its own page that shows a Google Slides embed or a PDF viewer.
 
-The site is an Angular application prerendered to static files and served by Cloudflare Workers static assets. A small Worker (`worker/`) answers only when no static file matches: it redirects other spellings of a deck URL to the canonical one and returns 404 for the rest.
+The site is an Angular application prerendered to static files and served by Cloudflare Workers static assets. A small Worker (`worker/`) answers only when no static file matches: it redirects other spellings of a deck URL to the canonical one and answers the rest with the prerendered not-found page (`404/index.html`) and status 404.
 
 ## Requirements
 

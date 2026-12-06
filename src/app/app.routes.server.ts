@@ -14,4 +14,12 @@ export const serverRoutes: ServerRoute[] = [
       return Promise.resolve(DECKS.map((deck) => ({ deckSlugId: getDeckRouteSegment(deck) })));
     },
   },
+  {
+    path: '404',
+    renderMode: RenderMode.Prerender,
+  },
+  {
+    path: '**',
+    renderMode: RenderMode.Client,
+  },
 ];

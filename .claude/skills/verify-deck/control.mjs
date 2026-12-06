@@ -821,6 +821,114 @@ const journeys = {
       }
     }
   },
+  // An unknown URL answers 404 with a page in the site's look: header, a link back to the list, noindex.
+  async notfound(base, check) {
+    const name = 'laco²decks';
+    const home = await get(base, '/');
+    const csp = home.headers.get('content-security-policy') ?? '';
+    const canonical = deckLinks(home.body ?? '')[0];
+    check('the list has a deck and a CSP', Boolean(canonical && csp), { status: home.status });
+    const securityNames = [
+      'content-security-policy',
+      'strict-transport-security',
+      'x-content-type-options',
+      'referrer-policy',
+      'permissions-policy',
+    ];
+    const paths = ['/no-such-page', '/a/b/c', '/no-such-deck-zzzzzzzz', '/no-such-page?x=1&y=2'];
+    for (const path of paths) {
+      const page = await get(base, path);
+      const html = page.body ?? '';
+      const title = pageTitle(html);
+      const robots = [...html.matchAll(/<meta\b([^>]*)>/gi)]
+        .map((match) => match[1])
+        .filter((attrs) => /\bname=["']robots["']/i.test(attrs))
+        .map((attrs) => attrs.match(/\bcontent=["']([^"']*)["']/i)?.[1]);
+      check(
+        `${path} responds 404 with text/html`,
+        page.status === 404 && /^text\/html/i.test(page.contentType ?? ''),
+        {
+          status: page.status,
+          contentType: page.contentType,
+        },
+      );
+      const header = html.match(
+        /<a\b[^>]*class="[^"]*\bsite-title\b[^"]*"[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/i,
+      );
+      check(
+        `${path} shows the site name in a header that links to /`,
+        header?.[1] === '/' && header[2].trim() === name,
+        { href: header?.[1], text: header?.[2].trim() },
+      );
+      check(
+        `${path} links back to the list`,
+        /<main\b[\s\S]*<a\b[^>]*href="\/"[^>]*>[\s\S]*?<\/a>/i.test(html),
+        {},
+      );
+      check(
+        `${path} has a title that is not a page title`,
+        Boolean(title) &&
+          title !== name &&
+          !deckCards(home.body ?? '').some((card) => card.title === title),
+        { title },
+      );
+      check(`${path} has no og: tag`, !/\b(?:property|name)=["']og:/i.test(html), {});
+      check(
+        `${path} has the same Cache-Control as the list page`,
+        Boolean(home.cacheControl) && page.cacheControl === home.cacheControl,
+        { page: page.cacheControl, list: home.cacheControl },
+      );
+      check(`${path} is noindex`, robots.length === 1 && /noindex/i.test(robots[0] ?? ''), {
+        robots,
+      });
+      check(`${path} has no canonical link`, canonicalLinks(html).length === 0, {
+        canonicals: canonicalLinks(html),
+      });
+      const mismatched = securityNames.filter(
+        (header) => page.headers.get(header) !== home.headers.get(header),
+      );
+      check(
+        `${path} carries the same security headers as the list page`,
+        !mismatched.length && Boolean(csp),
+        { mismatched },
+      );
+      for (const match of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
+        if (/\bsrc=|application\/json/.test(match[1])) {
+          continue;
+        }
+        const hash = createHash('sha256').update(match[2]).digest('base64');
+        check(`${path} inline script ${hash} is in the CSP`, csp.includes(`'sha256-${hash}'`), {});
+      }
+    }
+    const head = await get(base, '/a/b/c', 'HEAD');
+    check(
+      'HEAD of an unknown path responds 404 without a body',
+      head.status === 404 && !head.body,
+      {
+        status: head.status,
+        contentType: head.contentType,
+      },
+    );
+    if (canonical) {
+      const deck = await get(base, canonical);
+      check(`the real deck ${canonical} still responds 200`, deck.status === 200, {
+        status: deck.status,
+      });
+      const old = await get(base, `/wrong-slug-${canonical.slice(-8)}`);
+      check(
+        `an old-style URL still redirects 308 to ${canonical}`,
+        old.status === 308 && old.location === canonical,
+        {
+          status: old.status,
+          location: old.location,
+        },
+      );
+    }
+    const post = await get(base, '/no-such-page', 'POST');
+    check('POST to an unknown path still responds 405', post.status === 405, {
+      status: post.status,
+    });
+  },
 };
 
 async function http() {
@@ -882,7 +990,7 @@ async function stop() {
 const commands = { launch, doctor, http, stop };
 if (!commands[command]) {
   console.error(
-    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed|brand>]',
+    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed|brand|notfound>]',
   );
   process.exit(2);
 }

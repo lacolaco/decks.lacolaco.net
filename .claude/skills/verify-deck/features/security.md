@@ -4,7 +4,7 @@ Every response carries the same five security headers: `Content-Security-Policy`
 
 ## Sub-features
 
-- `security-headers` the list page, a deck page, a JS file, a PDF, a thumbnail, `robots.txt`, a Worker redirect, a Worker 404 and a Worker 405 (a `POST`) each carry the five headers, with the same CSP as the list page.
+- `security-headers` the list page, a deck page, a JS file, a PDF, a thumbnail, `robots.txt`, a Worker redirect, a Worker 404 (the prerendered not-found page) and a Worker 405 (a `POST`) each carry the five headers, with the same CSP as the list page.
 - `security-csp-hashes` every inline script of every prerendered page has its SHA-256 in the CSP.
 - `security-embeds` the CSP blocks nothing the site needs: the Google Slides embed renders and the PDF viewer loads, with no CSP violation in the console.
 
