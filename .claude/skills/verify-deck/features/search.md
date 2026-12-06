@@ -20,7 +20,7 @@ A search box above the cards on the list page filters decks by title as the visi
 - **Typing.** Run `node .claude/skills/verify-deck/browser-search.mjs` (add `--width 375 --shots <dir>` for a phone-width screenshot set). It checks an exact lower-case query, a typo (`anguler`), the order for `signals` (every title containing it before the approximate match `Signalと…`, which is newer than the exact ones, so a plain newest-first sort fails), a query without a match, clearing, the announced count, the empty message, the focus outline and a clean console.
 - **Waiting.** The count check waits for the settled text (up to 2s) instead of sleeping.
 - **Handles.** Input: label `Search decks by title`. Count: `role=status`. Empty message: text `No decks match your search.`
-- **Screenshots.** The script saves `search-empty|match|typo|no-match-<width>.png` into `--shots`.
+- **Screenshots.** The script saves `search-empty|match|typo|order|no-match-<width>.png` into `--shots`.
 
 ## Gotchas
 

@@ -133,7 +133,7 @@ try {
       lastExact < firstApprox,
     { exactTitles, shown: ordered },
   );
-  await shot('typo');
+  await shot('order');
 
   await type(input, 'zzzzzzzz', async () => (await titles()).length === 0);
   check('a query without a match shows no cards', (await titles()).length === 0, {
