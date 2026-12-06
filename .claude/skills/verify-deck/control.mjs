@@ -929,6 +929,60 @@ const journeys = {
       status: post.status,
     });
   },
+  // The site has a dark scheme, applies the stored choice before first paint and offers a toggle on every page.
+  async theme(base, check) {
+    const home = await get(base, '/');
+    const html = home.body ?? '';
+    const csp = home.headers.get('content-security-policy') ?? '';
+    const cards = deckLinks(html);
+    check('the list has deck cards', cards.length > 0, { status: home.status });
+    const stylesheets = [
+      ...html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"/g),
+    ].map((match) => match[1]);
+    const css = (
+      await Promise.all(stylesheets.map((href) => get(base, new URL(href, `${base}/`).pathname)))
+    )
+      .map((file) => file.body ?? '')
+      .join('\n');
+    check('the built CSS has dark values for the colour tokens', /--bg:\s*light-dark\(/.test(css), {
+      stylesheets,
+    });
+    check('the built CSS declares color-scheme', /color-scheme:\s*light dark/.test(css), {});
+    check(
+      'the built CSS lets data-theme override the OS setting',
+      /\[data-theme=["']?dark["']?\]/.test(css) && /\[data-theme=["']?light["']?\]/.test(css),
+      {},
+    );
+    const head = html.match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? '';
+    const themeScript = [...head.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+      .map((match) => match[1])
+      .find((code) => code.includes("localStorage.getItem('theme')"));
+    check('index.html carries the inline theme script in <head>', Boolean(themeScript), {});
+    if (themeScript) {
+      const hash = createHash('sha256').update(themeScript).digest('base64');
+      check(
+        'the CSP of the list page lists the theme script hash',
+        csp.includes(`'sha256-${hash}'`),
+        {
+          hash,
+        },
+      );
+    }
+    for (const [label, path] of [
+      ['list page', '/'],
+      ['first deck page', cards[0]],
+      ['last deck page', cards.at(-1)],
+    ]) {
+      const page = path ? await get(base, path) : undefined;
+      check(
+        `${label} has the theme toggle button`,
+        /<button\b(?=[^>]*\bclass="theme-toggle")(?=[^>]*\baria-label="Dark mode")[^>]*>/.test(
+          page?.body ?? '',
+        ),
+        { path, status: page?.status },
+      );
+    }
+  },
 };
 
 async function http() {
@@ -990,7 +1044,7 @@ async function stop() {
 const commands = { launch, doctor, http, stop };
 if (!commands[command]) {
   console.error(
-    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed|brand|notfound>]',
+    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed|brand|social|notfound|theme>]',
   );
   process.exit(2);
 }

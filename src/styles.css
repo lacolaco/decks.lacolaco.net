@@ -1,14 +1,25 @@
 :root {
-  --bg: #fafafa;
-  --surface: #ffffff;
-  --surface-subtle: #f0f0f2;
-  --text: #18181b;
-  --text-muted: #52525b;
-  --border: #e4e4e7;
-  --border-hover: #a1a1aa;
-  --focus: #1d4ed8;
+  /* Follows the OS setting; `data-theme` on <html> (set from the stored choice) overrides it. */
+  color-scheme: light dark;
+  --bg: light-dark(#fafafa, #0f0f12);
+  --surface: light-dark(#ffffff, #18181b);
+  --surface-subtle: light-dark(#f0f0f2, #27272a);
+  --text: light-dark(#18181b, #fafafa);
+  --text-muted: light-dark(#52525b, #a1a1aa);
+  --border: light-dark(#e4e4e7, #3f3f46);
+  --border-control: light-dark(#71717a, #8b8b94);
+  --border-hover: light-dark(#a1a1aa, #a1a1aa);
+  --focus: light-dark(#1d4ed8, #60a5fa);
   --container-max: 1120px;
   --page-padding: clamp(1rem, 3vw, 2rem);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 *,

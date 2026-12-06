@@ -24,6 +24,7 @@ The maintained source for verifying what a visitor can do. Read this, then the m
 | `brand`    | [brand.md](brand.md)                           | `C http --feature brand`, browser for the icon            |
 | `social`   | [social.md](social.md)                         | `C http --feature social`                                 |
 | `notfound` | [notfound.md](notfound.md)                     | `C http --feature notfound`, browser for the client route |
+| `theme`    | [theme.md](theme.md)                           | `C http --feature theme`, `browser-theme.mjs`             |
 
 ## Proof and skip reporting
 

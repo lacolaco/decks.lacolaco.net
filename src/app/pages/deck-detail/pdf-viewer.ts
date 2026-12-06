@@ -198,7 +198,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
       min-height: 36px;
       min-width: 44px;
       padding: 0.375rem 0.75rem;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-control);
       border-radius: 6px;
       background-color: var(--surface);
       color: var(--text);
@@ -212,7 +212,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
     }
 
     .nav-button:hover:not(:disabled) {
-      border-color: var(--border-hover);
+      border-color: var(--text-muted);
       background-color: var(--surface-subtle);
     }
 
