@@ -13,6 +13,7 @@ The maintained source for verifying what a visitor can do. Read this, then the m
 | ID         | File                                           | Driven by                                       |
 | ---------- | ---------------------------------------------- | ----------------------------------------------- |
 | `list`     | [deck-list.md](deck-list.md)                   | `C http --feature list`, browser for layout     |
+| `search`   | [search.md](search.md)                         | `browser-search.mjs`, `C http --feature list`   |
 | `redirect` | [deck-url.md](deck-url.md)                     | `C http --feature redirect`                     |
 | `embed`    | [google-slides-deck.md](google-slides-deck.md) | browser                                         |
 | `pdf`      | [pdf-deck.md](pdf-deck.md)                     | `C http --feature pdf`, browser for the viewer  |

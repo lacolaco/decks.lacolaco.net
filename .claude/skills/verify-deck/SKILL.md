@@ -46,7 +46,17 @@ C http --feature redirect    # one of: list, redirect, pdf, seo, cache, security
 C http --base https://deck.lacolaco.net
 ```
 
-Browser journeys (embed, PDF viewer, layout) use the Chrome DevTools MCP tools against the URL from `launch`. Handles:
+Scripted browser journey (search box; Playwright `playwright-core` driving the Chrome channel, installed Google Chrome required):
+
+```sh
+node .claude/skills/verify-deck/browser-search.mjs                 # the instance from `launch`
+node .claude/skills/verify-deck/browser-search.mjs --width 375 --shots <dir>
+node .claude/skills/verify-deck/browser-search.mjs --base https://deck.lacolaco.net
+```
+
+It types queries, asserts the visible cards, the announced count and the empty-result message, clears the box, and fails on any console error, warning or CSP violation. Evidence JSON goes to `.verify/evidence/` like `http`; `--shots` also saves full-page screenshots. Exit code is 0 only when every check passed.
+
+Other browser journeys (embed, PDF viewer, layout) use the Chrome DevTools MCP tools against the URL from `launch`. Handles:
 
 | Element             | Handle                                                                                                                                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -74,4 +84,5 @@ C stop    # kills only the process group `launch` started, waits until it is gon
 
 ## Helpers
 
+- `browser-search.mjs`: the scripted `search` browser journey above.
 - `control.mjs`: `launch`, `doctor`, `http`, `stop` as shown above. Journeys live in its `journeys` object; add a journey there and a file in `features/` together.

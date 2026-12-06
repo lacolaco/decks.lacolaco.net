@@ -1,5 +1,5 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, computed } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   formatDeckDate,
@@ -8,6 +8,7 @@ import {
   sortDecksNewestFirst,
   type Deck,
 } from '../../../data/deck';
+import { searchDecks } from '../../../data/deck-search';
 import { DECKS } from '../../../data/decks';
 import { SiteHeader } from '../../shared/site-header';
 
@@ -17,6 +18,7 @@ interface DeckCardView {
   path: string;
   thumbnailPath: string;
   publishedDate: string;
+  priority: boolean;
 }
 
 @Component({
@@ -27,8 +29,25 @@ interface DeckCardView {
       <deck-site-header [isHome]="true" />
       <main class="main">
         <div class="container">
+          <div class="search">
+            <label class="search-label" for="deck-search">Search decks by title</label>
+            <input
+              id="deck-search"
+              class="search-input"
+              type="search"
+              autocomplete="off"
+              [value]="query()"
+              (input)="onQueryInput($event)"
+            />
+            <p class="search-status" role="status">
+              {{ visibleCards().length === 1 ? '1 deck' : visibleCards().length + ' decks' }}
+            </p>
+          </div>
+          @if (visibleCards().length === 0) {
+            <p class="no-results">No decks match your search.</p>
+          }
           <ul class="deck-grid">
-            @for (deck of cards(); track deck.id; let i = $index) {
+            @for (deck of visibleCards(); track deck.id) {
               <li>
                 <a class="deck-card" [routerLink]="deck.path">
                   <div class="thumbnail-frame">
@@ -36,7 +55,7 @@ interface DeckCardView {
                       [ngSrc]="deck.thumbnailPath"
                       [alt]="deck.title"
                       fill
-                      [priority]="i < 4"
+                      [priority]="deck.priority"
                       class="thumbnail-image"
                     />
                   </div>
@@ -58,6 +77,40 @@ interface DeckCardView {
     .main {
       flex: 1;
       padding-block: clamp(1.5rem, 3vw, 2.5rem);
+    }
+
+    .search {
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
+      max-width: 28rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .search-label {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      font: inherit;
+      color: var(--text);
+      background-color: var(--surface);
+      border: 1px solid var(--text-muted);
+      border-radius: 8px;
+    }
+
+    .search-status {
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    .no-results {
+      margin: 0;
+      color: var(--text-muted);
     }
 
     .deck-grid {
@@ -130,13 +183,21 @@ interface DeckCardView {
   `,
 })
 export class DeckList {
+  protected readonly query = signal('');
+
+  protected onQueryInput(event: Event): void {
+    this.query.set((event.target as HTMLInputElement).value);
+  }
+
   protected readonly cards = computed<readonly DeckCardView[]>(() =>
-    sortDecksNewestFirst(DECKS).map((deck: Deck) => ({
+    sortDecksNewestFirst(DECKS).map((deck: Deck, index) => ({
       id: deck.id,
       title: deck.title,
       path: getDeckPath(deck),
       thumbnailPath: getDeckThumbnailPath(deck),
       publishedDate: formatDeckDate(deck.publishedAt),
+      priority: index < 4,
     })),
   );
+  protected readonly visibleCards = computed(() => searchDecks(this.cards(), this.query()));
 }
