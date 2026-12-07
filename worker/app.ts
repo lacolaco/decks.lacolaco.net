@@ -9,6 +9,7 @@ import { isFilePath, serveFile } from './files';
 import { resolveDeckRedirect } from './redirect';
 import { SECURITY_HEADERS } from './security-headers';
 import { buildSitemapXml } from './sitemap';
+import { createTimings, type Timings } from './timings';
 
 const NOT_FOUND_PATH = '/404';
 // The value the static HTML pages of this site carry.
@@ -169,6 +170,79 @@ async function handleAdmin(
   return notFound(request, renderPage, await loadDecks(env.DB));
 }
 
+/** The pages, feeds and files anyone may read. The time they wait on D1, R2 and the render goes to `timings`. */
+async function handlePublic(
+  request: Request,
+  env: Env,
+  url: URL,
+  renderPage: RenderPage,
+  timings: Timings,
+): Promise<Response> {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method Not Allowed', { status: 405, headers: SECURITY_HEADERS });
+  }
+
+  const readDecks = () => timings.measure('db', () => loadDecks(env.DB));
+  const render: RenderPage = (pageRequest, context) =>
+    timings.measure('render', async () => {
+      const page = await renderPage(pageRequest, context);
+      // The application streams the HTML, so the render ends when the body has been read.
+      return (
+        page &&
+        new Response(await page.arrayBuffer(), { status: page.status, headers: page.headers })
+      );
+    });
+
+  if (isFilePath(url.pathname)) {
+    return (
+      (await serveFile(request, env.FILES, timings)) ?? notFound(request, render, await readDecks())
+    );
+  }
+
+  // The static site answered this spelling of the list the same way.
+  if (url.pathname === '/index.html') {
+    return new Response(null, {
+      status: 307,
+      headers: { ...SECURITY_HEADERS, Location: `/${url.search}` },
+    });
+  }
+
+  const decks = await readDecks();
+
+  if (url.pathname === '/sitemap.xml') {
+    return xml(request, buildSitemapXml(decks));
+  }
+  if (url.pathname === '/feed.xml') {
+    return xml(request, buildFeedXml(decks));
+  }
+
+  const routesById = Object.fromEntries(
+    decks.map((deck) => [getDeckUrlId(deck), getDeckPath(deck)]),
+  );
+  const redirect = resolveDeckRedirect(url.pathname, routesById);
+  if (redirect) {
+    return new Response(null, {
+      status: redirect.status,
+      headers: {
+        ...SECURITY_HEADERS,
+        Location: `${redirect.location}${url.search}`,
+      },
+    });
+  }
+
+  if (url.pathname === '/' || Object.values(routesById).includes(url.pathname)) {
+    const page = await render(
+      request.method === 'HEAD' ? new Request(request, { method: 'GET' }) : request,
+      { decks },
+    );
+    if (page) {
+      return pageResponse(page, request);
+    }
+  }
+
+  return notFound(request, render, decks);
+}
+
 /**
  * Creates the Worker. `renderPage` is the Angular server application; it is injected so the Worker can be tested without a build.
  * `deps.fetch` is the Worker's outbound `fetch`.
@@ -189,59 +263,13 @@ export function createWorker(
         return handleAdmin(request, env, url, renderPage, deps);
       }
 
-      if (request.method !== 'GET' && request.method !== 'HEAD') {
-        return new Response('Method Not Allowed', { status: 405, headers: SECURITY_HEADERS });
+      const timings = createTimings();
+      const response = await handlePublic(request, env, url, renderPage, timings);
+      const serverTiming = timings.header();
+      if (serverTiming !== null) {
+        response.headers.set('Server-Timing', serverTiming);
       }
-
-      if (isFilePath(url.pathname)) {
-        return (
-          (await serveFile(request, env.FILES)) ??
-          notFound(request, renderPage, await loadDecks(env.DB))
-        );
-      }
-
-      // The static site answered this spelling of the list the same way.
-      if (url.pathname === '/index.html') {
-        return new Response(null, {
-          status: 307,
-          headers: { ...SECURITY_HEADERS, Location: `/${url.search}` },
-        });
-      }
-
-      const decks = await loadDecks(env.DB);
-
-      if (url.pathname === '/sitemap.xml') {
-        return xml(request, buildSitemapXml(decks));
-      }
-      if (url.pathname === '/feed.xml') {
-        return xml(request, buildFeedXml(decks));
-      }
-
-      const routesById = Object.fromEntries(
-        decks.map((deck) => [getDeckUrlId(deck), getDeckPath(deck)]),
-      );
-      const redirect = resolveDeckRedirect(url.pathname, routesById);
-      if (redirect) {
-        return new Response(null, {
-          status: redirect.status,
-          headers: {
-            ...SECURITY_HEADERS,
-            Location: `${redirect.location}${url.search}`,
-          },
-        });
-      }
-
-      if (url.pathname === '/' || Object.values(routesById).includes(url.pathname)) {
-        const page = await renderPage(
-          request.method === 'HEAD' ? new Request(request, { method: 'GET' }) : request,
-          { decks },
-        );
-        if (page) {
-          return pageResponse(page, request);
-        }
-      }
-
-      return notFound(request, renderPage, decks);
+      return response;
     },
   };
 }
