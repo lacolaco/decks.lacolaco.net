@@ -22,15 +22,19 @@ describe('site events', () => {
     );
   });
 
-  it('reports a page view after each navigation', async () => {
+  it('reports a page view when a navigation changes the page path', async () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([{ path: '**', component: Page }]), providePageViewEvents()],
     });
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/a');
+    await router.navigateByUrl('/a#section');
     await router.navigateByUrl('/b');
     expect(
-      sendBeacon.mock.calls.map(([, body]) => (JSON.parse(body) as { name: string }).name),
-    ).toEqual(['page_view', 'page_view']);
+      sendBeacon.mock.calls.map(([, body]) => JSON.parse(body) as { name: string; path: string }),
+    ).toEqual([
+      { name: 'page_view', path: '/a' },
+      { name: 'page_view', path: '/b' },
+    ]);
   });
 });

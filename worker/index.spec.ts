@@ -91,6 +91,8 @@ describe('worker site events', () => {
     const body = '{"name":"page_view","path":"/"}';
     expect((await worker.fetch(post(body, 'https://evil.example'), env)).status).toBe(403);
     expect((await worker.fetch(post('{"name":"x","path":"/"}'), env)).status).toBe(400);
+    const oversized = post(JSON.stringify({ name: 'page_view', path: '/', pad: 'a'.repeat(2000) }));
+    expect((await worker.fetch(oversized, env)).status).toBe(400);
     expect((await worker.fetch(new Request('https://deck.example/api/events'), env)).status).toBe(
       405,
     );

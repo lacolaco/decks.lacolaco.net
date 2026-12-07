@@ -15,8 +15,9 @@ import { SITE_EVENTS_PATH, type SiteEvent, type SiteEventName } from '../../data
 export class SiteEvents {
   private readonly document = inject(DOCUMENT);
 
-  track(name: SiteEventName): void {
-    const event: SiteEvent = { name, path: this.document.location.pathname };
+  /** `path` defaults to the page the browser shows. */
+  track(name: SiteEventName, path: string = this.document.location.pathname): void {
+    const event: SiteEvent = { name, path };
     navigator.sendBeacon(SITE_EVENTS_PATH, JSON.stringify(event));
   }
 }
@@ -28,9 +29,16 @@ export function providePageViewEvents(): EnvironmentProviders {
       return;
     }
     const siteEvents = inject(SiteEvents);
+    let reported: string | null = null;
     inject(Router).events.subscribe((event) => {
-      if (event instanceof NavigationEnd) {
-        siteEvents.track('page_view');
+      if (!(event instanceof NavigationEnd)) {
+        return;
+      }
+      // A navigation that changes only the query or the fragment stays on the same page.
+      const path = event.urlAfterRedirects.split(/[?#]/)[0];
+      if (path !== reported) {
+        reported = path;
+        siteEvents.track('page_view', path);
       }
     });
   });

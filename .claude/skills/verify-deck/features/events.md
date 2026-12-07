@@ -4,9 +4,9 @@ The browser reports what a visitor did to `POST /api/events`; the Worker stores 
 
 ## Sub-features
 
-- `events-page-view` a `page_view` is reported for the first page and after every client navigation, with the page path.
+- `events-page-view` a `page_view` is reported for the first page and after every client navigation that changes the page path, with that path (no query, no fragment).
 - `events-pdf-download` a `pdf_download` is reported when the `Download PDF` link of a PDF deck page is activated, with the deck page path.
-- `events-guard` the Worker stores a report only when it comes from a page of the site (`Origin` equals the site origin) and names a known event with a site path; it answers 403, 400 or 405 otherwise.
+- `events-guard` the Worker stores a report only when it comes from a page of the site (`Origin` equals the site origin) and names a known event with a site path; it answers 403, 400 or 405 otherwise. A body over 1024 bytes is refused without being read to the end.
 
 ## How to get to it (user POV)
 
@@ -23,4 +23,5 @@ The browser reports what a visitor did to `POST /api/events`; the Worker stores 
 - A browser check against the live site writes real events; keep such runs to the minimum and note them.
 - Requests that match a static asset never reach the Worker; `/api/events` has no asset, so it does.
 - Crawlers that do not run JavaScript report nothing.
+- A visit to an unknown URL reports a `page_view` with that path on purpose (it shows which missing URLs are requested); a forged request can add made-up paths too. Aggregations that want deck pages only filter by the known paths.
 - The shape of a report is `SiteEvent` in `src/data/site-event.ts`, shared by the browser and the Worker; a new event name is added there.

@@ -1042,6 +1042,12 @@ const journeys = {
         400,
       ],
       ['a body that is not JSON is refused', 'x', base, 400],
+      [
+        'an oversized body is refused',
+        JSON.stringify({ name: 'page_view', path: '/', pad: 'a'.repeat(2000) }),
+        base,
+        400,
+      ],
     ];
     if (new URL(base).hostname === 'localhost') {
       cases.push(['an event from a page of the site is stored', pageView, base, 204]);

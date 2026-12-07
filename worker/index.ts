@@ -12,6 +12,27 @@ export interface Env {
   EVENTS: AnalyticsEngineDataset;
 }
 
+// A report is a few dozen bytes.
+const MAX_EVENT_BYTES = 1024;
+
+/** Reads the body as text, or `null` once it exceeds `maxBytes`, without reading the rest. */
+async function readText(request: Request, maxBytes: number): Promise<string | null> {
+  if (!request.body) {
+    return '';
+  }
+  const decoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  for await (const chunk of request.body as ReadableStream<Uint8Array>) {
+    size += chunk.byteLength;
+    if (size > maxBytes) {
+      return null;
+    }
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
 /** Stores a site event the browser reported. Only pages of this site may report. */
 async function recordSiteEvent(request: Request, env: Env, origin: string): Promise<Response> {
   const respond = (status: number) => new Response(null, { status, headers: SECURITY_HEADERS });
@@ -21,7 +42,8 @@ async function recordSiteEvent(request: Request, env: Env, origin: string): Prom
   if (request.headers.get('Origin') !== origin) {
     return respond(403);
   }
-  const event = parseSiteEvent(await request.text());
+  const body = await readText(request, MAX_EVENT_BYTES);
+  const event = body === null ? null : parseSiteEvent(body);
   if (!event) {
     return respond(400);
   }
