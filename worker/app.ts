@@ -155,7 +155,12 @@ async function handleAdmin(
       { decks: await loadDecks(env.DB) },
     );
     if (page) {
-      const response = pageResponse(page, request.method);
+      // The admin page is never cached, so it carries no validator and is never answered with 304.
+      const response = await pageResponse(
+        page,
+        new Request(request.url, { method: request.method }),
+      );
+      response.headers.delete('ETag');
       response.headers.set('Cache-Control', noStore['Cache-Control']);
       response.headers.set('X-Robots-Tag', 'noindex');
       return response;
