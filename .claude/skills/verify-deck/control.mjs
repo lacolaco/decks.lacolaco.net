@@ -380,17 +380,62 @@ const journeys = {
     }
   },
   // Fingerprinted JS and CSS are cached for a year; unhashed thumbnails and PDFs for a day and come from the edge cache
-  // once served; HTML revalidates.
+  // once served; HTML revalidates. Responses built from the decks are kept by Workers Cache under the `decks` tag; the
+  // admin screen, its API and the events API are never stored.
   async cache(base, check) {
     const immutable = 'public, max-age=31536000, immutable';
     const daily = 'public, max-age=86400';
     const revalidate = 'public, max-age=0, must-revalidate';
+    // Cloudflare strips the Workers Cache headers at the edge; a local instance has no Workers Cache and shows them.
+    const local = new URL(base).hostname === 'localhost';
     const home = await get(base, '/');
     const html = home.body ?? '';
     check('list page revalidates', home.cacheControl === revalidate, {
       status: home.status,
       cacheControl: home.cacheControl,
     });
+    const deckPath = deckLinks(html)[0];
+    const fromDecks = [
+      ['the list', '/', 200],
+      ['a deck page', deckPath, 200],
+      ['the sitemap', '/sitemap.xml', 200],
+      ['the feed', '/feed.xml', 200],
+      ['an unknown page', '/no-such-deck-zzzzzzzz', 404],
+      ['another spelling of a deck', deckPath && `/wrong-slug-${deckPath.slice(-8)}`, 308],
+    ];
+    for (const [label, path, status] of fromDecks) {
+      const response = path ? await get(base, path) : undefined;
+      const edge = {
+        cdnCacheControl: response?.headers.get('cloudflare-cdn-cache-control') ?? null,
+        cacheTag: response?.headers.get('cache-tag') ?? null,
+      };
+      check(
+        `${label} ${path} revalidates in the browser and ${local ? 'carries' : 'does not expose'} the Workers Cache headers`,
+        response?.status === status &&
+          response.cacheControl === revalidate &&
+          (local
+            ? edge.cdnCacheControl === 'max-age=86400' && edge.cacheTag === 'decks'
+            : edge.cdnCacheControl === null && edge.cacheTag === null),
+        { status: response?.status, cacheControl: response?.cacheControl, ...edge },
+      );
+    }
+    const unstored = [
+      ['GET', '/admin'],
+      ['POST', '/admin/api/decks'],
+      ['POST', '/admin/api/cache/purge'],
+      ['GET', '/api/events'],
+      ['POST', '/api/events'],
+    ];
+    for (const [method, path] of unstored) {
+      const response = await get(base, path, method, {
+        headers: { Origin: 'https://example.com' },
+      });
+      check(
+        `${method} ${path} is never stored`,
+        /(^|,)\s*no-store\b/.test(response.cacheControl ?? ''),
+        { status: response.status, cacheControl: response.cacheControl },
+      );
+    }
     // Lazy chunks appear only inside other chunks, so follow the references from the list page.
     const assets = new Set(
       [...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))"/g)].map(
@@ -417,15 +462,18 @@ const journeys = {
         status: file.status,
         cacheControl: file.cacheControl,
       });
-      // The request above stored the file in the edge cache, so the Worker answers this one without reading R2.
+      // The request above stored the file in the edge cache, so this one does not read R2: either Workers Cache answers it
+      // before the Worker runs (`cf-cache-status: HIT`; its `Server-Timing` is the one stored with the first answer), or
+      // the Worker answers it from `caches.default`.
       const again = await get(base, path);
       const serverTiming = again.headers.get('server-timing') ?? '';
+      const cacheStatus = again.headers.get('cf-cache-status');
       check(
         `${path} is answered from the edge cache on a repeat request`,
         again.status === 200 &&
-          /(^|, )cache;/.test(serverTiming) &&
-          !/(^|, )r2;/.test(serverTiming),
-        { status: again.status, serverTiming },
+          (cacheStatus === 'HIT' ||
+            (/(^|, )cache;/.test(serverTiming) && !/(^|, )r2;/.test(serverTiming))),
+        { status: again.status, serverTiming, cacheStatus, age: again.headers.get('age') },
       );
     }
   },
@@ -1135,9 +1183,10 @@ const journeys = {
     const origin = { Origin: base };
     const without = await get(base, '/admin');
     const withoutApi = await get(base, '/admin/api/decks', 'POST', { headers: origin });
+    const withoutPurge = await get(base, '/admin/api/cache/purge', 'POST', { headers: origin });
     if (!local) {
       // Access answers a visitor without a session with a redirect to its login (or 403); nothing of the page shows.
-      for (const response of [without, withoutApi]) {
+      for (const response of [without, withoutApi, withoutPurge]) {
         check(
           `${response.path} does not answer a visitor without a session`,
           [302, 403].includes(response.status) && !/Add a deck/.test(response.body ?? ''),
@@ -1161,6 +1210,9 @@ const journeys = {
     check('/admin without a token answers 403', without.status === 403, { status: without.status });
     check('POST /admin/api/decks without a token answers 403', withoutApi.status === 403, {
       status: withoutApi.status,
+    });
+    check('POST /admin/api/cache/purge without a token answers 403', withoutPurge.status === 403, {
+      status: withoutPurge.status,
     });
     const badTokens = {
       'a token that is not a token': 'x.y.z',
@@ -1203,6 +1255,24 @@ const journeys = {
     check('another path under /admin answers 404 with a valid token', other.status === 404, {
       status: other.status,
     });
+
+    // The local runtime has no Workers Cache, so a purge has nothing to do and reports success.
+    const purge = async (method = 'POST', headers = withToken(token, origin)) => {
+      const response = await fetch(`${base}/admin/api/cache/purge`, { method, headers });
+      return { status: response.status, json: await response.json().catch(() => null) };
+    };
+    const foreignPurge = await purge('POST', withToken(token, { Origin: 'https://example.com' }));
+    check('a purge from another origin answers 403', foreignPurge.status === 403, {
+      status: foreignPurge.status,
+    });
+    const getPurge = await purge('GET');
+    check('GET of the purge API answers 405', getPurge.status === 405, { status: getPurge.status });
+    const purged = await purge();
+    check(
+      'a purge with a valid token answers 200 {purged: true}',
+      purged.status === 200 && purged.json?.purged === true,
+      { status: purged.status, json: purged.json },
+    );
 
     const post = async (form, headers = withToken(token, origin)) => {
       const response = await fetch(`${base}/admin/api/decks`, {
@@ -1269,8 +1339,8 @@ const journeys = {
       const slidesTitle = `Verify admin slides ${suffix}`;
       const slides = await post(slidesForm({ title: slidesTitle, slidesUrl }));
       check(
-        'a Google Slides deck is registered (201)',
-        slides.status === 201 && Boolean(slides.json?.path),
+        'a Google Slides deck is registered (201) and the cached pages are purged',
+        slides.status === 201 && Boolean(slides.json?.path) && slides.json?.cachePurged === true,
         {
           status: slides.status,
           json: slides.json,
@@ -1297,10 +1367,14 @@ const journeys = {
       );
       pdfForm.set('thumbnail', new Blob([tinyPng()], { type: 'image/png' }), 'x.png');
       const pdf = await post(pdfForm);
-      check('a PDF deck is registered (201)', pdf.status === 201 && Boolean(pdf.json?.path), {
-        status: pdf.status,
-        json: pdf.json,
-      });
+      check(
+        'a PDF deck is registered (201) and the cached pages are purged',
+        pdf.status === 201 && Boolean(pdf.json?.path) && pdf.json?.cachePurged === true,
+        {
+          status: pdf.status,
+          json: pdf.json,
+        },
+      );
       if (pdf.json?.path) {
         registered.push({ title: pdfTitle, path: pdf.json.path, kind: 'pdf' });
       }
@@ -1368,6 +1442,11 @@ const journeys = {
       for (const deck of registered) {
         execFileSync('node', [assets, 'remove-deck', deck.path.slice(-8)], { stdio: 'inherit' });
       }
+      // A deck removed in D1 stays in Workers Cache until a purge; this is the call that follows such a removal.
+      const afterRemoval = await purge();
+      check('the purge after removing the decks answers 200', afterRemoval.status === 200, {
+        status: afterRemoval.status,
+      });
     }
     for (const deck of registered) {
       const list = await get(base, '/');
