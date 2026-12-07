@@ -82,6 +82,8 @@ async function type(input, query, ready) {
 
 try {
   await page.goto(`${base}/`, { waitUntil: 'load' });
+  // The server renders every card, so this is the deck count before any search.
+  const total = (await titles()).length;
   const input = page.getByLabel('Search decks by title');
   const opener = page.getByRole('button', { name: 'Search decks' });
   const layout = () =>
@@ -173,6 +175,12 @@ try {
   await input.fill('');
   await input.focus();
   await shot('open');
+  // The cards follow the field a frame later; wait until the full list is back instead of reading it mid-update.
+  await page.waitForFunction(
+    (want) => document.querySelectorAll('a.deck-card').length === want,
+    total,
+    { timeout: 2000 },
+  );
   const all = await titles();
   check('an empty query shows every deck', all.length > 0, { count: all.length });
   check('the count is announced', (await settledStatus(all.length)) === `${all.length} decks`, {

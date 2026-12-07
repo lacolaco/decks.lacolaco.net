@@ -1,22 +1,19 @@
 import { RenderMode, ServerRoute } from '@angular/ssr';
-import { getDeckRouteSegment } from '../data/deck';
-import { DECKS } from '../data/decks';
 
+// Every page renders per request from the decks the Worker read from D1, the not-found page too:
+// the browser that hydrates it needs the decks to route a later navigation.
 export const serverRoutes: ServerRoute[] = [
   {
     path: '',
-    renderMode: RenderMode.Prerender,
-  },
-  {
-    path: ':deckSlugId',
-    renderMode: RenderMode.Prerender,
-    getPrerenderParams() {
-      return Promise.resolve(DECKS.map((deck) => ({ deckSlugId: getDeckRouteSegment(deck) })));
-    },
+    renderMode: RenderMode.Server,
   },
   {
     path: '404',
-    renderMode: RenderMode.Prerender,
+    renderMode: RenderMode.Server,
+  },
+  {
+    path: ':deckSlugId',
+    renderMode: RenderMode.Server,
   },
   {
     path: '**',

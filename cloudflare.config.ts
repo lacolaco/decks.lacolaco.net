@@ -12,6 +12,8 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      DB: bindings.d1({ id: '22aa54ba-36a5-4dc6-b20f-649bee815498', name: 'deck-lacolaco-net' }),
+      FILES: bindings.r2({ name: 'deck-lacolaco-net-assets' }),
       EVENTS: bindings.analyticsEngineDataset({ name: 'deck_lacolaco_net_events' }),
     },
   },

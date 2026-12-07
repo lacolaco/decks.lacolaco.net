@@ -1,4 +1,4 @@
-import { formatDeckDate, getDeckCanonicalUrl, SITE_ORIGIN, type Deck } from '../src/data/deck.ts';
+import { formatDeckDate, getDeckCanonicalUrl, SITE_ORIGIN, type Deck } from '../src/data/deck';
 
 export function escapeXml(value: string): string {
   return value

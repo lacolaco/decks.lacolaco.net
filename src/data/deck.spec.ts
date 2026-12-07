@@ -16,7 +16,7 @@ import {
   validateDecks,
   type Deck,
 } from './deck';
-import { DECKS } from './decks';
+import { FIXTURE_DECKS } from './deck.fixture';
 
 const VALID_DECK: Deck = {
   id: '01M28FQ3C071G50PVT7FV1RPBE',
@@ -101,8 +101,8 @@ describe('deck helpers', () => {
 });
 
 describe('validateDecks', () => {
-  it('passes for the production DECKS data', () => {
-    expect(validateDecks(DECKS)).toEqual([]);
+  it('passes for the fixture decks', () => {
+    expect(validateDecks(FIXTURE_DECKS)).toEqual([]);
   });
 
   it('rejects invalid ULIDs', () => {

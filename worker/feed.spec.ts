@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getDeckCanonicalUrl, SITE_ORIGIN, type Deck } from '../src/data/deck.ts';
-import { buildFeedXml } from './feed.mts';
+import { getDeckCanonicalUrl, SITE_ORIGIN, type Deck } from '../src/data/deck';
+import { buildFeedXml } from './feed';
 
 const OLD_DECK: Deck = {
   id: '01M28FQ3C071G50PVT7FV1RPBE',

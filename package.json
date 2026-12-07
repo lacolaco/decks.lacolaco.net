@@ -5,15 +5,15 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "node scripts/prepare-build.mts && ng build && cf build",
+    "build": "ng build && cf build",
     "watch": "ng build --watch --configuration development",
     "preview": "cf dev",
     "deploy": "cf deploy",
-    "test": "node scripts/prepare-build.mts --routes-only && ng test --watch=false && vitest run worker scripts",
+    "test": "ng test --watch=false && vitest run worker scripts",
     "lint": "ng lint",
     "typecheck": "tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "format:check": "prettier --check .",
-    "check": "node scripts/prepare-build.mts --routes-only && pnpm run lint && pnpm run typecheck && pnpm run format:check"
+    "check": "pnpm run lint && pnpm run typecheck && pnpm run format:check"
   },
   "private": true,
   "packageManager": "pnpm@12.15.0",
@@ -44,7 +44,6 @@
     "cf": "1.0.0-beta.12",
     "eslint": "^10.14.0",
     "jsdom": "^31.0.0",
-    "pdf-lib": "^1.17.1",
     "playwright-core": "^1.65.2",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",

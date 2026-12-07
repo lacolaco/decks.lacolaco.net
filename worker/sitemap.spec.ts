@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getDeckCanonicalUrl, SITE_ORIGIN, type Deck } from '../src/data/deck.ts';
-import { buildSitemapXml } from './sitemap.mts';
+import { getDeckCanonicalUrl, SITE_ORIGIN, type Deck } from '../src/data/deck';
+import { buildSitemapXml } from './sitemap';
 
 const SAMPLE_DECK: Deck = {
   id: '01M28FQ3C071G50PVT7FV1RPBE',

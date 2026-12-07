@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   deckDescription,
   deckStructuredData,
@@ -10,7 +10,8 @@ import {
   SITE_ORIGIN,
   type Deck,
 } from '../data/deck';
-import { DECKS } from '../data/decks';
+import { FIXTURE_DECKS } from '../data/deck.fixture';
+import { DECKS } from './decks';
 import { App } from './app';
 import { routes } from './app.routes';
 import { socialTags } from './social-tags';
@@ -31,14 +32,14 @@ describe('app routes canonical link', () => {
 
   it('sets and updates a single canonical link across list and deck navigation', async () => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes)],
+      providers: [provideRouter(routes), { provide: DECKS, useValue: FIXTURE_DECKS }],
     });
 
     const router = TestBed.inject(Router);
     const doc = TestBed.inject(DOCUMENT);
 
-    const firstDeck = DECKS[0];
-    const secondDeck = DECKS[1];
+    const firstDeck = FIXTURE_DECKS[0];
+    const secondDeck = FIXTURE_DECKS[1];
 
     await router.navigateByUrl('/');
     expect(canonicalHrefs(doc)).toEqual([`${SITE_ORIGIN}/`]);
@@ -60,7 +61,7 @@ describe('app routes canonical link', () => {
 describe('app routes document title', () => {
   it('titles the list page laco²decks and a deck page with the deck title only', async () => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes)],
+      providers: [provideRouter(routes), { provide: DECKS, useValue: FIXTURE_DECKS }],
     });
 
     const router = TestBed.inject(Router);
@@ -69,7 +70,7 @@ describe('app routes document title', () => {
     await router.navigateByUrl('/');
     expect(doc.title).toBe('laco²decks');
 
-    for (const deck of DECKS) {
+    for (const deck of FIXTURE_DECKS) {
       await router.navigateByUrl(getDeckPath(deck));
       // `document.title` collapses runs of whitespace, as browsers show it in the tab.
       expect(doc.title).toBe(deck.title.replace(/\s+/g, ' ').trim());
@@ -79,21 +80,17 @@ describe('app routes document title', () => {
 
 describe('app routes meta description', () => {
   const described: Deck = {
-    ...DECKS[0],
+    ...FIXTURE_DECKS[0],
     id: '01M28FQ3C071G50PVT7FV1RPBE',
     slug: 'fixture-described',
     description: 'Line one\n\n  line "two" <b> & more  ',
   };
-  const plain: Deck = { ...DECKS[0], id: '01M28FQ3C071G50PVT7FV1RPBF', slug: 'fixture-plain' };
-  const mutableDecks = DECKS as Deck[];
-
-  beforeEach(() => {
-    mutableDecks.push(described, plain);
-  });
-
+  const plain: Deck = {
+    ...FIXTURE_DECKS[0],
+    id: '01M28FQ3C071G50PVT7FV1RPBF',
+    slug: 'fixture-plain',
+  };
   afterEach(() => {
-    mutableDecks.splice(mutableDecks.indexOf(described), 1);
-    mutableDecks.splice(mutableDecks.indexOf(plain), 1);
     const doc = TestBed.inject(DOCUMENT);
     for (const tag of Array.from(doc.head.querySelectorAll('meta[name="description"]'))) {
       tag.remove();
@@ -107,7 +104,12 @@ describe('app routes meta description', () => {
   }
 
   it('keeps one tag updated across list, described deck, plain deck and list', async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        { provide: DECKS, useValue: [...FIXTURE_DECKS, described, plain] },
+      ],
+    });
     const router = TestBed.inject(Router);
     const doc = TestBed.inject(DOCUMENT);
 
@@ -127,20 +129,13 @@ describe('app routes meta description', () => {
 
 describe('app routes structured data', () => {
   const tricky: Deck = {
-    ...DECKS[0],
+    ...FIXTURE_DECKS[0],
     id: '01M28FQ3C071G50PVT7FV1RPBE',
     slug: 'fixture-tricky',
     title: 'Evil "quoted" </script><b> & more',
     description: 'Own description',
   };
-  const mutableDecks = DECKS as Deck[];
-
-  beforeEach(() => {
-    mutableDecks.push(tricky);
-  });
-
   afterEach(() => {
-    mutableDecks.splice(mutableDecks.indexOf(tricky), 1);
     const doc = TestBed.inject(DOCUMENT);
     for (const tag of Array.from(doc.head.querySelectorAll('script[type="application/ld+json"]'))) {
       tag.remove();
@@ -148,7 +143,9 @@ describe('app routes structured data', () => {
   });
 
   it('keeps one block across deck, deck, list and an unknown URL', async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), { provide: DECKS, useValue: [...FIXTURE_DECKS, tricky] }],
+    });
     const router = TestBed.inject(Router);
     const doc = TestBed.inject(DOCUMENT);
     const blocks = () =>
@@ -161,14 +158,14 @@ describe('app routes structured data', () => {
     expect(blocks()[0]).not.toContain('<');
     expect(JSON.parse(blocks()[0])).toEqual(deckStructuredData(tricky));
 
-    await router.navigateByUrl(getDeckPath(DECKS[1]));
+    await router.navigateByUrl(getDeckPath(FIXTURE_DECKS[1]));
     expect(blocks().length).toBe(1);
-    expect(JSON.parse(blocks()[0])).toEqual(deckStructuredData(DECKS[1]));
+    expect(JSON.parse(blocks()[0])).toEqual(deckStructuredData(FIXTURE_DECKS[1]));
 
     await router.navigateByUrl('/');
     expect(blocks()).toEqual([]);
 
-    await router.navigateByUrl(getDeckPath(DECKS[0]));
+    await router.navigateByUrl(getDeckPath(FIXTURE_DECKS[0]));
     expect(blocks().length).toBe(1);
 
     await router.navigateByUrl('/unknown-deck-00000000');
@@ -178,22 +175,12 @@ describe('app routes structured data', () => {
 
 describe('app routes social tags', () => {
   const described: Deck = {
-    ...DECKS[0],
+    ...FIXTURE_DECKS[0],
     id: '01M28FQ3C071G50PVT7FV1RPBE',
     slug: 'fixture-described',
     title: 'Fixture "quoted" <b> & more',
     description: 'Line one\n\n  line two',
   };
-  const mutableDecks = DECKS as Deck[];
-
-  beforeEach(() => {
-    mutableDecks.push(described);
-  });
-
-  afterEach(() => {
-    mutableDecks.splice(mutableDecks.indexOf(described), 1);
-  });
-
   function socialTagList(doc: Document): string[] {
     return Array.from(
       doc.head.querySelectorAll(
@@ -206,7 +193,12 @@ describe('app routes social tags', () => {
   }
 
   it('keeps exactly one set across list, deck, deck, list and an unknown deck', async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        { provide: DECKS, useValue: [...FIXTURE_DECKS, described] },
+      ],
+    });
     const router = TestBed.inject(Router);
     const doc = TestBed.inject(DOCUMENT);
     const keys = (tags: string[]) => tags.map((tag) => tag.split('=')[0]).sort();
@@ -222,8 +214,10 @@ describe('app routes social tags', () => {
     expect(socialTagList(doc)).toContain('og:title=Fixture "quoted" <b> & more');
     expect(socialTagList(doc)).toContain('og:description=Line one line two');
 
-    await router.navigateByUrl(getDeckPath(DECKS[1]));
-    expect(keys(socialTagList(doc))).toEqual(expectedKeys({ kind: 'deck', deck: DECKS[1] }));
+    await router.navigateByUrl(getDeckPath(FIXTURE_DECKS[1]));
+    expect(keys(socialTagList(doc))).toEqual(
+      expectedKeys({ kind: 'deck', deck: FIXTURE_DECKS[1] }),
+    );
     expect(socialTagList(doc)).not.toContain('og:description=Line one line two');
 
     await router.navigateByUrl('/');
@@ -240,7 +234,9 @@ describe('app routes social tags', () => {
 
 describe('app routes social tags on the not-found page', () => {
   it('leaves no social tag after navigating from a deck page to an unknown URL', async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), { provide: DECKS, useValue: FIXTURE_DECKS }],
+    });
     const router = TestBed.inject(Router);
     const doc = TestBed.inject(DOCUMENT);
     const socialCount = () =>
@@ -248,7 +244,7 @@ describe('app routes social tags on the not-found page', () => {
         'meta[property^="og:"], meta[property^="article:"], meta[name^="twitter:"]',
       ).length;
 
-    await router.navigateByUrl(getDeckPath(DECKS[0]));
+    await router.navigateByUrl(getDeckPath(FIXTURE_DECKS[0]));
     expect(socialCount()).toBeGreaterThan(0);
 
     await router.navigateByUrl('/no-such-page');
@@ -265,7 +261,9 @@ describe('app routes not found', () => {
   });
 
   it('shows the not-found view for unknown paths and unknown deck slugs, and only there', async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), { provide: DECKS, useValue: FIXTURE_DECKS }],
+    });
     const router = TestBed.inject(Router);
     const doc = TestBed.inject(DOCUMENT);
     const fixture = TestBed.createComponent(App);

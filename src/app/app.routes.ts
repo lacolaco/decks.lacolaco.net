@@ -10,14 +10,14 @@ import {
   SITE_ORIGIN,
   type Deck,
 } from '../data/deck';
-import { DECKS } from '../data/decks';
+import { DECKS } from './decks';
 import { applySocialTags, LIST_DESCRIPTION, socialTags } from './social-tags';
 
 const SITE_TITLE = SITE_NAME;
 
 function findDeck(route: ActivatedRouteSnapshot): Deck | undefined {
   const slugId = route.paramMap.get('deckSlugId');
-  return DECKS.find((entry) => getDeckRouteSegment(entry) === slugId);
+  return inject(DECKS).find((entry) => getDeckRouteSegment(entry) === slugId);
 }
 
 function setCanonicalUrl(doc: Document, url: string | null): void {
@@ -106,7 +106,7 @@ const resolveNotFoundCanonical: ResolveFn<void> = () => {
 
 // An unknown :deckSlugId does not match, so it falls through to the not-found route.
 const isKnownDeck: CanMatchFn = (_route, segments) =>
-  DECKS.some((entry) => getDeckRouteSegment(entry) === segments[0]?.path);
+  inject(DECKS).some((entry) => getDeckRouteSegment(entry) === segments[0]?.path);
 
 const notFoundRoute: Route = {
   title: 'Page not found',
@@ -143,7 +143,7 @@ export const routes: Routes = [
     },
     loadComponent: () => import('./pages/deck-detail/deck-detail').then((m) => m.DeckDetail),
   },
-  // `404` is prerendered to the file the Worker serves for unknown paths; `**` is the client-side router's catch-all.
+  // `404` is what the Worker renders for unknown paths; `**` is the client-side router's catch-all.
   { path: '404', ...notFoundRoute },
   { path: '**', ...notFoundRoute },
 ];

@@ -9,7 +9,7 @@ A search button in the header of the list page opens a search field inside the h
 - `search-filter` typing narrows the cards; matching ignores case and full-width/half-width differences, accepts every whitespace-separated term, and tolerates a small typo in terms of 4 or more characters.
 - `search-order` decks whose title contains every term come before decks matched only approximately; each group keeps newest-first order.
 - `search-status` a visually hidden polite live region announces `<n> decks` (`1 deck`), and the text settles 250ms after the last keystroke so a screen reader speaks it once while the cards still filter at once; with no match the cards are replaced by `No decks match your search.`
-- `search-prerender` the prerendered HTML lists every deck and contains the header button, not the field; the button works only after the app bootstraps in the browser.
+- `search-prerender` the server-rendered HTML lists every deck and contains the header button, not the field; the button works only after the app bootstraps in the browser.
 
 ## How to get to it (user POV)
 
@@ -26,7 +26,7 @@ A search button in the header of the list page opens a search field inside the h
 
 ## Gotchas
 
-- The prerendered button ignores a click until the app bootstraps. The script clicks again until the field shows; those retried clicks can scroll the page, so the script compares layout only after closing, scrolling to the top and opening once more.
+- The server-rendered button ignores a click until the app bootstraps. The script clicks again until the field shows; those retried clicks can scroll the page, so the script compares layout only after closing, scrolling to the top and opening once more.
 - Digit-only terms match by substring only: `2024` does not find titles with `2023`.
 - Terms under 4 characters match by substring only, so `ngu` finds titles containing it and nothing else.
 - Chrome must be installed at its default location for Playwright's `chrome` channel.

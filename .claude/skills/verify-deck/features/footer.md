@@ -20,7 +20,7 @@ Every page ends with one `<footer>` holding the copyright, and the header of eve
 
 ## Gotchas
 
-- The copyright has no year on purpose: a build-time year goes stale in a static site.
+- The copyright has no year on purpose: a year fixed at build time goes stale.
 - The feed link and the theme toggle share one box style (32px, `--border-control`); `.header-actions` carries the negative margin that keeps the header height.
 - Header icons are Lucide SVGs (ISC) copied into `src/app/shared/site-header.ts`; take a new icon from the same set.
 - The description line pushes the first card down by one text line; the first four cards keep `priority`.

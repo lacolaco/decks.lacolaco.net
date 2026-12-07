@@ -4,8 +4,8 @@ import {
   SITE_ORIGIN,
   sortDecksNewestFirst,
   type Deck,
-} from '../src/data/deck.ts';
-import { escapeXml } from './sitemap.mts';
+} from '../src/data/deck';
+import { escapeXml } from './sitemap';
 
 const FEED_TITLE = SITE_NAME;
 const FEED_AUTHOR = 'lacolaco';

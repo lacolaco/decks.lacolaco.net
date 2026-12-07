@@ -1,6 +1,6 @@
 ---
 name: verify-deck
-description: Drive deck.lacolaco.net (the slide-collection web site, Angular prerender on Cloudflare Workers) the way a visitor does and capture proof. Use after changing pages, deck data, the Worker redirect, or build scripts, and after a deploy to check the live site.
+description: Drive deck.lacolaco.net (the slide-collection web site, Angular SSR on Cloudflare Workers with D1 and R2) the way a visitor does and capture proof. Use after changing pages, deck data, the Worker redirect, or build scripts, and after a deploy to check the live site.
 ---
 
 # Verify deck.lacolaco.net
@@ -17,10 +17,11 @@ C() { node .claude/skills/verify-deck/control.mjs "$@"; }
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm run build        # needs network: fetches Google Slides thumbnails
-C launch              # starts `vite preview` detached; prints {"ready":true,"pid":…,"url":"http://localhost:<port>"}
+pnpm run build        # needs no network and no Cloudflare data
+C launch              # seeds a local D1 and R2, then starts `vite preview` detached; prints {"ready":true,"pid":…,"url":"http://localhost:<port>"}
 ```
 
+- The decks live in D1 and the files in R2. `launch` applies `migrations/` to the local D1 (`.cloudflare/state`, git-ignored) and puts the objects of `.cache/r2/` into the local R2 with `assets.mjs seed`. If `.cache/r2/manifest.json` is missing, it first runs `assets.mjs fetch`, which downloads the remote bucket read-only with `cf r2 objects list/get` (needs a `cf` login once; later launches need none). Run `node .claude/skills/verify-deck/assets.mjs fetch` again to refresh the cache.
 - Ready means the list page answers 200 and contains deck cards, not that the port is open. `launch` waits for that, up to 60 seconds.
 - The port is whatever Vite picked (4173, or the next free one). Read it from the output; `C` remembers it in `.verify/instance.json`.
 - One instance per checkout. Use a second worktree for a second instance.
@@ -108,6 +109,7 @@ C stop    # kills only the process group `launch` started, waits until it is gon
 
 ## Helpers
 
+- `assets.mjs`: `fetch` fills `.cache/r2/` from the remote bucket (read-only); `seed` applies the migrations and the cached objects to the local D1 and R2. `launch` calls both as needed.
 - `browser-search.mjs`: the scripted `search` browser journey above.
 - `control.mjs`: `launch`, `doctor`, `http`, `stop` as shown above. Journeys live in its `journeys` object; add a journey there and a file in `features/` together.
 - `browser-theme.mjs`: the browser check of the `theme` feature (playwright-core, Chrome channel).
