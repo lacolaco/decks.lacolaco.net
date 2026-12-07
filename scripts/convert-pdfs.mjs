@@ -5,7 +5,7 @@
 //   - playwright-core (devDependency)
 //   - pdf-lib (devDependency)
 //   - pdfjs-dist (dependency)
-//   - Google Chrome at /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+//   - Google Chrome at CHROME_PATH (default: its macOS location)
 //
 // Usage:
 //   node scripts/convert-pdfs.mjs [deck-name...]
@@ -21,7 +21,8 @@ const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const OUT_DIR = path.join(ROOT_DIR, 'public', 'pdf');
 const RESULTS_PATH = path.join(ROOT_DIR, '.cache', 'pdf-conversion-results.json');
 const PDFJS_BUILD_DIR = path.join(ROOT_DIR, 'node_modules', 'pdfjs-dist', 'build');
-const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME_PATH =
+  process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const THUMBNAIL_WIDTH = 800;
 
 const SLIDES_COM_DECKS = [

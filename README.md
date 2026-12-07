@@ -8,7 +8,7 @@ The site is an Angular application prerendered to static files and served by Clo
 
 - Node.js in the version of `.node-version`
 - pnpm in the version of `packageManager` in `package.json`
-- Google Chrome at its default macOS location (`/Applications/Google Chrome.app`), only to render the thumbnail of a new PDF deck
+- Google Chrome at its default macOS location (`/Applications/Google Chrome.app`) or at `CHROME_PATH`, only to render the thumbnail of a new PDF deck
 
 Cloudflare is operated with the `cf` CLI, which `pnpm install` provides. This repository does not use wrangler.
 
@@ -39,6 +39,10 @@ pnpm run build
 The build validates `src/data/decks.ts`, fetches the Google Slides thumbnails (it needs network access), prerenders every page and bundles the Worker.
 
 ## Adding a deck
+
+On GitHub (web or mobile app), run the `Add deck` workflow (Actions → Add deck → Run workflow) with the title, slug, talk date and source. The source is a Google Slides URL, or the file name of a PDF uploaded to `incoming/` beforehand. The workflow adds the entry, runs the checks and tests, and commits to `main`, which deploys the site. A rejected input fails the run and leaves `main` unchanged.
+
+The workflow runs this script, which also works from a local clone:
 
 ```sh
 node scripts/add-deck.mts --title <title> --slug <ascii-slug> --published <ISO date-time> --source <Google Slides URL | PDF path>

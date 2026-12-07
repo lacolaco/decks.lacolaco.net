@@ -1,0 +1,66 @@
+name: Add deck
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Title
+        required: true
+        type: string
+      slug:
+        description: 'Slug: lowercase ASCII words joined by "-" (whats-new-in-angular-2026)'
+        required: true
+        type: string
+      published:
+        description: Talk date in JST (YYYY-MM-DD)
+        required: true
+        type: string
+      source:
+        description: Google Slides URL, or the file name of a PDF uploaded to incoming/
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency: add-deck
+
+jobs:
+  add-deck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Add the deck
+        env:
+          TITLE: ${{ inputs.title }}
+          SLUG: ${{ inputs.slug }}
+          PUBLISHED: ${{ inputs.published }}
+          SOURCE: ${{ inputs.source }}
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          case "$SOURCE" in
+            https://*) source="$SOURCE" ;;
+            *) source="incoming/$(basename "$SOURCE")" ;;
+          esac
+          node scripts/add-deck.mts --title "$TITLE" --slug "$SLUG" \
+            --published "${PUBLISHED}T00:00:00+09:00" --source "$source"
+          if [ "$source" != "$SOURCE" ]; then
+            git rm --quiet "$source"
+          fi
+      - run: pnpm run check
+      - run: pnpm test
+      - name: Commit and push
+        env:
+          TITLE: ${{ inputs.title }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/data/decks.ts public/pdf
+          git commit --message "feat(decks): 資料「${TITLE}」を追加する"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
