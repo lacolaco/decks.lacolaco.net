@@ -5,13 +5,15 @@ description: Add a new deck (Google Slides or PDF) to deck.lacolaco.net. Use whe
 
 # Add a deck
 
+The owner adds decks without an agent through the `Add deck` workflow (`.github/workflows/add-deck.yml`), which runs the same script. Use the steps below when asked to add one from a clone.
+
 Run from the repository root, in a worktree:
 
 ```sh
 node scripts/add-deck.mts --title <title> --slug <ascii-slug> --published <ISO date-time> --source <Google Slides URL | PDF path>
 ```
 
-The script generates the ULID, inserts the entry in `src/data/decks.ts` in newest-first position, runs `validateDecks`, and prints the deck's URL path. On a validation error it prints the message and leaves `decks.ts` unchanged. For a PDF it copies the file into `public/pdf/` (rename the PDF first if the name is taken) and renders the page-1 thumbnail with `scripts/convert-pdfs.mjs` (needs Google Chrome).
+The script generates the ULID, inserts the entry in `src/data/decks.ts` in newest-first position, runs `validateDecks`, and prints the deck's URL path. On a validation error it prints the message and leaves `decks.ts` unchanged. For a PDF it copies the file into `public/pdf/` (rename the PDF first if the name is taken) and renders the page-1 thumbnail with `scripts/convert-pdfs.mjs` (needs Google Chrome; `CHROME_PATH` overrides its macOS default location).
 
 ## Inputs
 
