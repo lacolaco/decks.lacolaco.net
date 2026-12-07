@@ -256,6 +256,23 @@ describe('registerDeck Google Slides', () => {
     expect([puts, inserts]).toEqual([[], []]);
   });
 
+  it('does not follow a redirect of the preview image', async () => {
+    const { env, puts, inserts } = createEnv();
+    const fetcher = vi.fn((input: string | URL, init?: RequestInit) => {
+      if (String(input).startsWith('https://docs.google.com/')) {
+        return googleFetch()(input);
+      }
+      expect(init?.redirect).toBe('manual');
+      return Promise.resolve(
+        new Response(null, { status: 302, headers: { Location: 'http://169.254.169.254/' } }),
+      );
+    });
+    const response = await registerDeck(post(slidesForm()), env, ORIGIN, { fetch: fetcher });
+    expect(response.status).toBe(502);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect([puts, inserts]).toEqual([[], []]);
+  });
+
   it('reports a presentation without a preview image', async () => {
     const { env, inserts } = createEnv();
     const response = await registerDeck(post(slidesForm()), env, ORIGIN, {

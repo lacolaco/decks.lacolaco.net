@@ -140,7 +140,8 @@ async function fetchSlidesThumbnail(
   }
   let image: Response;
   try {
-    image = await fetcher(imageUrl, { signal });
+    // A redirect would lead to an address that was not checked, so it is not followed and counts as a failure.
+    image = await fetcher(imageUrl, { signal, redirect: 'manual' });
   } catch {
     throw unavailable('the preview image did not download.');
   }
