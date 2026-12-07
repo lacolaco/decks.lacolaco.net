@@ -36,7 +36,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
           <a class="site-title site-title-link" routerLink="/">{{ siteName }}</a>
         }
         <div class="header-actions">
-          <a class="header-action" href="/feed.xml" aria-label="Feed">
+          <a class="control header-action" href="/feed.xml" aria-label="Feed">
             <!-- Icons: Lucide (ISC), https://lucide.dev -->
             <svg
               aria-hidden="true"
@@ -56,7 +56,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
           <div class="theme-menu" #themeMenu>
             <button
               type="button"
-              class="header-action theme-button"
+              class="control header-action theme-button"
               aria-label="Theme"
               aria-haspopup="menu"
               [attr.aria-expanded]="themeOpen()"
@@ -166,13 +166,13 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 1rem;
+      gap: var(--space-md);
     }
 
     .site-title {
       margin: 0;
-      font-size: 1rem;
-      font-weight: 600;
+      font-size: var(--font-size-base);
+      font-weight: var(--font-weight-strong);
       letter-spacing: -0.01em;
       line-height: 1.4;
     }
@@ -180,7 +180,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     .site-title-link {
       display: inline-block;
       text-decoration: none;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
     }
 
     .site-title-link:hover {
@@ -191,32 +191,16 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-xs);
       /* Taller than the title row; the negative margin keeps the header at its height without the actions. */
       margin-block: -6px;
     }
 
     .header-action {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
       flex-shrink: 0;
       width: 32px;
       height: 32px;
       padding: 0;
-      border: 1px solid var(--border-control);
-      border-radius: 6px;
-      background-color: var(--surface);
-      color: var(--text);
-    }
-
-    .theme-button {
-      cursor: pointer;
-    }
-
-    .header-action:hover {
-      border-color: var(--text-muted);
-      background-color: var(--surface-subtle);
     }
 
     .action-icon {
@@ -240,22 +224,22 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
       padding: 4px;
       list-style: none;
       border: 1px solid var(--border-control);
-      border-radius: 6px;
+      border-radius: var(--radius-md);
       background-color: var(--surface);
     }
 
     .theme-option {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-xs);
       width: 100%;
       padding: 6px 8px;
       border: 0;
-      border-radius: 4px;
+      border-radius: var(--radius-sm);
       background: none;
       color: var(--text);
       font: inherit;
-      font-size: 0.875rem;
+      font-size: var(--font-size-sm);
       text-align: left;
       cursor: pointer;
     }
@@ -265,7 +249,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     }
 
     .theme-option[aria-checked='true'] {
-      font-weight: 600;
+      font-weight: var(--font-weight-strong);
     }
 
     .option-check {

@@ -57,6 +57,12 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Prefer the `@Service` decorator over `@Injectable({providedIn: 'root'})` for new singleton services (Angular v22+)
 - Use the `inject()` function instead of constructor injection
 
+## Styling
+
+- Design tokens live in `:root` of `src/styles.css`: colors, `--space-*`, `--font-size-*`, `--font-weight-strong`, `--radius-*`, `--transition-fast`. Use a token when one holds the value; add a token only for a value that two or more places share.
+- A bordered button or button-like link uses the global `.control` class and sets only its own size.
+- A change that must not alter the look is proven with `.claude/skills/verify-deck/browser-styles.mjs` (see the `verify-deck` skill).
+
 ## Pre-PR Verification
 
 - Run `pnpm run check` before opening a PR; it runs linting, type-checking, and formatting checks.

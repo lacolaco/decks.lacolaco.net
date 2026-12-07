@@ -26,9 +26,9 @@ import { SiteHeader } from '../../shared/site-header';
     }
 
     .heading {
-      margin: 0 0 0.75rem;
-      font-size: clamp(1.25rem, 2.5vw, 1.625rem);
-      font-weight: 600;
+      margin: 0 0 var(--space-sm);
+      font-size: var(--font-size-title);
+      font-weight: var(--font-weight-strong);
       line-height: 1.35;
     }
 

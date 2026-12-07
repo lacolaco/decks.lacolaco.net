@@ -86,37 +86,37 @@ interface DeckCardView {
     }
 
     .site-description {
-      margin: 0 0 1rem;
-      font-size: 0.875rem;
+      margin: 0 0 var(--space-md);
+      font-size: var(--font-size-sm);
       color: var(--text-muted);
     }
 
     .search {
       display: flex;
       flex-direction: column;
-      gap: 0.375rem;
+      gap: var(--space-2xs);
       max-width: 28rem;
-      margin-bottom: 1.5rem;
+      margin-bottom: var(--space-xl);
     }
 
     .search-label {
-      font-size: 0.875rem;
-      font-weight: 600;
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-strong);
     }
 
     .search-input {
       width: 100%;
-      padding: 0.5rem 0.75rem;
+      padding: var(--space-xs) var(--space-sm);
       font: inherit;
       color: var(--text);
       background-color: var(--surface);
       border: 1px solid var(--border-control);
-      border-radius: 8px;
+      border-radius: var(--radius-lg);
     }
 
     .search-status {
       margin: 0;
-      font-size: 0.8125rem;
+      font-size: var(--font-size-xs);
       color: var(--text-muted);
     }
 
@@ -131,7 +131,7 @@ interface DeckCardView {
       padding: 0;
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-      gap: 1.5rem;
+      gap: var(--space-xl);
     }
 
     .deck-card {
@@ -141,9 +141,9 @@ interface DeckCardView {
       text-decoration: none;
       background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: var(--radius-lg);
       overflow: hidden;
-      transition: border-color 150ms ease;
+      transition: border-color var(--transition-fast);
     }
 
     .deck-card:hover {
@@ -168,21 +168,21 @@ interface DeckCardView {
     .card-body {
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
-      padding: 0.875rem 1rem 1rem;
+      gap: var(--space-xs);
+      padding: 0.875rem var(--space-md) var(--space-md);
       flex: 1;
     }
 
     .card-title {
       margin: 0;
-      font-size: 0.9375rem;
-      font-weight: 600;
+      font-size: var(--font-size-md);
+      font-weight: var(--font-weight-strong);
       line-height: 1.45;
     }
 
     .card-date {
       margin-top: auto;
-      font-size: 0.8125rem;
+      font-size: var(--font-size-xs);
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;
     }
