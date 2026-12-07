@@ -65,6 +65,15 @@ node .claude/skills/verify-deck/browser-theme.mjs --base https://deck.lacolaco.n
 
 Exit 0 only when every check passed; evidence goes to `.verify/evidence/<stamp>-browser-theme.json`.
 
+Style equivalence for a styling refactor (computed style of every element on the list, both deck kinds and the not-found page, in light and dark, desktop and mobile, at rest and in hover, focus and open-menu states; needs Google Chrome):
+
+```sh
+node .claude/skills/verify-deck/browser-styles.mjs --out <file>               # on the build before the change
+node .claude/skills/verify-deck/browser-styles.mjs --compare <baseline file>  # on the build after the change
+```
+
+`--compare` exits 0 only when no computed value differs. Elements are matched by DOM position, so a class rename passes and an added or removed element fails. Custom properties are not compared; the standard properties they feed are.
+
 Other browser journeys (embed, PDF viewer, layout) use the Chrome DevTools MCP tools against the URL from `launch`. Handles:
 
 | Element             | Handle                                                                                                                                                                                                                            |
@@ -96,3 +105,4 @@ C stop    # kills only the process group `launch` started, waits until it is gon
 - `browser-search.mjs`: the scripted `search` browser journey above.
 - `control.mjs`: `launch`, `doctor`, `http`, `stop` as shown above. Journeys live in its `journeys` object; add a journey there and a file in `features/` together.
 - `browser-theme.mjs`: the browser check of the `theme` feature (playwright-core, Chrome channel).
+- `browser-styles.mjs`: the style-equivalence snapshot and comparison above.

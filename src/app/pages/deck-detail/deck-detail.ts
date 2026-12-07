@@ -76,14 +76,14 @@ import { PdfViewer } from './pdf-viewer';
     .deck-article {
       display: flex;
       flex-direction: column;
-      gap: 1.25rem;
+      gap: var(--space-lg);
     }
 
     .viewer-frame {
       width: 100%;
       background-color: var(--surface-subtle);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: var(--radius-lg);
       overflow: hidden;
     }
 
@@ -107,13 +107,13 @@ import { PdfViewer } from './pdf-viewer';
     .deck-header {
       display: flex;
       flex-direction: column;
-      gap: 0.375rem;
+      gap: var(--space-2xs);
     }
 
     .deck-title {
       margin: 0;
-      font-size: clamp(1.25rem, 2.5vw, 1.625rem);
-      font-weight: 600;
+      font-size: var(--font-size-title);
+      font-weight: var(--font-weight-strong);
       line-height: 1.35;
       letter-spacing: -0.015em;
     }
@@ -128,23 +128,23 @@ import { PdfViewer } from './pdf-viewer';
     .deck-links {
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
+      gap: var(--space-xs);
     }
 
     .deck-links-heading {
       margin: 0;
-      font-size: 1rem;
-      font-weight: 600;
+      font-size: var(--font-size-base);
+      font-weight: var(--font-weight-strong);
     }
 
     .deck-links-list {
       margin: 0;
-      padding-left: 1.25rem;
+      padding-left: var(--space-lg);
       overflow-wrap: anywhere;
     }
 
     .deck-date {
-      font-size: 0.875rem;
+      font-size: var(--font-size-sm);
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;
     }

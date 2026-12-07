@@ -111,7 +111,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
         <div class="nav-group">
           <button
             type="button"
-            class="nav-button"
+            class="control nav-button"
             aria-label="Previous slide"
             [disabled]="!previousEnabled()"
             (click)="previousPage()"
@@ -127,7 +127,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
           <button
             type="button"
-            class="nav-button"
+            class="control nav-button"
             aria-label="Next slide"
             [disabled]="!nextEnabled()"
             (click)="nextPage()"
@@ -147,7 +147,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
         </div>
 
         <a
-          class="nav-button"
+          class="control nav-button"
           [href]="pdfUrl()"
           download
           aria-label="Download PDF"
@@ -200,8 +200,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
     .pdf-status {
       position: absolute;
       margin: 0;
-      padding: 0.75rem 1rem;
-      font-size: 0.875rem;
+      padding: var(--space-sm) var(--space-md);
+      font-size: var(--font-size-sm);
       color: var(--text-muted);
     }
 
@@ -209,8 +209,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.5rem 0.75rem;
+      gap: var(--space-sm);
+      padding: var(--space-xs) var(--space-sm);
       border-top: 1px solid var(--border);
       background-color: var(--surface);
     }
@@ -218,34 +218,16 @@ function isEditableTarget(target: EventTarget | null): boolean {
     .nav-group {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-xs);
     }
 
     .nav-button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
       min-height: 36px;
       min-width: 44px;
-      padding: 0.375rem 0.5rem;
-      border: 1px solid var(--border-control);
-      border-radius: 6px;
-      background-color: var(--surface);
-      color: var(--text);
-      cursor: pointer;
+      padding: var(--space-2xs) var(--space-xs);
       transition:
-        border-color 150ms ease,
-        background-color 150ms ease;
-    }
-
-    .nav-button:hover:not(:disabled) {
-      border-color: var(--text-muted);
-      background-color: var(--surface-subtle);
-    }
-
-    .nav-button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
+        border-color var(--transition-fast),
+        background-color var(--transition-fast);
     }
 
     .nav-button:focus-visible {
@@ -260,7 +242,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
     }
 
     .page-indicator {
-      font-size: 0.875rem;
+      font-size: var(--font-size-sm);
       font-variant-numeric: tabular-nums;
       color: var(--text-muted);
       min-width: 4rem;

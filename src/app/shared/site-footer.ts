@@ -13,8 +13,8 @@ import { AUTHOR } from '../../data/deck';
   styles: `
     .site-footer {
       border-top: 1px solid var(--border);
-      padding-block: 1.25rem;
-      font-size: 0.875rem;
+      padding-block: var(--space-lg);
+      font-size: var(--font-size-sm);
       color: var(--text-muted);
     }
 
