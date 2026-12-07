@@ -258,18 +258,20 @@ describe('registerDeck Google Slides', () => {
 
   it('does not follow a redirect of the preview image', async () => {
     const { env, puts, inserts } = createEnv();
+    // Like the platform: a redirect is followed to its target unless the caller asked for `manual`.
     const fetcher = vi.fn((input: string | URL, init?: RequestInit) => {
       if (String(input).startsWith('https://docs.google.com/')) {
         return googleFetch()(input);
       }
-      expect(init?.redirect).toBe('manual');
       return Promise.resolve(
-        new Response(null, { status: 302, headers: { Location: 'http://169.254.169.254/' } }),
+        init?.redirect === 'manual'
+          ? new Response(null, { status: 302, headers: { Location: 'http://169.254.169.254/' } })
+          : new Response(PNG, { headers: { 'Content-Type': 'image/png' } }),
       );
     });
     const response = await registerDeck(post(slidesForm()), env, ORIGIN, { fetch: fetcher });
     expect(response.status).toBe(502);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect((await errorsOf(response))[0].field).toBe('slidesUrl');
     expect([puts, inserts]).toEqual([[], []]);
   });
 
