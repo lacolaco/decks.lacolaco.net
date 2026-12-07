@@ -313,6 +313,69 @@ describe('worker files', () => {
   );
 });
 
+describe('worker Server-Timing', () => {
+  const files = {
+    'pdf/a.pdf': { body: new TextEncoder().encode('0123456789'), contentType: 'application/pdf' },
+  };
+  const timing = (...names: string[]) =>
+    new RegExp(`^${names.map((name) => `${name};dur=\\d+\\.\\d`).join(', ')}$`);
+  const fetchWith = async (path: string, init?: RequestInit) => {
+    const { env } = createEnv(files);
+    return createWorker(createRender().render).fetch(request(path, init), env);
+  };
+
+  it.each(['/', DECK_PATH, '/no-such-page'])(
+    'reports the D1 and render time of %s',
+    async (path) => {
+      const response = await fetchWith(path);
+      expect(response.headers.get('Server-Timing')).toMatch(timing('db', 'render'));
+    },
+  );
+
+  it('reports the times on a 304 answer', async () => {
+    const { env } = createEnv();
+    const worker = createWorker(createRender().render);
+    const etag = (await worker.fetch(request('/'), env)).headers.get('ETag') ?? '';
+    const revisit = await worker.fetch(request('/', { headers: { 'If-None-Match': etag } }), env);
+    expect(revisit.status).toBe(304);
+    expect(revisit.headers.get('Server-Timing')).toMatch(timing('db', 'render'));
+  });
+
+  it.each(['/sitemap.xml', '/feed.xml', '/mh6w7ey1'])(
+    'reports only the D1 time of %s',
+    async (path) => {
+      const response = await fetchWith(path);
+      expect(response.headers.get('Server-Timing')).toMatch(timing('db'));
+    },
+  );
+
+  it.each([
+    ['a whole file', {}, 200],
+    ['a range', { Range: 'bytes=2-4' }, 206],
+    ['a matching ETag', { 'If-None-Match': '"abc"' }, 304],
+  ])('reports the R2 time of %s', async (_label, headers, status) => {
+    const response = await fetchWith('/pdf/a.pdf', { headers });
+    expect(response.status).toBe(status);
+    expect(response.headers.get('Server-Timing')).toMatch(timing('r2'));
+  });
+
+  it('reports R2, D1 and render time for a missing file', async () => {
+    const response = await fetchWith('/pdf/missing.pdf');
+    expect(response.status).toBe(404);
+    expect(response.headers.get('Server-Timing')).toMatch(timing('r2', 'db', 'render'));
+  });
+
+  it.each([
+    ['/index.html', undefined],
+    ['/', { method: 'POST' }],
+    ['/api/events', { method: 'POST' }],
+    ['/admin', undefined],
+  ])('sends no Server-Timing for %s %o', async (path, init) => {
+    const response = await fetchWith(path, init);
+    expect(response.headers.get('Server-Timing')).toBeNull();
+  });
+});
+
 describe('worker site events', () => {
   const post = (body: string, origin = 'https://deck.example') =>
     new Request('https://deck.example/api/events', {
@@ -422,6 +485,7 @@ describe('worker admin routes', () => {
     expect(await response.text()).toContain('rendered /admin');
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
+    expect(response.headers.get('Server-Timing')).toBeNull();
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
       expect(response.headers.get(name)).toBe(value);
     }
@@ -452,5 +516,6 @@ describe('worker admin routes', () => {
     );
     // It reached the API: the empty form is refused by validation, not by the gate.
     expect(response.status).toBe(400);
+    expect(response.headers.get('Server-Timing')).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { SECURITY_HEADERS } from './security-headers';
+import type { Timings } from './timings';
 
 const FILE_PREFIXES = ['/pdf/', '/thumbnails/'];
 // What public/_headers gave these paths when they were static files.
@@ -21,12 +22,18 @@ export function fileKey(pathname: string): string | null {
  * Serves a file from R2 with its ETag, conditional requests (304) and byte ranges (206).
  * Returns `null` when no such object exists, so the caller can answer 404.
  */
-export async function serveFile(request: Request, bucket: R2Bucket): Promise<Response | null> {
+export async function serveFile(
+  request: Request,
+  bucket: R2Bucket,
+  timings: Timings,
+): Promise<Response | null> {
   const key = fileKey(new URL(request.url).pathname);
   if (key === null) {
     return null;
   }
-  const object = await bucket.get(key, { onlyIf: request.headers, range: request.headers });
+  const object = await timings.measure('r2', () =>
+    bucket.get(key, { onlyIf: request.headers, range: request.headers }),
+  );
   if (object === null) {
     return null;
   }
