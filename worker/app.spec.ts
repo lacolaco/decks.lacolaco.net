@@ -4,6 +4,7 @@ import { clearAccessKeyCache } from './access';
 import { certsBody, generateKeyPair, signToken } from './access-test-issuer';
 import { createWorker, type Env, type RenderPage } from './app';
 import type { DeckRow } from './decks';
+import type { FileCache } from './files';
 import { SECURITY_HEADERS } from './security-headers';
 
 const DECK_PATH = '/why-write-tests-mh6w7ey1';
@@ -97,6 +98,57 @@ function createRender() {
   return { render, calls };
 }
 
+/**
+ * An edge cache that answers `Range` and `If-None-Match` from the stored file and marks a hit with `CF-Cache-Status`,
+ * as Cloudflare's `cache.match` does (Miniflare's emulation of it, `miniflare/dist/src/workers/cache/cache.worker.js`).
+ */
+function createCache() {
+  const stored = new Map<string, { status: number; headers: Headers; body: ArrayBuffer }>();
+  const cache: FileCache = {
+    async put(key, response) {
+      stored.set(key as string, {
+        status: response.status,
+        headers: new Headers(response.headers),
+        body: await response.arrayBuffer(),
+      });
+    },
+    match(key, options) {
+      const lookup = key as Request;
+      const entry = stored.get(lookup.url);
+      if (!entry || (lookup.method !== 'GET' && !options?.ignoreMethod)) {
+        return Promise.resolve(undefined);
+      }
+      const headers = new Headers(entry.headers);
+      headers.set('CF-Cache-Status', 'HIT');
+      if (lookup.headers.get('If-None-Match') === headers.get('ETag')) {
+        return Promise.resolve(new Response(null, { status: 304, headers }));
+      }
+      const range = /^bytes=(\d+)-(\d+)$/.exec(lookup.headers.get('Range') ?? '');
+      if (range) {
+        const [start, end] = [Number(range[1]), Number(range[2])];
+        headers.set('Content-Range', `bytes ${start}-${end}/${entry.body.byteLength}`);
+        headers.set('Content-Length', String(end - start + 1));
+        return Promise.resolve(
+          new Response(entry.body.slice(start, end + 1), { status: 206, headers }),
+        );
+      }
+      return Promise.resolve(new Response(entry.body, { status: entry.status, headers }));
+    },
+  };
+  return { cache, stored, deps: { fetch, cache } };
+}
+
+/** A request context whose `waitUntil` work the test can wait for. */
+function createContext() {
+  const pending: Promise<unknown>[] = [];
+  return {
+    ctx: { waitUntil: (promise: Promise<unknown>) => pending.push(promise) },
+    settled: () => Promise.all(pending),
+  };
+}
+
+const { ctx } = createContext();
+
 const request = (path: string, init?: RequestInit) =>
   new Request(`https://deck.example${path}`, init);
 
@@ -106,7 +158,7 @@ describe('worker not found', () => {
     async (path) => {
       const { env } = createEnv();
       const { render, calls } = createRender();
-      const response = await createWorker(render).fetch(request(path), env);
+      const response = await createWorker(render).fetch(request(path), env, ctx);
       expect(response.status).toBe(404);
       expect(response.headers.get('Content-Type')).toBe('text/html; charset=utf-8');
       expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate');
@@ -123,6 +175,7 @@ describe('worker not found', () => {
     const response = await createWorker(createRender().render).fetch(
       request('/no-such-page', { method: 'HEAD' }),
       env,
+      ctx,
     );
     expect(response.status).toBe(404);
     expect(await response.text()).toBe('');
@@ -133,6 +186,7 @@ describe('worker not found', () => {
     const response = await createWorker(createRender().render).fetch(
       request('/no-such-page', { method: 'POST' }),
       env,
+      ctx,
     );
     expect(response.status).toBe(405);
     expect(queries).toEqual([]);
@@ -145,7 +199,7 @@ describe('worker pages', () => {
     async (path) => {
       const { env, queries } = createEnv();
       const { render, calls } = createRender();
-      const response = await createWorker(render).fetch(request(path), env);
+      const response = await createWorker(render).fetch(request(path), env, ctx);
       expect(response.status).toBe(200);
       expect(await response.text()).toContain('rendered');
       expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate');
@@ -161,7 +215,7 @@ describe('worker pages', () => {
   it('renders a HEAD request as GET and answers without a body', async () => {
     const { env } = createEnv();
     const { render, calls } = createRender();
-    const response = await createWorker(render).fetch(request('/', { method: 'HEAD' }), env);
+    const response = await createWorker(render).fetch(request('/', { method: 'HEAD' }), env, ctx);
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('');
     expect(calls[0].method).toBe('GET');
@@ -171,20 +225,22 @@ describe('worker pages', () => {
     const { env } = createEnv();
     const { render } = createRender();
     const worker = createWorker(render);
-    const etag = (await worker.fetch(request('/'), env)).headers.get('ETag');
+    const etag = (await worker.fetch(request('/'), env, ctx)).headers.get('ETag');
     expect(etag).toMatch(/^W\/"[0-9a-f]{32}"$/);
 
     const revisit = await worker.fetch(
       request('/', { headers: { 'If-None-Match': etag ?? '' } }),
       env,
+      ctx,
     );
     expect(revisit.status).toBe(304);
     expect(await revisit.text()).toBe('');
 
-    const missing = await worker.fetch(request('/nope'), env);
+    const missing = await worker.fetch(request('/nope'), env, ctx);
     const missingAgain = await worker.fetch(
       request('/nope', { headers: { 'If-None-Match': missing.headers.get('ETag') ?? '' } }),
       env,
+      ctx,
     );
     expect(missingAgain.status).toBe(404);
   });
@@ -192,7 +248,7 @@ describe('worker pages', () => {
   it('redirects /index.html to the list without reading D1', async () => {
     const { env, queries } = createEnv();
     const { render } = createRender();
-    const response = await createWorker(render).fetch(request('/index.html?x=1'), env);
+    const response = await createWorker(render).fetch(request('/index.html?x=1'), env, ctx);
     expect(response.status).toBe(307);
     expect(response.headers.get('Location')).toBe('/?x=1');
     expect(queries).toHaveLength(0);
@@ -203,7 +259,7 @@ describe('worker pages', () => {
     const { render } = createRender();
     const response = await createWorker((request, context) =>
       new URL(request.url).pathname === '/404' ? render(request, context) : Promise.resolve(null),
-    ).fetch(request('/'), env);
+    ).fetch(request('/'), env, ctx);
     expect(response.status).toBe(404);
     expect(await response.text()).toContain('rendered /404');
   });
@@ -215,7 +271,7 @@ describe('worker redirects', () => {
     async (path) => {
       const { env } = createEnv();
       const { render, calls } = createRender();
-      const response = await createWorker(render).fetch(request(`${path}?a=1`), env);
+      const response = await createWorker(render).fetch(request(`${path}?a=1`), env, ctx);
       expect(response.status).toBe(308);
       expect(response.headers.get('Location')).toBe(`${DECK_PATH}?a=1`);
       expect(calls).toEqual([]);
@@ -226,7 +282,7 @@ describe('worker redirects', () => {
 describe('worker sitemap and feed', () => {
   it.each(['/sitemap.xml', '/feed.xml'])('generates %s from the rows of D1', async (path) => {
     const { env } = createEnv();
-    const response = await createWorker(createRender().render).fetch(request(path), env);
+    const response = await createWorker(createRender().render).fetch(request(path), env, ctx);
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('application/xml');
     expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate');
@@ -243,7 +299,11 @@ describe('worker files', () => {
 
   it('serves an object with its type, ETag and cache headers, without reading D1', async () => {
     const { env, queries } = createEnv(files);
-    const response = await createWorker(createRender().render).fetch(request('/pdf/a.pdf'), env);
+    const response = await createWorker(createRender().render, createCache().deps).fetch(
+      request('/pdf/a.pdf'),
+      env,
+      ctx,
+    );
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('application/pdf');
     expect(response.headers.get('ETag')).toBe('"abc"');
@@ -259,9 +319,10 @@ describe('worker files', () => {
 
   it('looks up a percent-encoded path by its decoded key', async () => {
     const { env, fileRequests } = createEnv(files);
-    const response = await createWorker(createRender().render).fetch(
+    const response = await createWorker(createRender().render, createCache().deps).fetch(
       request(`/pdf/${encodeURIComponent('日本語.pdf')}`),
       env,
+      ctx,
     );
     expect(response.status).toBe(200);
     expect(fileRequests[0].key).toBe('pdf/日本語.pdf');
@@ -269,9 +330,10 @@ describe('worker files', () => {
 
   it('answers a matching If-None-Match with 304 and no body', async () => {
     const { env } = createEnv(files);
-    const response = await createWorker(createRender().render).fetch(
+    const response = await createWorker(createRender().render, createCache().deps).fetch(
       request('/thumbnails/mh6w7ey1.png', { headers: { 'If-None-Match': '"abc"' } }),
       env,
+      ctx,
     );
     expect(response.status).toBe(304);
     expect(response.headers.get('ETag')).toBe('"abc"');
@@ -280,9 +342,10 @@ describe('worker files', () => {
 
   it('answers a Range request with 206 and the Content-Range of the bytes', async () => {
     const { env } = createEnv(files);
-    const response = await createWorker(createRender().render).fetch(
+    const response = await createWorker(createRender().render, createCache().deps).fetch(
       request('/pdf/a.pdf', { headers: { Range: 'bytes=2-4' } }),
       env,
+      ctx,
     );
     expect(response.status).toBe(206);
     expect(response.headers.get('Content-Range')).toBe('bytes 2-4/10');
@@ -292,9 +355,10 @@ describe('worker files', () => {
 
   it('answers HEAD with the headers of the object and no body', async () => {
     const { env } = createEnv(files);
-    const response = await createWorker(createRender().render).fetch(
+    const response = await createWorker(createRender().render, createCache().deps).fetch(
       request('/pdf/a.pdf', { method: 'HEAD' }),
       env,
+      ctx,
     );
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Length')).toBe('10');
@@ -306,11 +370,100 @@ describe('worker files', () => {
     async (path) => {
       const { env } = createEnv(files);
       const { render, calls } = createRender();
-      const response = await createWorker(render).fetch(request(path), env);
+      const response = await createWorker(render, createCache().deps).fetch(
+        request(path),
+        env,
+        ctx,
+      );
       expect(response.status).toBe(404);
       expect(calls.map((call) => new URL(call.url).pathname)).toEqual(['/404']);
     },
   );
+});
+
+describe('worker edge cache', () => {
+  const files = {
+    'pdf/a.pdf': { body: new TextEncoder().encode('0123456789'), contentType: 'application/pdf' },
+  };
+  const setup = () => {
+    const { env, fileRequests } = createEnv(files);
+    const { cache, stored, deps } = createCache();
+    const { ctx, settled } = createContext();
+    const { render, calls } = createRender();
+    const worker = createWorker(render, deps);
+    const get = async (path: string, init?: RequestInit) => {
+      const response = await worker.fetch(request(path, init), env, ctx);
+      await settled();
+      return response;
+    };
+    return { get, fileRequests, cache, stored, calls };
+  };
+  const answer = async (response: Response) => ({
+    status: response.status,
+    headers: [...response.headers].filter(([name]) => name !== 'server-timing'),
+    body: await response.text(),
+  });
+
+  it('answers a second request from the cache with the answer R2 gave the first', async () => {
+    const { get, fileRequests, stored } = setup();
+    const miss = await answer(await get('/pdf/a.pdf'));
+    const hit = await answer(await get('/pdf/a.pdf'));
+    expect(fileRequests).toHaveLength(1);
+    expect(miss.status).toBe(200);
+    expect([hit.status, hit.body]).toEqual([miss.status, miss.body]);
+    expect(hit.headers).toEqual(
+      expect.arrayContaining([...miss.headers, ['cf-cache-status', 'HIT']]),
+    );
+    expect(stored.get('https://deck.example/pdf/a.pdf')?.headers.has('Server-Timing')).toBe(false);
+  });
+
+  it.each([
+    ['a range', { headers: { Range: 'bytes=2-4' } }, 206],
+    ['a matching ETag', { headers: { 'If-None-Match': '"abc"' } }, 304],
+    ['HEAD', { method: 'HEAD' }, 200],
+  ])('answers %s on a hit as R2 answers it', async (_label, init, status) => {
+    const fromR2 = await answer(await setup().get('/pdf/a.pdf', init));
+    const { get, fileRequests } = setup();
+    await get('/pdf/a.pdf');
+    const fromCache = await answer(await get('/pdf/a.pdf', init));
+    expect(fileRequests).toHaveLength(1);
+    expect([fromCache.status, fromCache.body]).toEqual([fromR2.status, fromR2.body]);
+    expect(fromCache.headers).toEqual(expect.arrayContaining(fromR2.headers));
+    expect(fromCache.status).toBe(status);
+  });
+
+  it.each([
+    ['a range', { headers: { Range: 'bytes=2-4' } }],
+    ['a matching ETag', { headers: { 'If-None-Match': '"abc"' } }],
+    ['HEAD', { method: 'HEAD' }],
+  ])('stores nothing from %s on a miss', async (_label, init) => {
+    const { get, stored } = setup();
+    await get('/pdf/a.pdf', init);
+    expect(stored.size).toBe(0);
+  });
+
+  it('answers a hit with the security headers of the running deploy', async () => {
+    const { get, cache } = setup();
+    await cache.put(
+      'https://deck.example/pdf/a.pdf',
+      new Response('0123456789', {
+        headers: { 'Content-Type': 'application/pdf', 'Content-Security-Policy': 'stale' },
+      }),
+    );
+    const response = await get('/pdf/a.pdf');
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      expect(response.headers.get(name)).toBe(value);
+    }
+  });
+
+  it('does not cache a missing file and answers the not-found page each time', async () => {
+    const { get, fileRequests, stored, calls } = setup();
+    expect((await get('/pdf/missing.pdf')).status).toBe(404);
+    expect((await get('/pdf/missing.pdf')).status).toBe(404);
+    expect(fileRequests).toHaveLength(2);
+    expect(stored.size).toBe(0);
+    expect(calls.map((call) => new URL(call.url).pathname)).toEqual(['/404', '/404']);
+  });
 });
 
 describe('worker Server-Timing', () => {
@@ -321,7 +474,11 @@ describe('worker Server-Timing', () => {
     new RegExp(`^${names.map((name) => `${name};dur=\\d+\\.\\d`).join(', ')}$`);
   const fetchWith = async (path: string, init?: RequestInit) => {
     const { env } = createEnv(files);
-    return createWorker(createRender().render).fetch(request(path, init), env);
+    return createWorker(createRender().render, createCache().deps).fetch(
+      request(path, init),
+      env,
+      ctx,
+    );
   };
 
   it.each(['/', DECK_PATH, '/no-such-page'])(
@@ -335,8 +492,12 @@ describe('worker Server-Timing', () => {
   it('reports the times on a 304 answer', async () => {
     const { env } = createEnv();
     const worker = createWorker(createRender().render);
-    const etag = (await worker.fetch(request('/'), env)).headers.get('ETag') ?? '';
-    const revisit = await worker.fetch(request('/', { headers: { 'If-None-Match': etag } }), env);
+    const etag = (await worker.fetch(request('/'), env, ctx)).headers.get('ETag') ?? '';
+    const revisit = await worker.fetch(
+      request('/', { headers: { 'If-None-Match': etag } }),
+      env,
+      ctx,
+    );
     expect(revisit.status).toBe(304);
     expect(revisit.headers.get('Server-Timing')).toMatch(timing('db', 'render'));
   });
@@ -353,16 +514,26 @@ describe('worker Server-Timing', () => {
     ['a whole file', {}, 200],
     ['a range', { Range: 'bytes=2-4' }, 206],
     ['a matching ETag', { 'If-None-Match': '"abc"' }, 304],
-  ])('reports the R2 time of %s', async (_label, headers, status) => {
+  ])('reports the cache and R2 time of %s on a cache miss', async (_label, headers, status) => {
     const response = await fetchWith('/pdf/a.pdf', { headers });
     expect(response.status).toBe(status);
-    expect(response.headers.get('Server-Timing')).toMatch(timing('r2'));
+    expect(response.headers.get('Server-Timing')).toMatch(timing('cache', 'r2'));
   });
 
-  it('reports R2, D1 and render time for a missing file', async () => {
+  it('reports only the cache time of a cache hit', async () => {
+    const { env } = createEnv(files);
+    const { ctx, settled } = createContext();
+    const worker = createWorker(createRender().render, createCache().deps);
+    await worker.fetch(request('/pdf/a.pdf'), env, ctx);
+    await settled();
+    const hit = await worker.fetch(request('/pdf/a.pdf'), env, ctx);
+    expect(hit.headers.get('Server-Timing')).toMatch(timing('cache'));
+  });
+
+  it('reports cache, R2, D1 and render time for a missing file', async () => {
     const response = await fetchWith('/pdf/missing.pdf');
     expect(response.status).toBe(404);
-    expect(response.headers.get('Server-Timing')).toMatch(timing('r2', 'db', 'render'));
+    expect(response.headers.get('Server-Timing')).toMatch(timing('cache', 'r2', 'db', 'render'));
   });
 
   it.each([
@@ -390,6 +561,7 @@ describe('worker site events', () => {
     const response = await worker.fetch(
       post('{"name":"pdf_download","path":"/deck-abcdefgh"}'),
       env,
+      ctx,
     );
     expect(response.status).toBe(204);
     expect(recorded).toEqual([
@@ -401,13 +573,13 @@ describe('worker site events', () => {
   it('rejects another origin, an unknown event and other methods without recording', async () => {
     const { env, recorded } = createEnv();
     const body = '{"name":"page_view","path":"/"}';
-    expect((await worker.fetch(post(body, 'https://evil.example'), env)).status).toBe(403);
-    expect((await worker.fetch(post('{"name":"x","path":"/"}'), env)).status).toBe(400);
+    expect((await worker.fetch(post(body, 'https://evil.example'), env, ctx)).status).toBe(403);
+    expect((await worker.fetch(post('{"name":"x","path":"/"}'), env, ctx)).status).toBe(400);
     const oversized = post(JSON.stringify({ name: 'page_view', path: '/', pad: 'a'.repeat(2000) }));
-    expect((await worker.fetch(oversized, env)).status).toBe(400);
-    expect((await worker.fetch(new Request('https://deck.example/api/events'), env)).status).toBe(
-      405,
-    );
+    expect((await worker.fetch(oversized, env, ctx)).status).toBe(400);
+    expect(
+      (await worker.fetch(new Request('https://deck.example/api/events'), env, ctx)).status,
+    ).toBe(405);
     expect(recorded).toEqual([]);
   });
 });
@@ -444,7 +616,7 @@ describe('worker admin routes', () => {
     async (path) => {
       const { env, queries } = createEnv();
       const { render, calls } = createRender();
-      const response = await createWorker(render).fetch(admin(path), env);
+      const response = await createWorker(render).fetch(admin(path), env, ctx);
       expect(response.status).toBe(403);
       expect(response.headers.get('Cache-Control')).toBe('private, no-store');
       expect(calls).toEqual([]);
@@ -461,6 +633,7 @@ describe('worker admin routes', () => {
     const response = await createWorker(createRender().render).fetch(
       admin('/admin', { 'Cf-Access-Jwt-Assertion': await token(claims) }),
       env,
+      ctx,
     );
     expect(response.status).toBe(403);
   });
@@ -470,6 +643,7 @@ describe('worker admin routes', () => {
     const response = await createWorker(createRender().render).fetch(
       admin('/admin/api/decks', { 'Cf-Access-Jwt-Assertion': 'x.y.z' }, 'POST'),
       env,
+      ctx,
     );
     expect(response.status).toBe(403);
   });
@@ -480,6 +654,7 @@ describe('worker admin routes', () => {
     const response = await createWorker(render).fetch(
       admin('/admin', { 'Cf-Access-Jwt-Assertion': await token() }),
       env,
+      ctx,
     );
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('rendered /admin');
@@ -497,6 +672,7 @@ describe('worker admin routes', () => {
     const response = await createWorker(createRender().render).fetch(
       admin('/admin/other', { 'Cf-Access-Jwt-Assertion': await token() }),
       env,
+      ctx,
     );
     expect(response.status).toBe(404);
   });
@@ -513,6 +689,7 @@ describe('worker admin routes', () => {
         body: new FormData(),
       }),
       env,
+      ctx,
     );
     // It reached the API: the empty form is refused by validation, not by the gate.
     expect(response.status).toBe(400);

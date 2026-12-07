@@ -379,7 +379,8 @@ const journeys = {
       );
     }
   },
-  // Fingerprinted JS and CSS are cached for a year; unhashed thumbnails and PDFs for a day; HTML revalidates.
+  // Fingerprinted JS and CSS are cached for a year; unhashed thumbnails and PDFs for a day and come from the edge cache
+  // once served; HTML revalidates.
   async cache(base, check) {
     const immutable = 'public, max-age=31536000, immutable';
     const daily = 'public, max-age=86400';
@@ -416,6 +417,16 @@ const journeys = {
         status: file.status,
         cacheControl: file.cacheControl,
       });
+      // The request above stored the file in the edge cache, so the Worker answers this one without reading R2.
+      const again = await get(base, path);
+      const serverTiming = again.headers.get('server-timing') ?? '';
+      check(
+        `${path} is answered from the edge cache on a repeat request`,
+        again.status === 200 &&
+          /(^|, )cache;/.test(serverTiming) &&
+          !/(^|, )r2;/.test(serverTiming),
+        { status: again.status, serverTiming },
+      );
     }
   },
   // Every response, the Worker's own included, carries the security headers; the CSP admits every inline script.

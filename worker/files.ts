@@ -5,6 +5,16 @@ const FILE_PREFIXES = ['/pdf/', '/thumbnails/'];
 // What public/_headers gave these paths when they were static files.
 const FILE_CACHE_CONTROL = 'public, max-age=86400';
 
+/** The edge cache of the data centre (`caches.default`) that answers file requests before R2. */
+export type FileCache = Pick<Cache, 'match' | 'put'>;
+
+/** What serving a file needs besides the request: R2, the edge cache and the request's `waitUntil`. */
+export interface FileSource {
+  bucket: R2Bucket;
+  cache: FileCache;
+  waitUntil: (promise: Promise<unknown>) => void;
+}
+
 export function isFilePath(pathname: string): boolean {
   return FILE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
@@ -19,18 +29,50 @@ export function fileKey(pathname: string): string | null {
 }
 
 /**
- * Serves a file from R2 with its ETag, conditional requests (304) and byte ranges (206).
+ * Serves a file from the edge cache, or from R2 on a miss, with its ETag, conditional requests (304) and byte ranges (206).
+ * The cache answers ranges and conditionals of a stored file itself; a miss stores the file only when R2 sent all of it
+ * to a GET, because the cache refuses a 206 and a 304 or HEAD answer has no body. The stored file carries no security
+ * headers, so every answer gets those of the running deploy.
  * Returns `null` when no such object exists, so the caller can answer 404.
  */
 export async function serveFile(
   request: Request,
-  bucket: R2Bucket,
+  source: FileSource,
   timings: Timings,
 ): Promise<Response | null> {
   const key = fileKey(new URL(request.url).pathname);
   if (key === null) {
     return null;
   }
+  const cached = await timings.measure('cache', () =>
+    source.cache.match(request, { ignoreMethod: true }),
+  );
+  const file = cached ?? (await readObject(request, source.bucket, key, timings));
+  if (file === null) {
+    return null;
+  }
+  if (!cached && request.method === 'GET' && file.status === 200) {
+    source.waitUntil(source.cache.put(request.url, file.clone()));
+  }
+
+  const headers = new Headers(file.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    headers.set(name, value);
+  }
+  if (request.method === 'HEAD') {
+    await file.body?.cancel();
+    return new Response(null, { status: file.status, headers });
+  }
+  return new Response(file.body, { status: file.status, headers });
+}
+
+/** The object as R2 answers the request's conditional and range headers, without security headers. */
+async function readObject(
+  request: Request,
+  bucket: R2Bucket,
+  key: string,
+  timings: Timings,
+): Promise<Response | null> {
   const object = await timings.measure('r2', () =>
     bucket.get(key, { onlyIf: request.headers, range: request.headers }),
   );
@@ -38,7 +80,7 @@ export async function serveFile(
     return null;
   }
 
-  const headers = new Headers(SECURITY_HEADERS);
+  const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set('ETag', object.httpEtag);
   headers.set('Cache-Control', FILE_CACHE_CONTROL);
@@ -57,12 +99,7 @@ export async function serveFile(
     );
   }
   headers.set('Content-Length', String(bytes.length));
-  const status = partial ? 206 : 200;
-  if (request.method === 'HEAD') {
-    await object.body.cancel();
-    return new Response(null, { status, headers });
-  }
-  return new Response(object.body, { status, headers });
+  return new Response(object.body, { status: partial ? 206 : 200, headers });
 }
 
 /** The byte span R2 returned for the requested range, or the whole object when no range applied. */
