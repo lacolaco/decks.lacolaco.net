@@ -62,14 +62,35 @@ async function recordSiteEvent(request: Request, env: Env, origin: string): Prom
   return respond(204);
 }
 
+/** A weak validator of a rendered page, so a revisit that got the same HTML is answered with 304. */
+async function htmlEtag(html: ArrayBuffer): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', html));
+  return `W/"${Array.from(digest.subarray(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('')}"`;
+}
+
+function matchesEtag(request: Request, etag: string): boolean {
+  const candidates = request.headers.get('If-None-Match')?.split(',') ?? [];
+  return candidates.some((candidate) => candidate.trim() === etag);
+}
+
 /** The application's response with the headers every page of this site carries. */
-function pageResponse(page: Response, method: string, status = page.status): Response {
+async function pageResponse(
+  page: Response,
+  request: Request,
+  status = page.status,
+): Promise<Response> {
+  const html = await page.arrayBuffer();
+  const etag = await htmlEtag(html);
   const headers = new Headers(page.headers);
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     headers.set(name, value);
   }
   headers.set('Cache-Control', HTML_CACHE_CONTROL);
-  return new Response(method === 'HEAD' ? null : page.body, { status, headers });
+  headers.set('ETag', etag);
+  if (status === 200 && matchesEtag(request, etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+  return new Response(request.method === 'HEAD' ? null : html, { status, headers });
 }
 
 /**
@@ -88,7 +109,7 @@ async function notFound(
   if (!page) {
     throw new Error(`The application has no ${NOT_FOUND_PATH} route.`);
   }
-  return pageResponse(page, request.method, 404);
+  return pageResponse(page, request, 404);
 }
 
 function xml(request: Request, body: string): Response {
@@ -123,6 +144,14 @@ export function createWorker(renderPage: RenderPage): {
         );
       }
 
+      // The static site answered this spelling of the list the same way.
+      if (url.pathname === '/index.html') {
+        return new Response(null, {
+          status: 307,
+          headers: { ...SECURITY_HEADERS, Location: `/${url.search}` },
+        });
+      }
+
       const decks = await loadDecks(env.DB);
 
       if (url.pathname === '/sitemap.xml') {
@@ -152,7 +181,7 @@ export function createWorker(renderPage: RenderPage): {
           { decks },
         );
         if (page) {
-          return pageResponse(page, request.method);
+          return pageResponse(page, request);
         }
       }
 

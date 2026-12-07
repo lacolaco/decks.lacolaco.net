@@ -14,9 +14,8 @@ export interface DeckRow {
 const SELECT_DECKS =
   'SELECT id, slug, title, published_at, source, description, links FROM decks ORDER BY published_at DESC';
 
-/** Turns the rows into decks. This is the only place the stored JSON text is read, and it throws on a row that is not a valid deck. */
-export function parseDeckRows(rows: readonly DeckRow[]): Deck[] {
-  const decks = rows.map((row): Deck => ({
+function parseDeckRow(row: DeckRow): Deck {
+  return {
     id: row.id,
     slug: row.slug,
     title: row.title,
@@ -24,10 +23,26 @@ export function parseDeckRows(rows: readonly DeckRow[]): Deck[] {
     source: JSON.parse(row.source) as DeckSource,
     ...(row.description === null ? {} : { description: row.description }),
     ...(row.links === null ? {} : { links: JSON.parse(row.links) as DeckLink[] }),
-  }));
-  const errors = validateDecks(decks);
-  if (errors.length > 0) {
-    throw new Error(`Invalid deck rows: ${errors.join('; ')}`);
+  };
+}
+
+/**
+ * Turns the rows into decks. This is the only place the stored JSON text is read.
+ * A row that is not a valid deck is logged and left out, so one bad row does not take every page down.
+ */
+export function parseDeckRows(rows: readonly DeckRow[]): Deck[] {
+  const decks: Deck[] = [];
+  for (const row of rows) {
+    try {
+      const deck = parseDeckRow(row);
+      const errors = validateDecks([deck]);
+      if (errors.length > 0) {
+        throw new Error(errors.join('; '));
+      }
+      decks.push(deck);
+    } catch (error) {
+      console.error(`Skipped deck row ${row.id}:`, error);
+    }
   }
   return decks;
 }

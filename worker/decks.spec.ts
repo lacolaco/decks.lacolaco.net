@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadDecks, parseDeckRows, type DeckRow } from './decks';
 
 const ROW: DeckRow = {
@@ -35,9 +35,16 @@ describe('parseDeckRows', () => {
     expect(full.links).toEqual([{ title: 'Repo', url: 'https://example.com/repo' }]);
   });
 
-  it('throws on a row that is not a valid deck', () => {
-    expect(() => parseDeckRows([{ ...ROW, slug: 'Not A Slug' }])).toThrow(/Invalid slug/);
-    expect(() => parseDeckRows([{ ...ROW, source: '{' }])).toThrow();
+  it('leaves out a row that is not a valid deck and keeps the rest', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const decks = parseDeckRows([
+      { ...ROW, id: '01KX68NTC07EQG44EFK08YBBGY', slug: 'Not A Slug' },
+      { ...ROW, id: '01KX68NTC07EQG44EFK08YBBGZ', source: '{' },
+      ROW,
+    ]);
+    expect(decks.map((deck) => deck.id)).toEqual([ROW.id]);
+    expect(errors).toHaveBeenCalledTimes(2);
+    errors.mockRestore();
   });
 });
 

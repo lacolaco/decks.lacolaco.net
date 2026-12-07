@@ -163,6 +163,37 @@ describe('worker pages', () => {
     expect(calls[0].method).toBe('GET');
   });
 
+  it('answers a revisit that holds the same HTML with 304, and never the not-found page', async () => {
+    const { env } = createEnv();
+    const { render } = createRender();
+    const worker = createWorker(render);
+    const etag = (await worker.fetch(request('/'), env)).headers.get('ETag');
+    expect(etag).toMatch(/^W\/"[0-9a-f]{32}"$/);
+
+    const revisit = await worker.fetch(
+      request('/', { headers: { 'If-None-Match': etag ?? '' } }),
+      env,
+    );
+    expect(revisit.status).toBe(304);
+    expect(await revisit.text()).toBe('');
+
+    const missing = await worker.fetch(request('/nope'), env);
+    const missingAgain = await worker.fetch(
+      request('/nope', { headers: { 'If-None-Match': missing.headers.get('ETag') ?? '' } }),
+      env,
+    );
+    expect(missingAgain.status).toBe(404);
+  });
+
+  it('redirects /index.html to the list without reading D1', async () => {
+    const { env, queries } = createEnv();
+    const { render } = createRender();
+    const response = await createWorker(render).fetch(request('/index.html?x=1'), env);
+    expect(response.status).toBe(307);
+    expect(response.headers.get('Location')).toBe('/?x=1');
+    expect(queries).toHaveLength(0);
+  });
+
   it('answers with the not-found page when the application has no such page', async () => {
     const { env } = createEnv();
     const { render } = createRender();
