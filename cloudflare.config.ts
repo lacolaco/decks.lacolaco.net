@@ -7,6 +7,9 @@ export default defineConfig({
     name: 'deck-lacolaco-net',
     compatibilityDate: '2026-11-20',
     entrypoint: './worker/index.ts',
+    // Workers Cache answers GET and HEAD before the Worker runs, as each response's caching headers allow
+    // (worker/cache-policy.ts). A registration purges the responses built from the decks.
+    cache: { enabled: true },
     assets: {
       htmlHandling: 'drop-trailing-slash',
     },

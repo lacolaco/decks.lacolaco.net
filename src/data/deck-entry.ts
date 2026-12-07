@@ -1,8 +1,9 @@
 import { getDeckUrlId, isValidPublishedAt, isValidSlug, type Deck, type DeckSource } from './deck';
 
-/** Where the registration screen lives, and the API it submits to. Both sit behind Cloudflare Access. */
+/** Where the registration screen lives, the API it submits to, and the API that purges the cached pages. All sit behind Cloudflare Access. */
 export const ADMIN_PATH = '/admin';
 export const ADMIN_DECKS_API_PATH = '/admin/api/decks';
+export const ADMIN_CACHE_PURGE_API_PATH = '/admin/api/cache/purge';
 
 export const DECK_SOURCE_KINDS = ['google-slides', 'pdf'] as const;
 export type DeckSourceKind = (typeof DECK_SOURCE_KINDS)[number];

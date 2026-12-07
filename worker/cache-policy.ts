@@ -1,0 +1,71 @@
+import { ADMIN_PATH } from '../src/data/deck-entry';
+import { SITE_EVENTS_PATH } from '../src/data/site-event';
+import { FILE_CACHE_CONTROL, isFilePath } from './files';
+
+/** The tag of every response built from the deck rows; a registration purges it. */
+export const DECKS_CACHE_TAG = 'decks';
+
+/**
+ * The caching headers of each class of response. Workers Cache sits in front of the Worker and stores what these headers
+ * allow; Cloudflare reads `Cloudflare-CDN-Cache-Control` and `Cache-Tag` and strips both before the response leaves the edge.
+ */
+const CACHE_HEADERS = {
+  // Built from D1: browsers revalidate, Workers Cache keeps it for a day or until a registration purges the tag.
+  // One day bounds what a purge that failed unnoticed can leave behind; each deploy starts with an empty cache anyway.
+  decks: {
+    'Cache-Control': 'public, max-age=0, must-revalidate',
+    'Cloudflare-CDN-Cache-Control': 'max-age=86400',
+    'Cache-Tag': DECKS_CACHE_TAG,
+  },
+  // A PDF or thumbnail from R2, also kept by the data centre's `caches.default` (worker/files.ts). Its URL changes with
+  // the deck, so it needs no purge.
+  file: { 'Cache-Control': FILE_CACHE_CONTROL },
+  // The admin screen and its API: behind Access, never stored anywhere.
+  admin: { 'Cache-Control': 'private, no-store' },
+  // Answers that depend on the request, never stored anywhere.
+  unstored: { 'Cache-Control': 'no-store' },
+} as const satisfies Record<string, Readonly<Record<string, string>>>;
+
+export type CacheClass = keyof typeof CACHE_HEADERS;
+
+export function isAdminPath(pathname: string): boolean {
+  return pathname === ADMIN_PATH || pathname.startsWith(`${ADMIN_PATH}/`);
+}
+
+/** The class of a response of the Worker, from the path it answered and its status. */
+export function cacheClassOf(pathname: string, status: number): CacheClass {
+  if (isAdminPath(pathname)) {
+    return 'admin';
+  }
+  // Site events, a method other than GET and HEAD, and the redirect of `/index.html`, which reads no deck.
+  if (pathname === SITE_EVENTS_PATH || status === 405 || status === 307) {
+    return 'unstored';
+  }
+  // A missing file is answered with the not-found page, which is built from the decks.
+  if (isFilePath(pathname) && status !== 404) {
+    return 'file';
+  }
+  return 'decks';
+}
+
+/** Sets the caching headers of the response's class. */
+export function applyCachePolicy(response: Response, cacheClass: CacheClass): Response {
+  for (const [name, value] of Object.entries(CACHE_HEADERS[cacheClass])) {
+    response.headers.set(name, value);
+  }
+  return response;
+}
+
+/** Removes the responses with any of these tags from Workers Cache in every data centre. */
+export type CachePurger = (tags: string[]) => Promise<CachePurgeResult>;
+
+/**
+ * The purge of the runtime's Workers Cache. A runtime without one (the local `vite preview`) caches nothing, so its
+ * purge has nothing to do and reports success.
+ */
+export function runtimeCachePurger(cache: CacheContext | undefined): CachePurger {
+  if (!cache) {
+    return () => Promise.resolve({ success: true, errors: [] });
+  }
+  return (tags) => cache.purge({ tags });
+}
