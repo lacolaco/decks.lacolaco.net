@@ -11,7 +11,9 @@ import { PDF_THUMBNAILER } from './pdf-thumbnail';
 
 const THUMBNAIL = new Blob(['png'], { type: 'image/png' });
 
-function setup(result: RegisterResult = { ok: true, path: '/new-deck-abcd1234' }) {
+function setup(
+  result: RegisterResult = { ok: true, path: '/new-deck-abcd1234', cachePurged: true },
+) {
   const requests: RegisterRequest[] = [];
   const registrar: DeckRegistrar = (request) => {
     requests.push(request);
@@ -131,6 +133,34 @@ describe('Admin', () => {
     expect(link?.getAttribute('href')).toMatch(/\/new-deck-abcd1234$/);
     expect(field(element, 'title').value).toBe('');
     expect(element.querySelectorAll('.error')).toHaveLength(0);
+  });
+
+  it('says when the public pages may still show the old list', async () => {
+    const { fixture, element } = setup({
+      ok: true,
+      path: '/new-deck-abcd1234',
+      cachePurged: false,
+    });
+    await fixture.whenStable();
+    type(element, 'title', 'New deck');
+    type(element, 'slug', 'new-deck');
+    selectPdf(element, PDF_FILE);
+    await fixture.whenStable();
+    await submit(fixture);
+    const status = element.querySelector('[role=status]');
+    expect(status?.querySelector('a')?.getAttribute('href')).toMatch(/\/new-deck-abcd1234$/);
+    expect(status?.textContent).toContain('public pages may show the old list');
+  });
+
+  it('says nothing about the cache when the purge succeeded', async () => {
+    const { fixture, element } = setup();
+    await fixture.whenStable();
+    type(element, 'title', 'New deck');
+    type(element, 'slug', 'new-deck');
+    selectPdf(element, PDF_FILE);
+    await fixture.whenStable();
+    await submit(fixture);
+    expect(element.querySelector('[role=status]')?.textContent).not.toContain('cache');
   });
 
   it('sends a Google Slides URL and no file', async () => {

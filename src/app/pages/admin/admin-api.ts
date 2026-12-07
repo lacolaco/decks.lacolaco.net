@@ -11,7 +11,8 @@ export interface EntryFieldError {
 }
 
 export type RegisterResult =
-  { ok: true; path: string } | { ok: false; errors: readonly EntryFieldError[] };
+  | { ok: true; path: string; cachePurged: boolean }
+  | { ok: false; errors: readonly EntryFieldError[] };
 
 export interface RegisterRequest {
   fields: DeckEntryFields;
@@ -40,10 +41,11 @@ async function postDeck({ fields, pdf }: RegisterRequest): Promise<RegisterResul
   }
   const body = (await response.json().catch(() => null)) as {
     path?: string;
+    cachePurged?: boolean;
     errors?: EntryFieldError[];
   } | null;
   if (response.ok && body?.path) {
-    return { ok: true, path: body.path };
+    return { ok: true, path: body.path, cachePurged: body.cachePurged === true };
   }
   return {
     ok: false,
