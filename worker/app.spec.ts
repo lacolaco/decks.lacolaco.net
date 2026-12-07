@@ -735,6 +735,11 @@ describe('worker cache policy', () => {
     'Cloudflare-CDN-Cache-Control': 'max-age=86400',
     'Cache-Tag': 'decks',
   };
+  const withoutBody = {
+    'Cache-Control': 'public, max-age=0, must-revalidate',
+    'Cloudflare-CDN-Cache-Control': null,
+    'Cache-Tag': null,
+  };
   const noStore = {
     'Cache-Control': 'no-store',
     'Cloudflare-CDN-Cache-Control': null,
@@ -757,32 +762,74 @@ describe('worker cache policy', () => {
   };
 
   it.each([
-    ['the list', '/', undefined, 200],
-    ['a deck page', DECK_PATH, undefined, 200],
-    ['a deck page to HEAD', DECK_PATH, { method: 'HEAD' }, 200],
-    ['the sitemap', '/sitemap.xml', undefined, 200],
-    ['the feed', '/feed.xml', undefined, 200],
-    ['an unknown page', '/no-such-page', undefined, 404],
-    ['a missing file', '/thumbnails/zzzzzzzz.png', undefined, 404],
-    ['another spelling of a deck', '/wrong-slug-mh6w7ey1', undefined, 308],
-  ])(
-    'lets Workers Cache keep %s for a day under the decks tag',
-    async (_label, path, init, status) => {
-      const response = await fetchWith(path, init);
-      expect(response.status).toBe(status);
-      expect(cacheHeaders(response)).toEqual(decks);
+    ['the list', '/', 200],
+    ['a deck page', DECK_PATH, 200],
+    ['the sitemap', '/sitemap.xml', 200],
+    ['the feed', '/feed.xml', 200],
+    ['an unknown page', '/no-such-page', 404],
+    ['a missing file', '/thumbnails/zzzzzzzz.png', 404],
+    ['another spelling of a deck', '/wrong-slug-mh6w7ey1', 308],
+  ])('lets Workers Cache keep %s for a day under the decks tag', async (_label, path, status) => {
+    const response = await fetchWith(path);
+    expect(response.status).toBe(status);
+    expect(cacheHeaders(response)).toEqual(decks);
+  });
+
+  it.each([
+    ['the list', '/', 200],
+    ['a deck page', DECK_PATH, 200],
+    ['the sitemap', '/sitemap.xml', 200],
+    ['an unknown page', '/no-such-page', 404],
+    ['another spelling of a deck', '/wrong-slug-mh6w7ey1', 308],
+  ])('answers HEAD of %s with the browser header only', async (_label, path, status) => {
+    const response = await fetchWith(path, { method: 'HEAD' });
+    expect(response.status).toBe(status);
+    expect(cacheHeaders(response)).toEqual(withoutBody);
+  });
+
+  it.each(['GET', 'HEAD'])(
+    'answers a %s that holds the same page with 304 and the browser header only',
+    async (method) => {
+      const first = await fetchWith(DECK_PATH);
+      const response = await fetchWith(DECK_PATH, {
+        method,
+        headers: { 'If-None-Match': first.headers.get('ETag') ?? '' },
+      });
+      expect(response.status).toBe(304);
+      expect(cacheHeaders(response)).toEqual(withoutBody);
     },
   );
 
-  it('keeps the daily lifetime of a file and leaves it untagged', async () => {
-    const response = await fetchWith('/thumbnails/mh6w7ey1.png');
-    expect(response.status).toBe(200);
-    expect(cacheHeaders(response)).toEqual({
-      'Cache-Control': 'public, max-age=86400',
-      'Cloudflare-CDN-Cache-Control': null,
-      'Cache-Tag': null,
-    });
+  it('forbids storing a page the application failed to render', async () => {
+    const { env } = createEnv();
+    const render: RenderPage = () =>
+      Promise.resolve(new Response('<!doctype html><title>error</title>', { status: 500 }));
+    const response = await createWorker(render, createCache().deps).fetch(
+      request(DECK_PATH),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(500);
+    expect(cacheHeaders(response)).toEqual(noStore);
   });
+
+  it.each([
+    ['GET', undefined, 200],
+    ['HEAD', { method: 'HEAD' }, 200],
+    ['a matching ETag', { headers: { 'If-None-Match': '"abc"' } }, 304],
+    ['a range', { headers: { Range: 'bytes=0-1' } }, 206],
+  ])(
+    'keeps the daily lifetime of a file and leaves it untagged for %s',
+    async (_label, init, status) => {
+      const response = await fetchWith('/thumbnails/mh6w7ey1.png', init);
+      expect(response.status).toBe(status);
+      expect(cacheHeaders(response)).toEqual({
+        'Cache-Control': 'public, max-age=86400',
+        'Cloudflare-CDN-Cache-Control': null,
+        'Cache-Tag': null,
+      });
+    },
+  );
 
   it.each([
     ['POST to a page', '/', { method: 'POST' }, 405],

@@ -309,7 +309,10 @@ export function createWorker(
     async fetch(request, env, ctx) {
       const url = new URL(request.url);
       const response = await route(request, env, ctx, url);
-      return applyCachePolicy(response, cacheClassOf(url.pathname, response.status));
+      return applyCachePolicy(
+        response,
+        cacheClassOf(url.pathname, request.method, response.status),
+      );
     },
   };
 }

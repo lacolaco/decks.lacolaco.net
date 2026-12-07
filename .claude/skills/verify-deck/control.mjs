@@ -388,6 +388,14 @@ const journeys = {
     const revalidate = 'public, max-age=0, must-revalidate';
     // Cloudflare strips the Workers Cache headers at the edge; a local instance has no Workers Cache and shows them.
     const local = new URL(base).hostname === 'localhost';
+    const edgeHeaders = (response) => ({
+      cdnCacheControl: response?.headers.get('cloudflare-cdn-cache-control') ?? null,
+      cacheTag: response?.headers.get('cache-tag') ?? null,
+    });
+    const hasEdgeHeaders = (response) => {
+      const { cdnCacheControl, cacheTag } = edgeHeaders(response);
+      return cdnCacheControl !== null || cacheTag !== null;
+    };
     const home = await get(base, '/');
     const html = home.body ?? '';
     check('list page revalidates', home.cacheControl === revalidate, {
@@ -405,10 +413,7 @@ const journeys = {
     ];
     for (const [label, path, status] of fromDecks) {
       const response = path ? await get(base, path) : undefined;
-      const edge = {
-        cdnCacheControl: response?.headers.get('cloudflare-cdn-cache-control') ?? null,
-        cacheTag: response?.headers.get('cache-tag') ?? null,
-      };
+      const edge = edgeHeaders(response);
       check(
         `${label} ${path} revalidates in the browser and ${local ? 'carries' : 'does not expose'} the Workers Cache headers`,
         response?.status === status &&
@@ -418,6 +423,23 @@ const journeys = {
             : edge.cdnCacheControl === null && edge.cacheTag === null),
         { status: response?.status, cacheControl: response?.cacheControl, ...edge },
       );
+      // A HEAD answer and a 304 have no body, so neither may become the stored entry of the URL: they carry the browser
+      // header only, here and remotely.
+      const head = path ? await get(base, path, 'HEAD') : undefined;
+      check(
+        `HEAD of ${label} ${path} revalidates in the browser and carries no Workers Cache header`,
+        head?.status === status && head.cacheControl === revalidate && !hasEdgeHeaders(head),
+        { status: head?.status, cacheControl: head?.cacheControl, ...edgeHeaders(head) },
+      );
+      const etag = response?.headers.get('etag');
+      if (status === 200 && etag) {
+        const revisit = await get(base, path, 'GET', { headers: { 'If-None-Match': etag } });
+        check(
+          `a revisit of ${label} ${path} with its ETag answers 304 with no Workers Cache header`,
+          revisit.status === 304 && revisit.cacheControl === revalidate && !hasEdgeHeaders(revisit),
+          { status: revisit.status, cacheControl: revisit.cacheControl, ...edgeHeaders(revisit) },
+        );
+      }
     }
     const unstored = [
       ['GET', '/admin'],

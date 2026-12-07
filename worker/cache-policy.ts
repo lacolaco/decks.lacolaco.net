@@ -17,6 +17,9 @@ const CACHE_HEADERS = {
     'Cloudflare-CDN-Cache-Control': 'max-age=86400',
     'Cache-Tag': DECKS_CACHE_TAG,
   },
+  // A 304 or a HEAD answer of a response built from D1: browsers revalidate as for the full response, but it has no
+  // body, so Workers Cache must not store it as the entry of the URL.
+  decksWithoutBody: { 'Cache-Control': 'public, max-age=0, must-revalidate' },
   // A PDF or thumbnail from R2, also kept by the data centre's `caches.default` (worker/files.ts). Its URL changes with
   // the deck, so it needs no purge.
   file: { 'Cache-Control': FILE_CACHE_CONTROL },
@@ -32,20 +35,30 @@ export function isAdminPath(pathname: string): boolean {
   return pathname === ADMIN_PATH || pathname.startsWith(`${ADMIN_PATH}/`);
 }
 
-/** The class of a response of the Worker, from the path it answered and its status. */
-export function cacheClassOf(pathname: string, status: number): CacheClass {
+// The statuses Workers Cache keeps of a response built from D1: a page, the not-found page and a redirect to a deck.
+const DECKS_STATUSES: readonly number[] = [200, 308, 404];
+
+/** The class of a response of the Worker, from the path, the method and the status it answered. */
+export function cacheClassOf(pathname: string, method: string, status: number): CacheClass {
   if (isAdminPath(pathname)) {
     return 'admin';
   }
-  // Site events, a method other than GET and HEAD, and the redirect of `/index.html`, which reads no deck.
-  if (pathname === SITE_EVENTS_PATH || status === 405 || status === 307) {
+  // Site events and a method other than GET and HEAD.
+  if (pathname === SITE_EVENTS_PATH || status === 405) {
     return 'unstored';
   }
   // A missing file is answered with the not-found page, which is built from the decks.
   if (isFilePath(pathname) && status !== 404) {
     return 'file';
   }
-  return 'decks';
+  if (status === 304) {
+    return 'decksWithoutBody';
+  }
+  // The redirect of `/index.html`, which reads no deck, and any failure.
+  if (!DECKS_STATUSES.includes(status)) {
+    return 'unstored';
+  }
+  return method === 'GET' ? 'decks' : 'decksWithoutBody';
 }
 
 /** Sets the caching headers of the response's class. */
