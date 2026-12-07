@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Launches, checks, drives and stops a deck.lacolaco.net instance for verification.
+// `launch` serves the build with a local D1 and R2 (see assets.mjs).
 // Usage: node .claude/skills/verify-deck/control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <id>]
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -171,11 +172,17 @@ async function launch() {
       `An instance from this checkout already runs at ${state.url} (pid ${state.pid}). Run \`stop\` first.`,
     );
   }
-  if (!existsSync(join(root, 'dist/deck.lacolaco.net/browser/index.html'))) {
+  if (!existsSync(join(root, 'dist/deck.lacolaco.net/browser/index.csr.html'))) {
     throw new Error(
       'No build output: run `pnpm install --frozen-lockfile && pnpm run build` first.',
     );
   }
+  // The instance reads the decks from a local D1 and the files from a local R2; both are filled from the migrations and the cache of the remote bucket.
+  const assets = join(import.meta.dirname, 'assets.mjs');
+  if (!existsSync(join(root, '.cache/r2/manifest.json'))) {
+    execFileSync('node', [assets, 'fetch'], { stdio: 'inherit' });
+  }
+  execFileSync('node', [assets, 'seed'], { stdio: 'inherit' });
   mkdirSync(runDir, { recursive: true });
   writeFileSync(logPath, '');
   const log = openSync(logPath, 'a');

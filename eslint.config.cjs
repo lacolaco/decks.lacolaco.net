@@ -6,15 +6,7 @@ const angular = require('angular-eslint');
 
 module.exports = defineConfig([
   {
-    ignores: [
-      'dist/**',
-      '.angular/**',
-      '.cloudflare/**',
-      '.cache/**',
-      '.verify/**',
-      'public/**',
-      'worker/routes.generated.ts',
-    ],
+    ignores: ['dist/**', '.angular/**', '.cloudflare/**', '.cache/**', '.verify/**', 'public/**'],
   },
   {
     files: ['src/**/*.ts', 'worker/**/*.ts', 'scripts/**/*.ts', 'scripts/**/*.mts'],

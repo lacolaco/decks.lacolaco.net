@@ -1,0 +1,346 @@
+import { describe, expect, it } from 'vitest';
+import { FIXTURE_DECKS } from '../src/data/deck.fixture';
+import { createWorker, type Env, type RenderPage } from './app';
+import type { DeckRow } from './decks';
+import { SECURITY_HEADERS } from './security-headers';
+
+const DECK_PATH = '/why-write-tests-mh6w7ey1';
+
+const ROWS: DeckRow[] = [
+  {
+    id: FIXTURE_DECKS[0].id,
+    slug: FIXTURE_DECKS[0].slug,
+    title: FIXTURE_DECKS[0].title,
+    published_at: FIXTURE_DECKS[0].publishedAt,
+    source: JSON.stringify(FIXTURE_DECKS[0].source),
+    description: null,
+    links: null,
+  },
+];
+
+interface FakeObject {
+  body: Uint8Array;
+  contentType: string;
+}
+
+function createEnv(files: Record<string, FakeObject> = {}) {
+  const recorded: AnalyticsEngineDataPoint[] = [];
+  const queries: string[] = [];
+  const fileRequests: { key: string; options: R2GetOptions | undefined }[] = [];
+  const EVENTS: AnalyticsEngineDataset = {
+    writeDataPoint(point) {
+      if (point) {
+        recorded.push(point);
+      }
+    },
+  };
+  const DB = {
+    prepare(sql: string) {
+      queries.push(sql);
+      return { run: () => Promise.resolve({ results: ROWS }) };
+    },
+  } as unknown as D1Database;
+  // R2 answers the conditional and range options itself; the fake reads `If-None-Match` and `Range` to mimic it.
+  const FILES = {
+    get(key: string, options?: R2GetOptions) {
+      fileRequests.push({ key, options });
+      const file = files[key] as FakeObject | undefined;
+      if (!file) {
+        return Promise.resolve(null);
+      }
+      const headers = options?.onlyIf as Headers;
+      const etag = '"abc"';
+      const base = {
+        size: file.body.byteLength,
+        httpEtag: etag,
+        writeHttpMetadata: (target: Headers) => {
+          target.set('Content-Type', file.contentType);
+        },
+      };
+      if (headers.get('If-None-Match') === etag) {
+        return Promise.resolve(base);
+      }
+      const range = /^bytes=(\d+)-(\d+)$/.exec((options?.range as Headers).get('Range') ?? '');
+      const start = range ? Number(range[1]) : 0;
+      const end = range ? Number(range[2]) : file.body.byteLength - 1;
+      return Promise.resolve({
+        ...base,
+        body: new Blob([file.body.slice(start, end + 1) as BlobPart]).stream(),
+        // R2 reports an empty range object when the request had none.
+        range: range ? { offset: start, length: end - start + 1 } : { suffix: undefined },
+      });
+    },
+  } as unknown as R2Bucket;
+  return {
+    env: { EVENTS, DB, FILES } satisfies Env,
+    recorded,
+    queries,
+    fileRequests,
+  };
+}
+
+function createRender() {
+  const calls: { url: string; method: string; decks: number }[] = [];
+  const render: RenderPage = (request, context) => {
+    calls.push({ url: request.url, method: request.method, decks: context.decks.length });
+    return Promise.resolve(
+      new Response(`<!doctype html><title>rendered ${new URL(request.url).pathname}</title>`, {
+        status: 200,
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      }),
+    );
+  };
+  return { render, calls };
+}
+
+const request = (path: string, init?: RequestInit) =>
+  new Request(`https://deck.example${path}`, init);
+
+describe('worker not found', () => {
+  it.each(['/no-such-page', '/a/b/c', '/no-such-deck-zzzzzzzz', '/no-such-page?x=1'])(
+    'answers %s with the not-found page rendered with the decks and status 404',
+    async (path) => {
+      const { env } = createEnv();
+      const { render, calls } = createRender();
+      const response = await createWorker(render).fetch(request(path), env);
+      expect(response.status).toBe(404);
+      expect(response.headers.get('Content-Type')).toBe('text/html; charset=utf-8');
+      expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate');
+      for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+        expect(response.headers.get(name)).toBe(value);
+      }
+      expect(await response.text()).toContain('rendered /404');
+      expect(calls).toEqual([{ url: 'https://deck.example/404', method: 'GET', decks: 1 }]);
+    },
+  );
+
+  it('answers HEAD with 404 and no body', async () => {
+    const { env } = createEnv();
+    const response = await createWorker(createRender().render).fetch(
+      request('/no-such-page', { method: 'HEAD' }),
+      env,
+    );
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe('');
+  });
+
+  it('answers 405 for other methods without reading D1', async () => {
+    const { env, queries } = createEnv();
+    const response = await createWorker(createRender().render).fetch(
+      request('/no-such-page', { method: 'POST' }),
+      env,
+    );
+    expect(response.status).toBe(405);
+    expect(queries).toEqual([]);
+  });
+});
+
+describe('worker pages', () => {
+  it.each(['/', DECK_PATH])(
+    'renders %s with the decks of D1 and the page headers',
+    async (path) => {
+      const { env, queries } = createEnv();
+      const { render, calls } = createRender();
+      const response = await createWorker(render).fetch(request(path), env);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain('rendered');
+      expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate');
+      for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+        expect(response.headers.get(name)).toBe(value);
+      }
+      expect(calls).toEqual([{ url: `https://deck.example${path}`, method: 'GET', decks: 1 }]);
+      expect(queries).toHaveLength(1);
+      expect(queries[0]).toContain('ORDER BY published_at DESC');
+    },
+  );
+
+  it('renders a HEAD request as GET and answers without a body', async () => {
+    const { env } = createEnv();
+    const { render, calls } = createRender();
+    const response = await createWorker(render).fetch(request('/', { method: 'HEAD' }), env);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('');
+    expect(calls[0].method).toBe('GET');
+  });
+
+  it('answers a revisit that holds the same HTML with 304, and never the not-found page', async () => {
+    const { env } = createEnv();
+    const { render } = createRender();
+    const worker = createWorker(render);
+    const etag = (await worker.fetch(request('/'), env)).headers.get('ETag');
+    expect(etag).toMatch(/^W\/"[0-9a-f]{32}"$/);
+
+    const revisit = await worker.fetch(
+      request('/', { headers: { 'If-None-Match': etag ?? '' } }),
+      env,
+    );
+    expect(revisit.status).toBe(304);
+    expect(await revisit.text()).toBe('');
+
+    const missing = await worker.fetch(request('/nope'), env);
+    const missingAgain = await worker.fetch(
+      request('/nope', { headers: { 'If-None-Match': missing.headers.get('ETag') ?? '' } }),
+      env,
+    );
+    expect(missingAgain.status).toBe(404);
+  });
+
+  it('redirects /index.html to the list without reading D1', async () => {
+    const { env, queries } = createEnv();
+    const { render } = createRender();
+    const response = await createWorker(render).fetch(request('/index.html?x=1'), env);
+    expect(response.status).toBe(307);
+    expect(response.headers.get('Location')).toBe('/?x=1');
+    expect(queries).toHaveLength(0);
+  });
+
+  it('answers with the not-found page when the application has no such page', async () => {
+    const { env } = createEnv();
+    const { render } = createRender();
+    const response = await createWorker((request, context) =>
+      new URL(request.url).pathname === '/404' ? render(request, context) : Promise.resolve(null),
+    ).fetch(request('/'), env);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toContain('rendered /404');
+  });
+});
+
+describe('worker redirects', () => {
+  it.each(['/wrong-slug-mh6w7ey1', '/mh6w7ey1', '/WRONG-SLUG-MH6W7EY1', `${DECK_PATH}/`])(
+    'redirects %s to the canonical path and keeps the query',
+    async (path) => {
+      const { env } = createEnv();
+      const { render, calls } = createRender();
+      const response = await createWorker(render).fetch(request(`${path}?a=1`), env);
+      expect(response.status).toBe(308);
+      expect(response.headers.get('Location')).toBe(`${DECK_PATH}?a=1`);
+      expect(calls).toEqual([]);
+    },
+  );
+});
+
+describe('worker sitemap and feed', () => {
+  it.each(['/sitemap.xml', '/feed.xml'])('generates %s from the rows of D1', async (path) => {
+    const { env } = createEnv();
+    const response = await createWorker(createRender().render).fetch(request(path), env);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('application/xml');
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate');
+    expect(await response.text()).toContain(`https://deck.lacolaco.net${DECK_PATH}`);
+  });
+});
+
+describe('worker files', () => {
+  const files = {
+    'pdf/a.pdf': { body: new TextEncoder().encode('0123456789'), contentType: 'application/pdf' },
+    'thumbnails/mh6w7ey1.png': { body: new Uint8Array([1, 2, 3]), contentType: 'image/png' },
+    'pdf/日本語.pdf': { body: new Uint8Array([1]), contentType: 'application/pdf' },
+  };
+
+  it('serves an object with its type, ETag and cache headers, without reading D1', async () => {
+    const { env, queries } = createEnv(files);
+    const response = await createWorker(createRender().render).fetch(request('/pdf/a.pdf'), env);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('application/pdf');
+    expect(response.headers.get('ETag')).toBe('"abc"');
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=86400');
+    expect(response.headers.get('Accept-Ranges')).toBe('bytes');
+    expect(response.headers.get('Content-Length')).toBe('10');
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      expect(response.headers.get(name)).toBe(value);
+    }
+    expect(await response.text()).toBe('0123456789');
+    expect(queries).toEqual([]);
+  });
+
+  it('looks up a percent-encoded path by its decoded key', async () => {
+    const { env, fileRequests } = createEnv(files);
+    const response = await createWorker(createRender().render).fetch(
+      request(`/pdf/${encodeURIComponent('日本語.pdf')}`),
+      env,
+    );
+    expect(response.status).toBe(200);
+    expect(fileRequests[0].key).toBe('pdf/日本語.pdf');
+  });
+
+  it('answers a matching If-None-Match with 304 and no body', async () => {
+    const { env } = createEnv(files);
+    const response = await createWorker(createRender().render).fetch(
+      request('/thumbnails/mh6w7ey1.png', { headers: { 'If-None-Match': '"abc"' } }),
+      env,
+    );
+    expect(response.status).toBe(304);
+    expect(response.headers.get('ETag')).toBe('"abc"');
+    expect(await response.text()).toBe('');
+  });
+
+  it('answers a Range request with 206 and the Content-Range of the bytes', async () => {
+    const { env } = createEnv(files);
+    const response = await createWorker(createRender().render).fetch(
+      request('/pdf/a.pdf', { headers: { Range: 'bytes=2-4' } }),
+      env,
+    );
+    expect(response.status).toBe(206);
+    expect(response.headers.get('Content-Range')).toBe('bytes 2-4/10');
+    expect(response.headers.get('Content-Length')).toBe('3');
+    expect(await response.text()).toBe('234');
+  });
+
+  it('answers HEAD with the headers of the object and no body', async () => {
+    const { env } = createEnv(files);
+    const response = await createWorker(createRender().render).fetch(
+      request('/pdf/a.pdf', { method: 'HEAD' }),
+      env,
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Length')).toBe('10');
+    expect(await response.text()).toBe('');
+  });
+
+  it.each(['/pdf/missing.pdf', '/thumbnails/', '/pdf/%E0%A4%A'])(
+    'answers %s with the not-found page and status 404',
+    async (path) => {
+      const { env } = createEnv(files);
+      const { render, calls } = createRender();
+      const response = await createWorker(render).fetch(request(path), env);
+      expect(response.status).toBe(404);
+      expect(calls.map((call) => new URL(call.url).pathname)).toEqual(['/404']);
+    },
+  );
+});
+
+describe('worker site events', () => {
+  const post = (body: string, origin = 'https://deck.example') =>
+    new Request('https://deck.example/api/events', {
+      method: 'POST',
+      headers: { Origin: origin },
+      body,
+    });
+  const worker = createWorker(createRender().render);
+
+  it('records an event reported by a page of the site', async () => {
+    const { env, recorded, queries } = createEnv();
+    const response = await worker.fetch(
+      post('{"name":"pdf_download","path":"/deck-abcdefgh"}'),
+      env,
+    );
+    expect(response.status).toBe(204);
+    expect(recorded).toEqual([
+      { indexes: ['pdf_download'], blobs: ['pdf_download', '/deck-abcdefgh'] },
+    ]);
+    expect(queries).toEqual([]);
+  });
+
+  it('rejects another origin, an unknown event and other methods without recording', async () => {
+    const { env, recorded } = createEnv();
+    const body = '{"name":"page_view","path":"/"}';
+    expect((await worker.fetch(post(body, 'https://evil.example'), env)).status).toBe(403);
+    expect((await worker.fetch(post('{"name":"x","path":"/"}'), env)).status).toBe(400);
+    const oversized = post(JSON.stringify({ name: 'page_view', path: '/', pad: 'a'.repeat(2000) }));
+    expect((await worker.fetch(oversized, env)).status).toBe(400);
+    expect((await worker.fetch(new Request('https://deck.example/api/events'), env)).status).toBe(
+      405,
+    );
+    expect(recorded).toEqual([]);
+  });
+});

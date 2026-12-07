@@ -1,14 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { type Deck, formatDeckDate, getDeckRouteSegment } from '../../../data/deck';
-import { DECKS } from '../../../data/decks';
+import { FIXTURE_DECKS } from '../../../data/deck.fixture';
+import { DECKS } from '../../decks';
 import { DeckDetail } from './deck-detail';
 import { PDF_LOADER, type PdfDocumentHandle } from './pdf-viewer';
 
 function findRequiredDeck(predicate: (deck: Deck) => boolean): Deck {
-  const deck = DECKS.find(predicate);
+  const deck = FIXTURE_DECKS.find(predicate);
   if (!deck) {
-    throw new Error('Expected matching deck in DECKS');
+    throw new Error('Expected matching deck in FIXTURE_DECKS');
   }
   return deck;
 }
@@ -29,6 +30,7 @@ describe('DeckDetail', () => {
       imports: [DeckDetail],
       providers: [
         provideRouter([]),
+        { provide: DECKS, useValue: FIXTURE_DECKS },
         { provide: PDF_LOADER, useValue: () => Promise.resolve(fakeDoc) },
       ],
     }).compileComponents();
@@ -105,15 +107,9 @@ describe('DeckDetail', () => {
       ],
     };
     const plain: Deck = { ...base, id: '01M28FQ3C071G50PVT7FV1RPBF', slug: 'fixture-plain' };
-    const mutableDecks = DECKS as Deck[];
 
     beforeEach(() => {
-      mutableDecks.push(described, plain);
-    });
-
-    afterEach(() => {
-      mutableDecks.splice(mutableDecks.indexOf(described), 1);
-      mutableDecks.splice(mutableDecks.indexOf(plain), 1);
+      TestBed.overrideProvider(DECKS, { useValue: [...FIXTURE_DECKS, described, plain] });
     });
 
     async function render(deck: Deck): Promise<HTMLElement> {

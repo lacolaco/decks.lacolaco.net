@@ -18,6 +18,11 @@ export interface Deck {
   links?: DeckLink[];
 }
 
+/** What the Worker hands to the server-side render of a request (`REQUEST_CONTEXT`). */
+export interface DeckRequestContext {
+  decks: readonly Deck[];
+}
+
 export const SITE_ORIGIN = 'https://deck.lacolaco.net';
 export const SITE_NAME = 'laco²decks';
 export const AUTHOR = { name: 'lacolaco', url: 'https://lacolaco.net' } as const;

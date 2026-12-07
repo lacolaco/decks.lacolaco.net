@@ -22,6 +22,6 @@ Every page exposes its canonical URL, `/sitemap.xml` lists the root and every de
 
 ## Gotchas
 
-- Production data may have no deck with a `description`. Then the journey cannot prove that a deck's own description reaches its `<meta>` or the JSON-LD `description`, or that its text is escaped. Unit tests (`src/app/app.routes.spec.ts`, `src/data/deck.spec.ts`) cover that with fixture decks, including a title with `</script>` and quotes. To prove it end to end, add a `description` to one deck in `src/data/decks.ts`, rebuild, relaunch, and read the page's `<meta name="description">` and JSON-LD block. Do not commit that data.
+- Production data may have no deck with a `description`. Then the journey cannot prove that a deck's own description reaches its `<meta>` or the JSON-LD `description`, or that its text is escaped. Unit tests (`src/app/app.routes.spec.ts`, `src/data/deck.spec.ts`) cover that with fixture decks, including a title with `</script>` and quotes. To prove it end to end, set a `description` on one row of the local D1 (no rebuild needed), reload, and read the page's `<meta name="description">` and JSON-LD block. Do not commit that data.
 - The generated description wording is provisional; the owner decides it.
 - JSON-LD is serialised with `JSON.stringify` and `<` escaped as `\u003c`, so a title cannot close the script element. The `security` and `notfound` journeys skip `application/ld+json` blocks when they hash inline scripts, as they skip `application/json`.

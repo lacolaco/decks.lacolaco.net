@@ -32,7 +32,11 @@
             ],
             "styles": ["src/styles.css"],
             "server": "src/main.server.ts",
-            "outputMode": "static",
+            "outputMode": "server",
+            "ssr": {
+              "entry": "src/server.ts",
+              "platform": "neutral"
+            },
             "security": {
               "allowedHosts": []
             }

@@ -6,5 +6,11 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["scripts/**/*.mts", "scripts/**/*.ts", "vite.config.mts", "cloudflare.config.ts"]
+  "include": [
+    "scripts/**/*.mts",
+    "scripts/**/*.ts",
+    "vite.config.mts",
+    "vitest.config.mts",
+    "cloudflare.config.ts"
+  ]
 }

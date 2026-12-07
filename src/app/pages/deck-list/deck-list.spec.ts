@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { formatDeckDate, getDeckThumbnailPath, sortDecksNewestFirst } from '../../../data/deck';
-import { DECKS } from '../../../data/decks';
+import { FIXTURE_DECKS } from '../../../data/deck.fixture';
+import { DECKS } from '../../decks';
 import { LIST_DESCRIPTION } from '../../social-tags';
 import { DeckList } from './deck-list';
 
@@ -9,7 +10,7 @@ describe('DeckList', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DeckList],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), { provide: DECKS, useValue: FIXTURE_DECKS }],
     }).compileComponents();
   });
 
@@ -21,7 +22,7 @@ describe('DeckList', () => {
     expect(element.querySelector('h1')?.textContent.trim()).toBe('laco²decks');
 
     const cards = element.querySelectorAll('a.deck-card');
-    const sorted = sortDecksNewestFirst(DECKS);
+    const sorted = sortDecksNewestFirst(FIXTURE_DECKS);
     expect(cards).toHaveLength(sorted.length);
 
     const firstCard = cards[0];
@@ -114,7 +115,7 @@ describe('DeckList', () => {
     document.body.append(fixture.nativeElement as HTMLElement);
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
-    const total = DECKS.length;
+    const total = FIXTURE_DECKS.length;
     const leave: ((input: HTMLInputElement) => void)[] = [
       () => element.querySelector<HTMLButtonElement>('button[aria-label="Close search"]')?.click(),
       (input) => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
@@ -144,7 +145,7 @@ describe('DeckList', () => {
     if (!status) {
       throw new Error('status region missing');
     }
-    const total = DECKS.length;
+    const total = FIXTURE_DECKS.length;
 
     expect(status.textContent.trim()).toBe(`${total} decks`);
 
@@ -187,7 +188,7 @@ describe('DeckList', () => {
       if (!input || !status) {
         throw new Error('search input or status region missing');
       }
-      const total = DECKS.length;
+      const total = FIXTURE_DECKS.length;
       const observer = new MutationObserver(() => undefined);
       observer.observe(status, {
         childList: true,

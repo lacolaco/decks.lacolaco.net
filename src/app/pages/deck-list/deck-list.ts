@@ -10,7 +10,7 @@ import {
   type Deck,
 } from '../../../data/deck';
 import { searchDecks } from '../../../data/deck-search';
-import { DECKS } from '../../../data/decks';
+import { DECKS } from '../../decks';
 import { DECK_MEDIA_TRANSITION_NAME, DeckTransition } from '../../shared/deck-transition';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
@@ -184,6 +184,7 @@ interface DeckCardView {
   `,
 })
 export class DeckList {
+  private readonly decks = inject(DECKS);
   protected readonly description = LIST_DESCRIPTION;
   protected readonly query = signal('');
   protected readonly searchOpen = signal(false);
@@ -195,7 +196,7 @@ export class DeckList {
   });
 
   protected readonly cards = computed<readonly DeckCardView[]>(() =>
-    sortDecksNewestFirst(DECKS).map((deck: Deck, index) => ({
+    sortDecksNewestFirst(this.decks).map((deck: Deck, index) => ({
       id: deck.id,
       title: deck.title,
       path: getDeckPath(deck),

@@ -2,30 +2,43 @@
 
 Source of <https://deck.lacolaco.net>, the list of lacolaco's slide decks. Each deck has its own page that shows a Google Slides embed or a PDF viewer.
 
-The site is an Angular application prerendered to static files and served by Cloudflare Workers static assets. A small Worker (`worker/`) answers only when no static file matches: it redirects other spellings of a deck URL to the canonical one and answers the rest with the prerendered not-found page (`404/index.html`) and status 404.
+The site is an Angular application rendered per request on a Cloudflare Worker (`worker/`). The decks live in a Cloudflare D1 database and the PDFs and thumbnails in a Cloudflare R2 bucket, so adding a deck needs neither a build nor a deploy. The Worker serves the built JS, CSS and icons from static assets and answers every other request itself.
 
 ## Requirements
 
 - Node.js in the version of `.node-version`
 - pnpm in the version of `packageManager` in `package.json`
-- Google Chrome at its default macOS location (`/Applications/Google Chrome.app`) or at `CHROME_PATH`, only to render the thumbnail of a new PDF deck
+- Google Chrome (the `chrome` channel of Playwright), only for the browser journeys of the `verify-deck` skill
 
 Cloudflare is operated with the `cf` CLI, which `pnpm install` provides. This repository does not use wrangler.
+
+## Data flow
+
+- D1 database `deck-lacolaco-net`, binding `DB`: table `decks`, one row per deck (`migrations/0001_create_decks.sql`). `source` is the JSON of `DeckSource` and `links` the JSON of `DeckLink[]` (`src/data/deck.ts`); `url_id` is the last 8 characters of `id`, lowercased.
+- R2 bucket `deck-lacolaco-net-assets`, binding `FILES`: `pdf/<file>` holds a PDF deck's file and its `<stem>.png` thumbnail, `thumbnails/<url_id>.png` the thumbnail of a Google Slides deck.
+- On every request the Worker reads the decks once (`worker/decks.ts` parses the rows into `Deck` and rejects an invalid one), then answers:
+  - `/api/events`: records a site event (unchanged).
+  - `/pdf/*` and `/thumbnails/*`: the R2 object, with its `ETag`, conditional requests (304) and byte ranges (206). A missing object gets the not-found page.
+  - `/sitemap.xml` and `/feed.xml`: built from the rows (`worker/sitemap.ts`, `worker/feed.ts`).
+  - another spelling of a deck URL: a 308 redirect to the canonical path.
+  - `/`, a deck page and the not-found page (status 404): rendered by the Angular server application (`src/server.ts`) with the decks as the request context. The server render copies them into `TransferState`, so the browser takes them from the page it hydrates and never fetches them (`DECKS` in `src/app/decks.ts`).
+- Cloudflare Workers Builds needs no data access: `pnpm run check`, `pnpm test` and `pnpm run build` touch neither D1 nor R2.
 
 ## Development
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm start            # Angular dev server on http://localhost:4200
+pnpm run build
+node .claude/skills/verify-deck/control.mjs launch   # http://localhost:4173, with a local D1 and R2
 ```
 
-The dev server does not run the Worker and does not apply `public/_headers`. To see the site as it is served, build it and run `pnpm exec vite preview`. `pnpm run preview` (`cf dev`) runs the Worker but does not apply `public/_headers` either.
+`launch` serves the build with `vite preview` and `public/_headers` applied, on a local D1 filled from `migrations/` and a local R2 filled from `.cache/r2/`, a git-ignored copy of the remote bucket (`.claude/skills/verify-deck/SKILL.md` describes both). `pnpm start` (the Angular dev server) has no Worker and therefore no decks. `pnpm run preview` (`cf dev`) runs the Worker but does not apply `public/_headers`.
 
 ## Checks
 
 ```sh
 pnpm run check        # lint, type-check and format check
-pnpm test             # unit tests of the application, the Worker and the scripts
+pnpm test             # unit tests of the application and the Worker
 ```
 
 Run both before opening a pull request.
@@ -36,25 +49,15 @@ Run both before opening a pull request.
 pnpm run build
 ```
 
-The build validates `src/data/decks.ts`, fetches the Google Slides thumbnails (it needs network access), prerenders every page and bundles the Worker.
+The build bundles the Angular application for the browser and the server, then the Worker. It needs no network access.
 
 ## Adding a deck
 
-On GitHub (web or mobile app), run the `Add deck` workflow (Actions → Add deck → Run workflow) with the title, slug, talk date and source. The source is a Google Slides URL, or the file name of a PDF uploaded to `incoming/` beforehand. The workflow adds the entry, runs the checks and tests, and commits to `main`, which deploys the site. A rejected input fails the run and leaves `main` unchanged.
-
-The workflow runs this script, which also works from a local clone:
-
-```sh
-node scripts/add-deck.mts --title <title> --slug <ascii-slug> --published <ISO date-time> --source <Google Slides URL | PDF path>
-```
-
-`.claude/skills/add-deck/SKILL.md` describes the inputs and the steps after the script.
-
-A deck may also have a `description` (plain text, used as the page's meta description) and `links` (`{ title, url }[]`), both optional and edited by hand in `src/data/decks.ts`.
+Insert a row into the `decks` table and, for a PDF deck, put the PDF and its `<stem>.png` thumbnail into R2 as `pdf/<file>` and `pdf/<stem>.png`; for a Google Slides deck put the thumbnail as `thumbnails/<url_id>.png`. The site shows the deck on the next request. A registration screen for this is not built yet.
 
 ## Deploy
 
-Cloudflare Workers Builds deploys every push to `main` after `pnpm run check`, `pnpm test` and `pnpm run build` pass. No manual step is needed.
+Cloudflare Workers Builds deploys every push to `main` after `pnpm run check`, `pnpm test` and `pnpm run build` pass. No manual step is needed. A deck is not a deploy: it is data in D1 and R2.
 
 Every other pushed branch gets a preview at `https://<branch>-deck-lacolaco-net.lacolaco.workers.dev`, where `<branch>` is the branch name turned into a URL slug. Previews sit behind Cloudflare Access and are removed when the branch is deleted.
 

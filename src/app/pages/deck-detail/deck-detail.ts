@@ -6,7 +6,7 @@ import {
   getDeckPdfUrl,
   getDeckRouteSegment,
 } from '../../../data/deck';
-import { DECKS } from '../../../data/decks';
+import { DECKS } from '../../decks';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { PdfViewer } from './pdf-viewer';
@@ -154,11 +154,12 @@ import { PdfViewer } from './pdf-viewer';
 })
 export class DeckDetail {
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly decks = inject(DECKS);
 
   readonly deckSlugId = input.required<string>();
 
   protected readonly deck = computed(() =>
-    DECKS.find((entry) => getDeckRouteSegment(entry) === this.deckSlugId()),
+    this.decks.find((entry) => getDeckRouteSegment(entry) === this.deckSlugId()),
   );
 
   protected readonly publishedDate = computed(() => {
