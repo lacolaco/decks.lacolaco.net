@@ -33,8 +33,8 @@ interface DeckCardView {
   imports: [DeckSearchBox, NgOptimizedImage, RouterLink, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
-      <deck-site-header [isHome]="true">
-        <deck-search-box [(query)]="query" />
+      <deck-site-header [isHome]="true" [pageActionExpanded]="searchOpen()">
+        <deck-search-box [(query)]="query" [(open)]="searchOpen" />
       </deck-site-header>
       <main class="main">
         <div class="container">
@@ -186,6 +186,7 @@ interface DeckCardView {
 export class DeckList {
   protected readonly description = LIST_DESCRIPTION;
   protected readonly query = signal('');
+  protected readonly searchOpen = signal(false);
   protected readonly mediaTransitionName = DECK_MEDIA_TRANSITION_NAME;
   private readonly deckTransition = inject(DeckTransition);
   protected readonly transitionPath = computed(() => {

@@ -4,8 +4,8 @@ A search button in the header of the list page opens a search field inside the h
 
 ## Sub-features
 
-- `search-open` the closed search is one header button (`Search decks`). It turns into the field and a `Close search` button in place and focuses the field. At 640px or less the field covers the whole header row (site title and other actions) at 16px so iOS does not zoom; wider, it sits where the button was. Opening changes neither the header's height nor the cards' position.
-- `search-close` Escape or `Close search` clears the query, shows every deck and returns the focus to the button. Leaving an empty field closes it; a field with a query stays open.
+- `search-open` the closed search is one header button (`Search decks`). It turns into the field and a `Close search` button in place and focuses the field. At 640px or less the field takes the whole header row at 16px so iOS does not zoom, and the header hides the site title, Feed and Theme meanwhile (out of the tab order and the accessibility tree); wider, it sits where the button was. Opening changes neither the header's height nor the cards' position.
+- `search-close` Escape or `Close search` clears the query, shows every deck and returns the focus to the button. The focus leaving an empty field and its close button closes it (Tab from the field to the button does not); a field with a query stays open.
 - `search-filter` typing narrows the cards; matching ignores case and full-width/half-width differences, accepts every whitespace-separated term, and tolerates a small typo in terms of 4 or more characters.
 - `search-order` decks whose title contains every term come before decks matched only approximately; each group keeps newest-first order.
 - `search-status` a visually hidden polite live region announces `<n> decks` (`1 deck`), and the text settles 250ms after the last keystroke so a screen reader speaks it once while the cards still filter at once; with no match the cards are replaced by `No decks match your search.`

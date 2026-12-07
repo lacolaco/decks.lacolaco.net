@@ -132,6 +132,46 @@ try {
     width > 640 || (field.width > field.viewport * 0.6 && field.fontSize >= 16),
     field,
   );
+  // Keyboard from the empty open field: the focus must stay on something the visitor can see.
+  const focused = () =>
+    page.evaluate(() => {
+      const element = document.activeElement;
+      const box = element.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return {
+        name: element.getAttribute('aria-label') ?? element.className ?? element.tagName,
+        onTop: element === top || element.contains(top),
+      };
+    });
+  await page.keyboard.press('Tab');
+  const afterTab = await focused();
+  check(
+    'Tab from the empty field moves to its close button and keeps the field open',
+    afterTab.name === 'Close search' && afterTab.onTop && (await input.count()) === 1,
+    afterTab,
+  );
+  await input.fill('ang');
+  await input.focus();
+  const stops = [];
+  for (let step = 0; step < 4; step++) {
+    await page.keyboard.press('Tab');
+    stops.push(await focused());
+  }
+  check(
+    'every Tab stop after the field is on top at its own position (nothing focused under the field)',
+    stops.every((stop) => stop.onTop),
+    { stops },
+  );
+  check(
+    'on a narrow screen the open field hides the site title, Feed and Theme',
+    width > 640 ||
+      ((await page.getByRole('heading', { level: 1 }).count()) === 0 &&
+        (await page.getByRole('link', { name: 'Feed' }).count()) === 0 &&
+        (await page.getByRole('button', { name: 'Theme' }).count()) === 0),
+    { feed: await page.getByRole('link', { name: 'Feed' }).count() },
+  );
+  await input.fill('');
+  await input.focus();
   await shot('open');
   const all = await titles();
   check('an empty query shows every deck', all.length > 0, { count: all.length });

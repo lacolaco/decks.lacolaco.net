@@ -84,16 +84,26 @@ describe('DeckList', () => {
     expect(input.getAttribute('aria-label')).toBe('Search decks by title');
     expect(document.activeElement).toBe(input);
     expect(opener()).toBeNull();
+    // The header learns that the field is open; on a narrow screen it hides what the field covers.
+    expect(element.querySelector('.header-row')?.classList).toContain('page-action-expanded');
 
-    // Leaving an empty field closes it; a field with a query stays.
-    input.dispatchEvent(new FocusEvent('blur'));
+    // Tab from the empty field reaches its close button: the field stays, so the focus is not lost.
+    const closeButton = element.querySelector<HTMLButtonElement>(
+      'button[aria-label="Close search"]',
+    );
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: closeButton }));
+    await fixture.whenStable();
+    expect(element.querySelector('input[type="search"]')).toBe(input);
+
+    // The focus leaving the empty field and its button closes it; a field with a query stays.
+    closeButton?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await fixture.whenStable();
     expect(element.querySelector('input[type="search"]')).toBeNull();
 
     const again = await openSearch(fixture, element);
     again.value = 'angular';
     again.dispatchEvent(new Event('input'));
-    again.dispatchEvent(new FocusEvent('blur'));
+    again.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await fixture.whenStable();
     expect(element.querySelector('input[type="search"]')).toBe(again);
     (fixture.nativeElement as HTMLElement).remove();
