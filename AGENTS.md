@@ -60,7 +60,7 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 ## Styling
 
 - Design tokens live in `:root` of `src/styles.css`: colors, `--space-*`, `--font-size-*`, `--font-weight-strong`, `--radius-*`, `--transition-fast`. Use a token when one holds the value; add a token only for a value that two or more places share.
-- A bordered button or button-like link uses the global `.control` class and sets only its own size.
+- A bordered button or button-like link uses the global `.control` class and adds only its own size and, where needed, its transition.
 - A change that must not alter the look is proven with `.claude/skills/verify-deck/browser-styles.mjs` (see the `verify-deck` skill).
 
 ## Pre-PR Verification

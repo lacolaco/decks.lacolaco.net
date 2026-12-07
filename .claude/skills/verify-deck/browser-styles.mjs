@@ -50,7 +50,7 @@ const collect = () => {
       walk(child, `${key}>${child.tagName.toLowerCase()}[${index}]`);
     });
   };
-  walk(document.body, 'body');
+  walk(document.documentElement, 'html');
   return snapshot;
 };
 
@@ -144,7 +144,7 @@ for (const name of new Set([...Object.keys(baseline), ...Object.keys(states)])) 
       });
       continue;
     }
-    for (const property of Object.keys(before[key])) {
+    for (const property of new Set([...Object.keys(before[key]), ...Object.keys(after[key])])) {
       if (before[key][property] !== after[key][property]) {
         differences.push({
           state: name,
