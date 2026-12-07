@@ -1,3 +1,4 @@
+import { SITE_EVENTS_PATH, parseSiteEvent } from '../src/data/site-event';
 import { resolveDeckRedirect } from './redirect';
 import { DECK_ROUTES_BY_ID } from './routes.generated';
 import { SECURITY_HEADERS } from './security-headers';
@@ -8,15 +9,37 @@ const NOT_FOUND_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
 
 export interface Env {
   ASSETS: Fetcher;
+  EVENTS: AnalyticsEngineDataset;
+}
+
+/** Stores a site event the browser reported. Only pages of this site may report. */
+async function recordSiteEvent(request: Request, env: Env, origin: string): Promise<Response> {
+  const respond = (status: number) => new Response(null, { status, headers: SECURITY_HEADERS });
+  if (request.method !== 'POST') {
+    return respond(405);
+  }
+  if (request.headers.get('Origin') !== origin) {
+    return respond(403);
+  }
+  const event = parseSiteEvent(await request.text());
+  if (!event) {
+    return respond(400);
+  }
+  env.EVENTS.writeDataPoint({ indexes: [event.name], blobs: [event.name, event.path] });
+  return respond(204);
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === SITE_EVENTS_PATH) {
+      return recordSiteEvent(request, env, url.origin);
+    }
+
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Method Not Allowed', { status: 405, headers: SECURITY_HEADERS });
     }
 
-    const url = new URL(request.url);
     const redirect = resolveDeckRedirect(url.pathname, DECK_ROUTES_BY_ID);
     if (redirect) {
       return new Response(null, {

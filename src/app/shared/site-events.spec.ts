@@ -1,0 +1,36 @@
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { Component } from '@angular/core';
+import { SiteEvents, providePageViewEvents } from './site-events';
+
+@Component({ template: '' })
+class Page {}
+
+describe('site events', () => {
+  const sendBeacon = vi.fn<(url: string, body: string) => boolean>(() => true);
+
+  beforeEach(() => {
+    sendBeacon.mockClear();
+    Object.defineProperty(navigator, 'sendBeacon', { value: sendBeacon, configurable: true });
+  });
+
+  it('sends the event name and the current page path', () => {
+    TestBed.inject(SiteEvents).track('pdf_download');
+    expect(sendBeacon).toHaveBeenCalledWith(
+      '/api/events',
+      JSON.stringify({ name: 'pdf_download', path: location.pathname }),
+    );
+  });
+
+  it('reports a page view after each navigation', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: '**', component: Page }]), providePageViewEvents()],
+    });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/a');
+    await router.navigateByUrl('/b');
+    expect(
+      sendBeacon.mock.calls.map(([, body]) => (JSON.parse(body) as { name: string }).name),
+    ).toEqual(['page_view', 'page_view']);
+  });
+});
