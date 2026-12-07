@@ -161,6 +161,28 @@ const morphs = (result) => MORPH.every((name) => result.seen.includes(name));
     },
   );
 
+  // Same deep card, back by the site title link: a link navigation starts at the top, so the list must scroll
+  // to the card before the animation starts.
+  await navigateAndRecord(page, { kind: 'card', index: cardIndex });
+  const deepTitle = await navigateAndRecord(page, { kind: 'title' });
+  const deepTitleRect = await page.evaluate((h) => {
+    const rect = document.querySelector(`a.deck-card[href="${h}"]`).getBoundingClientRect();
+    return {
+      top: rect.top,
+      bottom: rect.bottom,
+      height: window.innerHeight,
+      scrollY: window.scrollY,
+    };
+  }, href);
+  check(
+    'scrolled deck to list (site title): the card is on screen while the viewer morphs into it',
+    morphs(deepTitle) &&
+      deepTitleRect.top >= 0 &&
+      deepTitleRect.bottom <= deepTitleRect.height &&
+      deepTitle.scrollWhileAnimating === deepTitleRect.scrollY,
+    { ...deepTitle, deepTitleRect },
+  );
+
   // Direct visit of a deck page, then the site title: the list renders fresh and still morphs.
   await page.goto(`${base}${href}`, { waitUntil: 'networkidle' });
   const fromDirect = await navigateAndRecord(page, { kind: 'title' });
@@ -171,6 +193,7 @@ const morphs = (result) => MORPH.every((name) => result.seen.includes(name));
   );
 
   // Press feedback.
+  await page.evaluate(() => window.scrollTo(0, 0));
   const button = page.locator('.theme-button');
   const box = await button.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

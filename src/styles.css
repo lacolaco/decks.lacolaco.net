@@ -117,6 +117,14 @@ a {
   animation-duration: 150ms;
 }
 
+/* The viewer is taller than the 16:9 thumbnail by its control bar; fill the moving box and crop the rest. */
+::view-transition-old(deck-media),
+::view-transition-new(deck-media) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .control:active:not(:disabled) {
     transform: scale(0.94);

@@ -1,6 +1,7 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink, Scroll } from '@angular/router';
 import {
   formatDeckDate,
   getDeckPath,
@@ -238,6 +239,25 @@ export class DeckList {
   protected readonly announcedCount = signal(this.visibleCards().length);
 
   constructor() {
+    // Arriving from a deck page by a link starts the list at the top, where the deck's card can be off screen
+    // and the viewer would shrink into nothing visible. The router emits Scroll after it has set its own position.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    inject(Router)
+      .events.pipe(takeUntilDestroyed())
+      .subscribe((event) => {
+        const path = this.transitionPath();
+        if (!(event instanceof Scroll) || event.position !== null || path === null) {
+          return;
+        }
+        // The router's own subscriber scrolls to the top on the same event; a microtask runs after every subscriber.
+        queueMicrotask(() => {
+          const card = host.querySelector(`a.deck-card[href="${path}"]`);
+          const rect = card?.getBoundingClientRect();
+          if (rect && (rect.top < 0 || rect.bottom > window.innerHeight)) {
+            card?.scrollIntoView({ block: 'center' });
+          }
+        });
+      });
     effect((onCleanup) => {
       const count = this.visibleCards().length;
       const timer = setTimeout(() => {
