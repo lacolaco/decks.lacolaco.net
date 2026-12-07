@@ -117,12 +117,14 @@ a {
   animation-duration: 150ms;
 }
 
-/* The viewer is taller than the 16:9 thumbnail by its control bar; fill the moving box and crop the rest. */
+/* The viewer is taller than the 16:9 thumbnail by its control bar; fill the moving box and crop the rest.
+   These pseudo-elements do not clip their image by default, so `overflow: clip` does the cropping. */
 ::view-transition-old(deck-media),
 ::view-transition-new(deck-media) {
   height: 100%;
   object-fit: cover;
   object-position: top;
+  overflow: clip;
 }
 
 @media (prefers-reduced-motion: no-preference) {

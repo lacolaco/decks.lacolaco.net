@@ -59,6 +59,7 @@ async function navigateAndRecord(page, action) {
   return page.evaluate(async (act) => {
     const seen = new Set();
     let scrollWhileAnimating = null;
+    const spills = new Set();
     const startPath = window.location.pathname;
     if (act.kind === 'card') {
       document.querySelectorAll('a.deck-card')[act.index].click();
@@ -76,6 +77,24 @@ async function navigateAndRecord(page, action) {
       for (const animation of running) {
         seen.add(animation.effect.pseudoElement);
       }
+      if (running.some((animation) => animation.effect.pseudoElement.includes('deck-media'))) {
+        // Bottom edge of the moving box and of the two images painted in it; an image below the box spills.
+        const root = document.documentElement;
+        const bottom = (pseudo) => {
+          const style = window.getComputedStyle(root, pseudo);
+          return { height: parseFloat(style.height), overflow: style.overflow };
+        };
+        const group = bottom('::view-transition-group(deck-media)');
+        for (const pseudo of [
+          '::view-transition-old(deck-media)',
+          '::view-transition-new(deck-media)',
+        ]) {
+          const image = bottom(pseudo);
+          if (image.overflow !== 'clip' || image.height > group.height + 0.5) {
+            spills.add(`${pseudo} ${image.overflow} ${image.height}>${group.height}`);
+          }
+        }
+      }
       if (running.length > 0 && scrollWhileAnimating === null) {
         scrollWhileAnimating = window.scrollY;
       }
@@ -92,6 +111,7 @@ async function navigateAndRecord(page, action) {
       namedAfter: named,
       scrollY: window.scrollY,
       scrollWhileAnimating,
+      spills: [...spills],
     };
   }, action);
 }
@@ -101,7 +121,9 @@ const MORPH = [
   '::view-transition-new(deck-media)',
   '::view-transition-old(deck-media)',
 ];
-const morphs = (result) => MORPH.every((name) => result.seen.includes(name));
+// A morph also keeps both images clipped to the moving box.
+const morphs = (result) =>
+  MORPH.every((name) => result.seen.includes(name)) && result.spills.length === 0;
 
 {
   const { context, page, problems } = await open('no-preference');
