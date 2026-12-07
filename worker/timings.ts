@@ -1,7 +1,7 @@
-export type TimingName = 'db' | 'r2' | 'render';
+export type TimingName = 'cache' | 'db' | 'r2' | 'render';
 
 /**
- * The time one request waited on D1, R2 and the Angular render, reported in a `Server-Timing` header.
+ * The time one request waited on the edge cache, D1, R2 and the Angular render, reported in a `Server-Timing` header.
  * In the Workers runtime the clock advances only across I/O, so `render` reads near zero unless rendering awaits I/O.
  */
 export interface Timings {

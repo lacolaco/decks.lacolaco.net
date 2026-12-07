@@ -5,7 +5,7 @@ import { verifyAccessToken } from './access';
 import { registerDeck, type AdminDeps } from './admin';
 import { loadDecks } from './decks';
 import { buildFeedXml } from './feed';
-import { isFilePath, serveFile } from './files';
+import { isFilePath, serveFile, type FileCache, type FileSource } from './files';
 import { resolveDeckRedirect } from './redirect';
 import { SECURITY_HEADERS } from './security-headers';
 import { buildSitemapXml } from './sitemap';
@@ -170,12 +170,22 @@ async function handleAdmin(
   return notFound(request, renderPage, await loadDecks(env.DB));
 }
 
-/** The pages, feeds and files anyone may read. The time they wait on D1, R2 and the render goes to `timings`. */
+/** What the Worker reaches outside the request; tests replace it. */
+export interface WorkerDeps extends AdminDeps {
+  /** The edge cache that answers files before R2. */
+  cache: FileCache;
+}
+
+/** The context the runtime passes with a request; `waitUntil` lets the edge cache store a file after the answer is sent. */
+export type RequestContext = Pick<ExecutionContext, 'waitUntil'>;
+
+/** The pages, feeds and files anyone may read. The time they wait on the edge cache, D1, R2 and the render goes to `timings`. */
 async function handlePublic(
   request: Request,
   env: Env,
   url: URL,
   renderPage: RenderPage,
+  files: FileSource,
   timings: Timings,
 ): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -195,7 +205,7 @@ async function handlePublic(
 
   if (isFilePath(url.pathname)) {
     return (
-      (await serveFile(request, env.FILES, timings)) ?? notFound(request, render, await readDecks())
+      (await serveFile(request, files, timings)) ?? notFound(request, render, await readDecks())
     );
   }
 
@@ -244,17 +254,31 @@ async function handlePublic(
 }
 
 /**
+ * The data centre's edge cache, `caches.default`. The DOM library of the shared tsconfig types `caches` without `default`,
+ * and `caches` exists only in the Workers runtime, so it is read on use.
+ */
+function edgeCache(): Cache {
+  return (caches as unknown as { default: Cache }).default;
+}
+
+/**
  * Creates the Worker. `renderPage` is the Angular server application; it is injected so the Worker can be tested without a build.
- * `deps.fetch` is the Worker's outbound `fetch`.
+ * `deps.fetch` is the Worker's outbound `fetch` and `deps.cache` the data centre's edge cache.
  */
 export function createWorker(
   renderPage: RenderPage,
-  deps: AdminDeps = { fetch: (...args) => fetch(...args) },
+  deps: WorkerDeps = {
+    fetch: (...args) => fetch(...args),
+    cache: {
+      match: (...args) => edgeCache().match(...args),
+      put: (...args) => edgeCache().put(...args),
+    },
+  },
 ): {
-  fetch: (request: Request, env: Env) => Promise<Response>;
+  fetch: (request: Request, env: Env, ctx: RequestContext) => Promise<Response>;
 } {
   return {
-    async fetch(request, env) {
+    async fetch(request, env, ctx) {
       const url = new URL(request.url);
       if (url.pathname === SITE_EVENTS_PATH) {
         return recordSiteEvent(request, env, url.origin);
@@ -264,7 +288,14 @@ export function createWorker(
       }
 
       const timings = createTimings();
-      const response = await handlePublic(request, env, url, renderPage, timings);
+      const files: FileSource = {
+        bucket: env.FILES,
+        cache: deps.cache,
+        waitUntil: (promise) => {
+          ctx.waitUntil(promise);
+        },
+      };
+      const response = await handlePublic(request, env, url, renderPage, files, timings);
       const serverTiming = timings.header();
       if (serverTiming !== null) {
         response.headers.set('Server-Timing', serverTiming);
