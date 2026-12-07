@@ -309,6 +309,16 @@ export const DECKS: readonly Deck[] = [
     },
   },
   {
+    id: '01DH48Q2C080T70T0R6H0MX4J7',
+    slug: 'medium-scale-angular-application-redesign',
+    title: '中規模Angularアプリケーションの再設計',
+    publishedAt: '2019-08-01T00:00:00+09:00',
+    source: {
+      kind: 'pdf',
+      file: 'medium-scale-angular-application-redesign.pdf',
+    },
+  },
+  {
     id: '01DD637VC0MFCSEW895ACSERBP',
     slug: 'upgrade-angular-to-v8',
     title: 'Upgrade Angular to v8.0 (Classi Angular Night #3)',
