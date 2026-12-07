@@ -44,7 +44,8 @@ export type PdfLoader = (url: string) => Promise<PdfDocumentHandle>;
 async function loadPdfWithPdfJs(url: string): Promise<PdfDocumentHandle> {
   const pdfjs = await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
-  const loadingTask = pdfjs.getDocument({ url });
+  // A PDF from another producer can hold syntax pdfjs repairs with a console warning; only errors are reported.
+  const loadingTask = pdfjs.getDocument({ url, verbosity: pdfjs.VerbosityLevel.ERRORS });
   try {
     const doc = await loadingTask.promise;
     return {
