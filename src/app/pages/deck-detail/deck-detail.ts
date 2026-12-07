@@ -85,6 +85,8 @@ import { PdfViewer } from './pdf-viewer';
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       overflow: hidden;
+      /* Same name as the deck's thumbnail on the list (DECK_MEDIA_TRANSITION_NAME). */
+      view-transition-name: deck-media;
     }
 
     /* Google Slides embed places a 36px control bar below the 16:9 slide viewport. */

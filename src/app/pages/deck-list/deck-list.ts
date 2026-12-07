@@ -1,5 +1,5 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, computed, effect, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   formatDeckDate,
@@ -10,6 +10,7 @@ import {
 } from '../../../data/deck';
 import { searchDecks } from '../../../data/deck-search';
 import { DECKS } from '../../../data/decks';
+import { DECK_MEDIA_TRANSITION_NAME, DeckTransition } from '../../shared/deck-transition';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { LIST_DESCRIPTION } from '../../social-tags';
@@ -55,7 +56,12 @@ interface DeckCardView {
             @for (deck of visibleCards(); track deck.id) {
               <li>
                 <a class="deck-card" [routerLink]="deck.path">
-                  <div class="thumbnail-frame">
+                  <div
+                    class="thumbnail-frame"
+                    [style.view-transition-name]="
+                      deck.path === transitionPath() ? mediaTransitionName : null
+                    "
+                  >
                     <img
                       [ngSrc]="deck.thumbnailPath"
                       [alt]="deck.title"
@@ -143,7 +149,9 @@ interface DeckCardView {
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       overflow: hidden;
-      transition: border-color var(--transition-fast);
+      transition:
+        border-color var(--transition-fast),
+        transform var(--transition-press);
     }
 
     .deck-card:hover {
@@ -187,6 +195,12 @@ interface DeckCardView {
       font-variant-numeric: tabular-nums;
     }
 
+    @media (prefers-reduced-motion: no-preference) {
+      .deck-card:active {
+        transform: scale(0.985);
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .deck-card {
         transition: none;
@@ -197,6 +211,12 @@ interface DeckCardView {
 export class DeckList {
   protected readonly description = LIST_DESCRIPTION;
   protected readonly query = signal('');
+  protected readonly mediaTransitionName = DECK_MEDIA_TRANSITION_NAME;
+  private readonly deckTransition = inject(DeckTransition);
+  protected readonly transitionPath = computed(() => {
+    const segment = this.deckTransition.segment();
+    return segment === null ? null : `/${segment}`;
+  });
 
   protected onQueryInput(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
