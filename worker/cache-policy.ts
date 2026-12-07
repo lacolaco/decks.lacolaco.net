@@ -38,6 +38,9 @@ export function isAdminPath(pathname: string): boolean {
 // The statuses Workers Cache keeps of a response built from D1: a page, the not-found page and a redirect to a deck.
 const DECKS_STATUSES: readonly number[] = [200, 308, 404];
 
+// The statuses of a file that is found: the whole file, a range of it and a revalidation.
+const FILE_STATUSES: readonly number[] = [200, 206, 304];
+
 /** The class of a response of the Worker, from the path, the method and the status it answered. */
 export function cacheClassOf(pathname: string, method: string, status: number): CacheClass {
   if (isAdminPath(pathname)) {
@@ -47,8 +50,9 @@ export function cacheClassOf(pathname: string, method: string, status: number): 
   if (pathname === SITE_EVENTS_PATH || status === 405) {
     return 'unstored';
   }
-  // A missing file is answered with the not-found page, which is built from the decks.
-  if (isFilePath(pathname) && status !== 404) {
+  // A missing file is answered with the not-found page, which is built from the decks; any other status of a file
+  // path (a range that cannot be satisfied) falls through to `unstored`.
+  if (isFilePath(pathname) && FILE_STATUSES.includes(status)) {
     return 'file';
   }
   if (status === 304) {
@@ -74,11 +78,16 @@ export type CachePurger = (tags: string[]) => Promise<CachePurgeResult>;
 
 /**
  * The purge of the runtime's Workers Cache. A runtime without one (the local `vite preview`) caches nothing, so its
- * purge has nothing to do and reports success.
+ * purge has nothing to do and reports success. A purge the runtime rejects is reported as a failure, so a deck that is
+ * already saved is still answered as saved.
  */
 export function runtimeCachePurger(cache: CacheContext | undefined): CachePurger {
   if (!cache) {
     return () => Promise.resolve({ success: true, errors: [] });
   }
-  return (tags) => cache.purge({ tags });
+  return (tags) =>
+    cache.purge({ tags }).catch((error: unknown) => ({
+      success: false,
+      errors: [{ code: 0, message: String(error) }],
+    }));
 }

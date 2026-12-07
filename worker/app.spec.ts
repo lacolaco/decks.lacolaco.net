@@ -1,3 +1,4 @@
+import { cacheClassOf, runtimeCachePurger } from './cache-policy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIXTURE_DECKS } from '../src/data/deck.fixture';
 import { clearAccessKeyCache } from './access';
@@ -849,5 +850,21 @@ describe('worker cache policy', () => {
     const response = await fetchWith(path, init);
     expect(response.status).toBe(status);
     expect(cacheHeaders(response)).toEqual(noStore);
+  });
+});
+
+describe('cache policy edges', () => {
+  it('forbids storing a file answer other than the file, a range of it or a revalidation', () => {
+    expect(cacheClassOf('/thumbnails/a.png', 'GET', 416)).toBe('unstored');
+  });
+
+  it('reports a purge the runtime rejects as a failed purge', async () => {
+    const purge = runtimeCachePurger({
+      purge: () => Promise.reject(new Error('unreachable')),
+    } as unknown as CacheContext);
+    expect(await purge(['decks'])).toEqual({
+      success: false,
+      errors: [{ code: 0, message: 'Error: unreachable' }],
+    });
   });
 });
