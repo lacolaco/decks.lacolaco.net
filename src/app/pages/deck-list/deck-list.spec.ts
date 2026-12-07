@@ -43,33 +43,99 @@ describe('DeckList', () => {
     expect(lastImg?.getAttribute('src')).toBe(getDeckThumbnailPath(last));
   });
 
-  it('shows the site description as a paragraph under the header, before the search box', async () => {
+  /** Opens the header's search field the way a visitor does and returns its input. */
+  async function openSearch(fixture: { whenStable: () => Promise<unknown> }, element: HTMLElement) {
+    element.querySelector<HTMLButtonElement>('header button[aria-label="Search decks"]')?.click();
+    await fixture.whenStable();
+    const input = element.querySelector<HTMLInputElement>('header input[type="search"]');
+    if (!input) {
+      throw new Error('search input missing');
+    }
+    return input;
+  }
+
+  it('shows the site description as the first thing under the header, with no search field in the page body', async () => {
     const fixture = TestBed.createComponent(DeckList);
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
-    const description = element.querySelector('p.site-description');
+    const main = element.querySelector('main');
+    const visible = [...(main?.querySelectorAll('p, ul, input, label') ?? [])].filter(
+      (node) => node.getAttribute('role') !== 'status',
+    );
 
-    expect(description?.textContent.trim()).toBe(LIST_DESCRIPTION);
-    const search = element.querySelector('.search');
-    expect(
-      description &&
-        search &&
-        description.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(visible[0]?.matches('p.site-description')).toBe(true);
+    expect(visible[0]?.textContent.trim()).toBe(LIST_DESCRIPTION);
+    expect(visible[1]?.matches('ul.deck-grid')).toBe(true);
+    expect(main?.querySelector('input, label')).toBeNull();
+  });
+
+  it('keeps the search field closed behind a header button until the visitor opens it', async () => {
+    const fixture = TestBed.createComponent(DeckList);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const opener = () =>
+      element.querySelector<HTMLButtonElement>('header button[aria-label="Search decks"]');
+
+    expect(opener()).not.toBeNull();
+    expect(element.querySelector('input[type="search"]')).toBeNull();
+
+    const input = await openSearch(fixture, element);
+    expect(input.getAttribute('aria-label')).toBe('Search decks by title');
+    expect(document.activeElement).toBe(input);
+    expect(opener()).toBeNull();
+
+    // Leaving an empty field closes it; a field with a query stays.
+    input.dispatchEvent(new FocusEvent('blur'));
+    await fixture.whenStable();
+    expect(element.querySelector('input[type="search"]')).toBeNull();
+
+    const again = await openSearch(fixture, element);
+    again.value = 'angular';
+    again.dispatchEvent(new Event('input'));
+    again.dispatchEvent(new FocusEvent('blur'));
+    await fixture.whenStable();
+    expect(element.querySelector('input[type="search"]')).toBe(again);
+    (fixture.nativeElement as HTMLElement).remove();
+  });
+
+  it('ends the search on the close button and on Escape: every card returns and the focus goes back to the button', async () => {
+    const fixture = TestBed.createComponent(DeckList);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const total = DECKS.length;
+    const leave: ((input: HTMLInputElement) => void)[] = [
+      () => element.querySelector<HTMLButtonElement>('button[aria-label="Close search"]')?.click(),
+      (input) => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
+    ];
+    for (const action of leave) {
+      const input = await openSearch(fixture, element);
+      input.value = 'zzzzzzzz';
+      input.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      expect(element.querySelectorAll('a.deck-card')).toHaveLength(0);
+
+      action(input);
+      await fixture.whenStable();
+      expect(element.querySelectorAll('a.deck-card')).toHaveLength(total);
+      expect(element.querySelector('input[type="search"]')).toBeNull();
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Search decks');
+    }
+    (fixture.nativeElement as HTMLElement).remove();
   });
 
   it('filters the cards as the visitor types and announces the count', async () => {
     const fixture = TestBed.createComponent(DeckList);
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
-    const input = element.querySelector<HTMLInputElement>('input[type="search"]');
+    const input = await openSearch(fixture, element);
     const status = element.querySelector('[role="status"]');
-    if (!input || !status) {
-      throw new Error('search input or status region missing');
+    if (!status) {
+      throw new Error('status region missing');
     }
     const total = DECKS.length;
 
-    expect(input.labels?.[0]?.textContent.trim()).toBe('Search decks by title');
     expect(status.textContent.trim()).toBe(`${total} decks`);
 
     const type = async (value: string) => {
@@ -104,6 +170,8 @@ describe('DeckList', () => {
       const fixture = TestBed.createComponent(DeckList);
       fixture.detectChanges();
       const element = fixture.nativeElement as HTMLElement;
+      element.querySelector<HTMLButtonElement>('button[aria-label="Search decks"]')?.click();
+      fixture.detectChanges();
       const input = element.querySelector<HTMLInputElement>('input[type="search"]');
       const status = element.querySelector('[role="status"]');
       if (!input || !status) {

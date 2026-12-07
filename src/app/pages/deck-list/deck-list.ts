@@ -14,6 +14,7 @@ import { DECKS } from '../../../data/decks';
 import { DECK_MEDIA_TRANSITION_NAME, DeckTransition } from '../../shared/deck-transition';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
+import { DeckSearchBox } from './deck-search-box';
 import { LIST_DESCRIPTION } from '../../social-tags';
 
 const ANNOUNCE_DELAY_MS = 250;
@@ -29,27 +30,18 @@ interface DeckCardView {
 
 @Component({
   selector: 'deck-list',
-  imports: [NgOptimizedImage, RouterLink, SiteFooter, SiteHeader],
+  imports: [DeckSearchBox, NgOptimizedImage, RouterLink, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
-      <deck-site-header [isHome]="true" />
+      <deck-site-header [isHome]="true">
+        <deck-search-box [(query)]="query" />
+      </deck-site-header>
       <main class="main">
         <div class="container">
           <p class="site-description">{{ description }}</p>
-          <div class="search">
-            <label class="search-label" for="deck-search">Search decks by title</label>
-            <input
-              id="deck-search"
-              class="search-input"
-              type="search"
-              autocomplete="off"
-              [value]="query()"
-              (input)="onQueryInput($event)"
-            />
-            <p class="search-status" role="status">
-              {{ announcedCount() === 1 ? '1 deck' : announcedCount() + ' decks' }}
-            </p>
-          </div>
+          <p class="search-status" role="status">
+            {{ announcedCount() === 1 ? '1 deck' : announcedCount() + ' decks' }}
+          </p>
           @if (visibleCards().length === 0) {
             <p class="no-results">No decks match your search.</p>
           }
@@ -98,33 +90,15 @@ interface DeckCardView {
       color: var(--text-muted);
     }
 
-    .search {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2xs);
-      max-width: 28rem;
-      margin-bottom: var(--space-xl);
-    }
-
-    .search-label {
-      font-size: var(--font-size-sm);
-      font-weight: var(--font-weight-strong);
-    }
-
-    .search-input {
-      width: 100%;
-      padding: var(--space-xs) var(--space-sm);
-      font: inherit;
-      color: var(--text);
-      background-color: var(--surface);
-      border: 1px solid var(--border-control);
-      border-radius: var(--radius-lg);
-    }
-
+    /* Heard, not seen: the query in the header's search field already shows what the list is filtered by. */
     .search-status {
+      position: absolute;
+      width: 1px;
+      height: 1px;
       margin: 0;
-      font-size: var(--font-size-xs);
-      color: var(--text-muted);
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
 
     .no-results {
@@ -218,10 +192,6 @@ export class DeckList {
     const segment = this.deckTransition.segment();
     return segment === null ? null : `/${segment}`;
   });
-
-  protected onQueryInput(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
-  }
 
   protected readonly cards = computed<readonly DeckCardView[]>(() =>
     sortDecksNewestFirst(DECKS).map((deck: Deck, index) => ({

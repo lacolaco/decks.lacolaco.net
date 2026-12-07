@@ -36,6 +36,8 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
           <a class="site-title site-title-link" routerLink="/">{{ siteName }}</a>
         }
         <div class="header-actions">
+          <!-- A page puts its own actions first, such as the list page's search. -->
+          <ng-content />
           <a class="control header-action" href="/feed.xml" aria-label="Feed">
             <!-- Icons: Lucide (ISC), https://lucide.dev -->
             <svg
@@ -163,6 +165,8 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     }
 
     .header-row {
+      /* Positioned for a projected action that covers the row, such as the search field on a narrow screen. */
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: space-between;
