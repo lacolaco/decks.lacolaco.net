@@ -8,6 +8,7 @@ import {
   provideEnvironmentInitializer,
 } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
+import { ADMIN_PATH } from '../../data/deck-entry';
 import { SITE_EVENTS_PATH, type SiteEvent, type SiteEventName } from '../../data/site-event';
 
 /** Reports what the visitor did on the current page. Call it in the browser only. */
@@ -36,6 +37,10 @@ export function providePageViewEvents(): EnvironmentProviders {
       }
       // A navigation that changes only the query or the fragment stays on the same page.
       const path = event.urlAfterRedirects.split(/[?#]/)[0];
+      // The registration screen is the owner's, not a visit to report.
+      if (path === ADMIN_PATH) {
+        return;
+      }
       if (path !== reported) {
         reported = path;
         siteEvents.track('page_view', path);

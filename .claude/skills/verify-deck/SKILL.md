@@ -43,7 +43,7 @@ HTTP journeys (list, redirects, PDF files, SEO, cache and security headers, feed
 
 ```sh
 C http                       # all journeys
-C http --feature redirect    # one of: list, redirect, pdf, seo, cache, security, feed, brand, footer, social, notfound, theme, events
+C http --feature redirect    # one of: list, redirect, pdf, seo, cache, security, feed, brand, footer, social, notfound, theme, events, admin
 C http --base https://deck.lacolaco.net
 ```
 
@@ -81,6 +81,12 @@ node .claude/skills/verify-deck/browser-styles.mjs --compare <baseline file>  # 
 
 `--compare` exits 0 only when no computed value differs. Elements are matched by DOM position, so a class rename passes and an added or removed element fails. Custom properties are not compared; the standard properties they feed are.
 
+Admin form in a real browser (the real `/admin` form for a PDF deck at 375px and 1280px, light and dark; needs Google Chrome; local instances only, it adds and removes decks):
+
+```sh
+node .claude/skills/verify-deck/browser-admin.mjs --shots <dir>
+```
+
 Other browser journeys (embed, PDF viewer, layout) use the Chrome DevTools MCP tools against the URL from `launch`. Handles:
 
 | Element             | Handle                                                                                                                                                                                                                            |
@@ -110,6 +116,9 @@ C stop    # kills only the process group `launch` started, waits until it is gon
 ## Helpers
 
 - `assets.mjs`: `fetch` fills `.cache/r2/` from the remote bucket (read-only); `seed` applies the migrations and the cached objects to the local D1 and R2. `launch` calls both as needed.
+- `access-issuer.mjs`: the test Access issuer `launch` starts for local runs (signing keys and test tokens); `admin-fixtures.mjs`: a minimal PDF and PNG.
+- `assets.mjs remove-deck <url id>`: removes a locally registered deck (row and R2 files).
+- `browser-admin.mjs`: the browser check of the `admin` feature.
 - `browser-search.mjs`: the scripted `search` browser journey above.
 - `control.mjs`: `launch`, `doctor`, `http`, `stop` as shown above. Journeys live in its `journeys` object; add a journey there and a file in `features/` together.
 - `browser-theme.mjs`: the browser check of the `theme` feature (playwright-core, Chrome channel).

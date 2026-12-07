@@ -143,6 +143,13 @@ export const routes: Routes = [
     },
     loadComponent: () => import('./pages/deck-detail/deck-detail').then((m) => m.DeckDetail),
   },
+  // The registration screen. The Worker serves it only behind Cloudflare Access; no page links to it.
+  {
+    path: 'admin',
+    title: 'Add a deck',
+    resolve: notFoundRoute.resolve,
+    loadComponent: () => import('./pages/admin/admin').then((m) => m.Admin),
+  },
   // `404` is what the Worker renders for unknown paths; `**` is the client-side router's catch-all.
   { path: '404', ...notFoundRoute },
   { path: '**', ...notFoundRoute },

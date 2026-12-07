@@ -28,6 +28,7 @@ The maintained source for verifying what a visitor can do. Read this, then the m
 | `theme`    | [theme.md](theme.md)                           | `C http --feature theme`, `browser-theme.mjs`             |
 | `events`   | [events.md](events.md)                         | `C http --feature events`, browser for the reports        |
 | `motion`   | [motion.md](motion.md)                         | `browser-motion.mjs`                                      |
+| `admin`    | [admin.md](admin.md)                           | `C http --feature admin`, `browser-admin.mjs`             |
 
 ## Proof and skip reporting
 
