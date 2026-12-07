@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import { isValidUlid, validateDecks, type Deck } from './deck';
+import {
+  generateUlid,
+  generateUniqueUlid,
+  isPdf,
+  isPng,
+  parseGoogleSlidesUrl,
+  pdfFileName,
+  pdfSizeError,
+  publishedAtOfDate,
+  validateEntryFields,
+  MAX_PDF_BYTES,
+} from './deck-entry';
+import { FIXTURE_DECKS } from './deck.fixture';
+
+const VALID = {
+  title: 'A deck',
+  slug: 'a-deck',
+  publishedDate: '2026-09-12',
+  kind: 'google-slides',
+  slidesUrl: 'https://docs.google.com/presentation/d/abc_DEF-123/edit',
+} as const;
+
+describe('parseGoogleSlidesUrl', () => {
+  it('reads a presentation URL', () => {
+    expect(parseGoogleSlidesUrl('https://docs.google.com/presentation/d/abc_DEF-123/edit')).toEqual(
+      {
+        source: { kind: 'google-slides', presentationId: 'abc_DEF-123' },
+      },
+    );
+  });
+
+  it('keeps the resource key', () => {
+    expect(
+      parseGoogleSlidesUrl('https://docs.google.com/presentation/d/abc/edit?resourcekey=0-xyz'),
+    ).toEqual({ source: { kind: 'google-slides', presentationId: 'abc', resourceKey: '0-xyz' } });
+  });
+
+  it('reads a published URL', () => {
+    expect(parseGoogleSlidesUrl('https://docs.google.com/presentation/d/e/2PACX-1v_a/pub')).toEqual(
+      { source: { kind: 'google-slides-published', publishedId: '2PACX-1v_a' } },
+    );
+  });
+
+  it.each([
+    'not a url',
+    'http://docs.google.com/presentation/d/abc/edit',
+    'https://example.com/presentation/d/abc/edit',
+    'https://docs.google.com/document/d/abc/edit',
+    'https://docs.google.com/presentation/d/',
+    'https://docs.google.com/presentation/d/e/',
+    'https://docs.google.com/presentation/d/a$b/edit',
+  ])('rejects %s', (input) => {
+    expect(parseGoogleSlidesUrl(input)).toHaveProperty('error');
+  });
+});
+
+describe('validateEntryFields', () => {
+  it('accepts a valid entry', () => {
+    expect(validateEntryFields(VALID)).toEqual({});
+  });
+
+  it('reports each invalid field', () => {
+    const errors = validateEntryFields({
+      title: ' ',
+      slug: 'Bad Slug',
+      publishedDate: '2026-02-30',
+      kind: 'google-slides',
+      slidesUrl: 'https://example.com',
+    });
+    expect(Object.keys(errors).sort()).toEqual(['publishedDate', 'slidesUrl', 'slug', 'title']);
+  });
+
+  it('ignores the Slides URL for a PDF', () => {
+    expect(validateEntryFields({ ...VALID, kind: 'pdf', slidesUrl: '' })).toEqual({});
+  });
+
+  it('limits the title and the slug', () => {
+    const errors = validateEntryFields({ ...VALID, title: 'x'.repeat(201), slug: 'a'.repeat(81) });
+    expect(Object.keys(errors).sort()).toEqual(['slug', 'title']);
+  });
+});
+
+describe('publishedAtOfDate', () => {
+  it('uses the stored format', () => {
+    expect(publishedAtOfDate('2026-09-12')).toBe('2026-09-12T00:00:00+09:00');
+  });
+
+  it.each(['', '2026-9-12', '2026-13-01', '2026-02-30', '2026-09-12T00:00'])(
+    'rejects %j',
+    (date) => {
+      expect(publishedAtOfDate(date)).toBeNull();
+    },
+  );
+});
+
+describe('files', () => {
+  it('recognises the PDF and PNG signatures', () => {
+    expect(isPdf(new TextEncoder().encode('%PDF-1.7\n'))).toBe(true);
+    expect(isPdf(new TextEncoder().encode('<html>'))).toBe(false);
+    expect(isPng(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]))).toBe(true);
+    expect(isPng(Uint8Array.from([0x89, 0x50, 0x4e, 0x47]))).toBe(false);
+  });
+
+  it('limits the PDF size', () => {
+    expect(pdfSizeError(1)).toBeUndefined();
+    expect(pdfSizeError(0)).toBeDefined();
+    expect(pdfSizeError(MAX_PDF_BYTES + 1)).toBeDefined();
+  });
+
+  it('names the PDF after the slug and the url id', () => {
+    expect(pdfFileName(FIXTURE_DECKS[0])).toBe('why-write-tests-mh6w7ey1.pdf');
+  });
+});
+
+describe('ULID', () => {
+  it('has the format of the stored ids', () => {
+    const id = generateUlid(Date.parse('2026-09-12T00:00:00+09:00'), new Uint8Array(10).fill(255));
+    expect(isValidUlid(id)).toBe(true);
+    expect(id).toBe('01M28FQ3C0ZZZZZZZZZZZZZZZZ');
+  });
+
+  it('keeps the time in the first 10 characters, like the existing ids', () => {
+    const id = generateUniqueUlid(Date.parse('2026-09-12T00:00:00+09:00'), FIXTURE_DECKS);
+    expect(id.slice(0, 10)).toBe('01M28FQ3C0');
+    expect(isValidUlid(id)).toBe(true);
+  });
+
+  it('avoids a url id that is in use', () => {
+    const deck: Deck = { ...FIXTURE_DECKS[0], id: '01M28FQ3C0ZZZZZZZZZZZZZZZZ' };
+    const id = generateUniqueUlid(Date.parse('2026-09-12T00:00:00+09:00'), [deck]);
+    expect(validateDecks([deck, { ...deck, id }])).toEqual([]);
+  });
+});

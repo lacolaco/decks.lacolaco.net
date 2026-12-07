@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIXTURE_DECKS } from '../src/data/deck.fixture';
+import { clearAccessKeyCache } from './access';
+import { certsBody, generateKeyPair, signToken } from './access-test-issuer';
 import { createWorker, type Env, type RenderPage } from './app';
 import type { DeckRow } from './decks';
 import { SECURITY_HEADERS } from './security-headers';
 
 const DECK_PATH = '/why-write-tests-mh6w7ey1';
+const ISSUER = 'https://team.example.cloudflareaccess.com';
+const AUDIENCE = 'aud-tag';
 
 const ROWS: DeckRow[] = [
   {
@@ -72,7 +76,7 @@ function createEnv(files: Record<string, FakeObject> = {}) {
     },
   } as unknown as R2Bucket;
   return {
-    env: { EVENTS, DB, FILES } satisfies Env,
+    env: { EVENTS, DB, FILES, ACCESS_ISSUER: ISSUER, ACCESS_AUD: AUDIENCE } satisfies Env,
     recorded,
     queries,
     fileRequests,
@@ -342,5 +346,111 @@ describe('worker site events', () => {
       405,
     );
     expect(recorded).toEqual([]);
+  });
+});
+
+describe('worker admin routes', () => {
+  let privateKey: CryptoKey;
+  const token = (claims: Record<string, unknown> = {}) =>
+    signToken(privateKey, {
+      iss: ISSUER,
+      aud: [AUDIENCE],
+      exp: Date.now() / 1000 + 3600,
+      ...claims,
+    });
+  const admin = (path: string, headers: Record<string, string> = {}, method = 'GET') =>
+    request(path, { method, headers });
+
+  beforeEach(async () => {
+    clearAccessKeyCache();
+    const pair = await generateKeyPair();
+    privateKey = pair.privateKey;
+    const certs = await certsBody(pair.publicKey);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json(certs))),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['/admin', '/admin/', '/admin/api/decks', '/admin/anything'])(
+    'answers %s with 403 and no rendering when there is no token',
+    async (path) => {
+      const { env, queries } = createEnv();
+      const { render, calls } = createRender();
+      const response = await createWorker(render).fetch(admin(path), env);
+      expect(response.status).toBe(403);
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+      expect(calls).toEqual([]);
+      expect(queries).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['a token for another application', { aud: ['other'] }],
+    ['an expired token', { exp: Date.now() / 1000 - 10 }],
+    ['a token of another issuer', { iss: 'https://evil.example.com' }],
+  ])('answers 403 for %s', async (_label, claims) => {
+    const { env } = createEnv();
+    const response = await createWorker(createRender().render).fetch(
+      admin('/admin', { 'Cf-Access-Jwt-Assertion': await token(claims) }),
+      env,
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it('answers 403 for a token that is not a token', async () => {
+    const { env } = createEnv();
+    const response = await createWorker(createRender().render).fetch(
+      admin('/admin/api/decks', { 'Cf-Access-Jwt-Assertion': 'x.y.z' }, 'POST'),
+      env,
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it('renders the page for a valid token, without caching and with noindex', async () => {
+    const { env } = createEnv();
+    const { render, calls } = createRender();
+    const response = await createWorker(render).fetch(
+      admin('/admin', { 'Cf-Access-Jwt-Assertion': await token() }),
+      env,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('rendered /admin');
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      expect(response.headers.get(name)).toBe(value);
+    }
+    expect(calls).toEqual([{ url: 'https://deck.example/admin', method: 'GET', decks: 1 }]);
+  });
+
+  it('answers 404 for another path under /admin', async () => {
+    const { env } = createEnv();
+    const response = await createWorker(createRender().render).fetch(
+      admin('/admin/other', { 'Cf-Access-Jwt-Assertion': await token() }),
+      env,
+    );
+    expect(response.status).toBe(404);
+  });
+
+  it('hands a valid POST to the registration API', async () => {
+    const { env } = createEnv();
+    const response = await createWorker(createRender().render).fetch(
+      request('/admin/api/decks', {
+        method: 'POST',
+        headers: {
+          'Cf-Access-Jwt-Assertion': await token(),
+          Origin: 'https://deck.example',
+        },
+        body: new FormData(),
+      }),
+      env,
+    );
+    // It reached the API: the empty form is refused by validation, not by the gate.
+    expect(response.status).toBe(400);
   });
 });

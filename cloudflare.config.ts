@@ -15,6 +15,13 @@ export default defineConfig({
       DB: bindings.d1({ id: '22aa54ba-36a5-4dc6-b20f-649bee815498', name: 'deck-lacolaco-net' }),
       FILES: bindings.r2({ name: 'deck-lacolaco-net-assets' }),
       EVENTS: bindings.analyticsEngineDataset({ name: 'deck_lacolaco_net_events' }),
+      // The Access application `deck.lacolaco.net admin` protects /admin, and the Worker checks the token it adds
+      // (worker/access.ts). Neither value is a secret. A local run sets DECK_LOCAL_ACCESS_ISSUER to the test issuer of
+      // the verify-deck skill; a build or deploy does not set it.
+      ACCESS_ISSUER: bindings.text(
+        process.env['DECK_LOCAL_ACCESS_ISSUER'] ?? 'https://lacolaco.cloudflareaccess.com',
+      ),
+      ACCESS_AUD: bindings.text('a222ed0e06bf21ebf2b013533e1500444595d593c26dc40c4faf48c3fa7a4c4d'),
     },
   },
 });

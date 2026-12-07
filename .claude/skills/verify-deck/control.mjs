@@ -2,10 +2,15 @@
 // Launches, checks, drives and stops a deck.lacolaco.net instance for verification.
 // `launch` serves the build with a local D1 and R2 (see assets.mjs).
 // Usage: node .claude/skills/verify-deck/control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <id>]
+import { Blob } from 'node:buffer';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { minimalPdf, tinyPng } from './admin-fixtures.mjs';
+
+/* global FormData */
 
 const root = resolve(import.meta.dirname, '../../..');
 const runDir = join(root, '.verify');
@@ -58,10 +63,10 @@ function isOurs(state) {
   return isAlive(state.pid) && startTime(state.pid) === state.started;
 }
 
-async function get(base, path, method = 'GET') {
+async function get(base, path, method = 'GET', init = {}) {
   let response;
   try {
-    response = await fetch(base + path, { method, redirect: 'manual' });
+    response = await fetch(base + path, { method, redirect: 'manual', ...init });
   } catch (error) {
     return {
       path,
@@ -165,6 +170,28 @@ function jsonLdBlocks(html) {
   ].map((match) => match[1]);
 }
 
+/** Starts the test Access issuer detached and returns its pid, start time and URL. */
+async function startIssuer() {
+  const issuerLog = join(runDir, 'issuer.log');
+  writeFileSync(issuerLog, '');
+  const out = openSync(issuerLog, 'a');
+  const child = spawn(process.execPath, [join(import.meta.dirname, 'access-issuer.mjs')], {
+    detached: true,
+    stdio: ['ignore', out, out],
+  });
+  child.unref();
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const url = readFileSync(issuerLog, 'utf8').match(/"url":"(http:[^"]+)"/)?.[1];
+    if (url) {
+      return { pid: child.pid, started: startTime(child.pid), url };
+    }
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  process.kill(-child.pid);
+  throw new Error(`The test Access issuer did not start. Log: ${issuerLog}`);
+}
+
 async function launch() {
   const state = readState();
   if (state && isOurs(state)) {
@@ -184,6 +211,19 @@ async function launch() {
   }
   execFileSync('node', [assets, 'seed'], { stdio: 'inherit' });
   mkdirSync(runDir, { recursive: true });
+  // The Worker checks the Access token of /admin against the keys of its issuer; a local run points it at a test issuer that signs the journeys' tokens.
+  const issuer = await startIssuer();
+  // The build output holds the evaluated config, so the override is applied by re-running the cf build step (not ng build) with it set.
+  try {
+    execFileSync('pnpm', ['exec', 'cf', 'build'], {
+      cwd: root,
+      stdio: 'ignore',
+      env: { ...process.env, DECK_LOCAL_ACCESS_ISSUER: issuer.url },
+    });
+  } catch (error) {
+    process.kill(-issuer.pid, 'SIGTERM');
+    throw error;
+  }
   writeFileSync(logPath, '');
   const log = openSync(logPath, 'a');
   // `vite preview` serves the build output with `_headers` applied; `cf dev` ignores `_headers`.
@@ -191,6 +231,7 @@ async function launch() {
     cwd: root,
     detached: true,
     stdio: ['ignore', log, log],
+    env: { ...process.env, DECK_LOCAL_ACCESS_ISSUER: issuer.url },
   });
   child.unref();
   const deadline = Date.now() + 60_000;
@@ -202,18 +243,20 @@ async function launch() {
       if (home?.status === 200 && deckLinks(home.body ?? '').length > 0) {
         writeFileSync(
           statePath,
-          JSON.stringify({ pid: child.pid, started: startTime(child.pid), url }, null, 2),
+          JSON.stringify({ pid: child.pid, started: startTime(child.pid), url, issuer }, null, 2),
         );
         console.log(JSON.stringify({ ready: true, pid: child.pid, url }));
         return;
       }
     }
     if (!isAlive(child.pid)) {
+      process.kill(-issuer.pid);
       throw new Error(`vite preview exited before it was ready. Log: ${logPath}`);
     }
     await new Promise((done) => setTimeout(done, 500));
   }
   process.kill(-child.pid);
+  process.kill(-issuer.pid);
   throw new Error(`vite preview was not ready within 60s. Log: ${logPath}`);
 }
 
@@ -1067,6 +1110,263 @@ const journeys = {
     const read = await get(base, '/api/events');
     check('GET is not allowed', read.status === 405, { status: read.status });
   },
+  // The admin screen and its API answer 403 without a valid Access token; with one, a deck registered through the form shows up
+  // everywhere without a restart. Registering writes to D1 and R2, so it runs against the local instance only, and it removes what it added.
+  async admin(base, check) {
+    const state = readState();
+    const local = Boolean(state?.issuer) && base === state.url;
+    const home = await get(base, '/');
+    check('no page links to /admin', !/href="\/admin/.test(home.body ?? ''), {
+      status: home.status,
+    });
+    const sitemap = await get(base, '/sitemap.xml');
+    check('the sitemap does not list /admin', !(sitemap.body ?? '').includes('/admin'), {});
+    const origin = { Origin: base };
+    const without = await get(base, '/admin');
+    const withoutApi = await get(base, '/admin/api/decks', 'POST', { headers: origin });
+    if (!local) {
+      // Access answers a visitor without a session with a redirect to its login (or 403); nothing of the page shows.
+      for (const response of [without, withoutApi]) {
+        check(
+          `${response.path} does not answer a visitor without a session`,
+          [302, 403].includes(response.status) && !/Add a deck/.test(response.body ?? ''),
+          { status: response.status, location: response.location },
+        );
+      }
+      return;
+    }
+
+    const { default: config } = await import(
+      pathToFileURL(join(root, 'cloudflare.config.ts')).href
+    );
+    const aud = config.worker.env.ACCESS_AUD.value;
+    const issueToken = async (query = '') =>
+      (await fetch(`${state.issuer.url}/token?aud=${aud}${query}`)).text();
+    const withToken = (token, extra = {}) => ({
+      'Cf-Access-Jwt-Assertion': token,
+      ...extra,
+    });
+
+    check('/admin without a token answers 403', without.status === 403, { status: without.status });
+    check('POST /admin/api/decks without a token answers 403', withoutApi.status === 403, {
+      status: withoutApi.status,
+    });
+    const badTokens = {
+      'a token that is not a token': 'x.y.z',
+      'a token for another application': await issueToken('').then(() =>
+        fetch(`${state.issuer.url}/token?aud=another-application`).then((r) => r.text()),
+      ),
+      'an expired token': await issueToken('&expires=-60'),
+      'a token signed with an unknown key': await issueToken('&signer=other'),
+    };
+    for (const [label, token] of Object.entries(badTokens)) {
+      for (const [path, method] of [
+        ['/admin', 'GET'],
+        ['/admin/api/decks', 'POST'],
+      ]) {
+        const response = await get(base, path, method, { headers: withToken(token, origin) });
+        check(`${method} ${path} with ${label} answers 403`, response.status === 403, {
+          status: response.status,
+        });
+      }
+    }
+
+    const token = await issueToken();
+    const page = await get(base, '/admin', 'GET', { headers: withToken(token) });
+    check('/admin with a valid token answers 200', page.status === 200, { status: page.status });
+    check(
+      '/admin is noindex in the header and the page',
+      page.headers.get('x-robots-tag') === 'noindex' &&
+        /<meta[^>]+name="robots"[^>]+content="noindex"/.test(page.body ?? ''),
+      { xRobotsTag: page.headers.get('x-robots-tag') },
+    );
+    check('/admin is not cached', page.cacheControl === 'private, no-store', {
+      cacheControl: page.cacheControl,
+    });
+    check(
+      '/admin has the form with a label for the title',
+      /<form\b/.test(page.body ?? '') && /<label[^>]+for="title"/.test(page.body ?? ''),
+      {},
+    );
+    const other = await get(base, '/admin/other', 'GET', { headers: withToken(token) });
+    check('another path under /admin answers 404 with a valid token', other.status === 404, {
+      status: other.status,
+    });
+
+    const post = async (form, headers = withToken(token, origin)) => {
+      const response = await fetch(`${base}/admin/api/decks`, {
+        method: 'POST',
+        headers,
+        body: form,
+      });
+      return { status: response.status, json: await response.json().catch(() => null) };
+    };
+    const slidesForm = (extra = {}) => {
+      const form = new FormData();
+      for (const [name, value] of Object.entries({
+        title: 'Verify admin',
+        slug: 'verify-admin',
+        publishedDate: '2026-12-01',
+        kind: 'google-slides',
+        slidesUrl: '',
+        ...extra,
+      })) {
+        form.set(name, value);
+      }
+      return form;
+    };
+
+    const foreign = await post(slidesForm(), withToken(token, { Origin: 'https://example.com' }));
+    check('a request from another origin answers 403', foreign.status === 403, {
+      status: foreign.status,
+    });
+    const invalid = await post(
+      slidesForm({ title: ' ', slug: 'Bad Slug', publishedDate: '2026-02-30', slidesUrl: 'x' }),
+    );
+    check(
+      'invalid fields answer 400 with the field of each error',
+      invalid.status === 400 &&
+        ['publishedDate', 'slidesUrl', 'slug', 'title'].join() ===
+          (invalid.json?.errors ?? [])
+            .map((error) => error.field)
+            .sort()
+            .join(),
+      { status: invalid.status, errors: invalid.json?.errors },
+    );
+    const notPdf = new FormData();
+    for (const [name, value] of slidesForm({ kind: 'pdf' })) {
+      notPdf.set(name, value);
+    }
+    notPdf.set('pdf', new Blob(['<html>'], { type: 'application/pdf' }), 'x.pdf');
+    notPdf.set('thumbnail', new Blob([tinyPng()], { type: 'image/png' }), 'x.png');
+    const notPdfResult = await post(notPdf);
+    check(
+      'a file that is not a PDF answers 400 for the pdf field',
+      notPdfResult.status === 400 && notPdfResult.json?.errors?.[0]?.field === 'pdf',
+      { status: notPdfResult.status, errors: notPdfResult.json?.errors },
+    );
+
+    const suffix = Math.random().toString(16).slice(2, 8);
+    const registered = [];
+    const assets = join(import.meta.dirname, 'assets.mjs');
+    const seed = readFileSync(join(root, 'migrations/0002_seed_decks.sql'), 'utf8');
+    const presentationId = seed.match(/"kind":"google-slides","presentationId":"([\w-]+)"/)?.[1];
+    try {
+      // The presentation of an existing deck with a resource key of its own: the source differs, so it is not a duplicate,
+      // and Google serves the same public preview.
+      const slidesUrl = `https://docs.google.com/presentation/d/${presentationId}/edit?resourcekey=verify-admin-${suffix}`;
+      const slidesTitle = `Verify admin slides ${suffix}`;
+      const slides = await post(slidesForm({ title: slidesTitle, slidesUrl }));
+      check(
+        'a Google Slides deck is registered (201)',
+        slides.status === 201 && Boolean(slides.json?.path),
+        {
+          status: slides.status,
+          json: slides.json,
+        },
+      );
+      if (slides.json?.path) {
+        registered.push({ title: slidesTitle, path: slides.json.path, kind: 'google-slides' });
+      }
+      const duplicate = await post(
+        slidesForm({ title: `Verify admin duplicate ${suffix}`, slidesUrl }),
+      );
+      check(
+        'the same presentation is refused (409) for the slidesUrl field',
+        duplicate.status === 409 && duplicate.json?.errors?.[0]?.field === 'slidesUrl',
+        { status: duplicate.status, errors: duplicate.json?.errors },
+      );
+
+      const pdfTitle = `Verify admin pdf ${suffix}`;
+      const pdfForm = slidesForm({ title: pdfTitle, kind: 'pdf', slug: 'verify-admin-pdf' });
+      pdfForm.set(
+        'pdf',
+        new Blob([minimalPdf()], { type: 'application/pdf' }),
+        '../../evil name.pdf',
+      );
+      pdfForm.set('thumbnail', new Blob([tinyPng()], { type: 'image/png' }), 'x.png');
+      const pdf = await post(pdfForm);
+      check('a PDF deck is registered (201)', pdf.status === 201 && Boolean(pdf.json?.path), {
+        status: pdf.status,
+        json: pdf.json,
+      });
+      if (pdf.json?.path) {
+        registered.push({ title: pdfTitle, path: pdf.json.path, kind: 'pdf' });
+      }
+
+      const absolute = (path) => `https://deck.lacolaco.net${path}`;
+      const fetched = {
+        list: await get(base, '/'),
+        sitemap: await get(base, '/sitemap.xml'),
+        feed: await get(base, '/feed.xml'),
+      };
+      for (const deck of registered) {
+        const urlId = deck.path.slice(-8);
+        const card = deckCards(fetched.list.body ?? '').find((entry) => entry.path === deck.path);
+        check(`${deck.path} is on the list`, card?.title === deck.title, { card });
+        const detail = await get(base, deck.path);
+        check(
+          `${deck.path} has its page`,
+          detail.status === 200 && pageTitle(detail.body ?? '') === deck.title,
+          {
+            status: detail.status,
+            title: pageTitle(detail.body ?? ''),
+          },
+        );
+        check(
+          `${deck.path} is in the sitemap`,
+          (fetched.sitemap.body ?? '').includes(`<loc>${absolute(deck.path)}</loc>`),
+          {},
+        );
+        check(`${deck.path} is in the feed`, (fetched.feed.body ?? '').includes(deck.title), {});
+        const redirect = await get(base, `/wrong-slug-${urlId}`);
+        check(
+          `${deck.path} has the redirect from another spelling`,
+          redirect.status === 308 && redirect.location === deck.path,
+          {
+            status: redirect.status,
+            location: redirect.location,
+          },
+        );
+        const stem = deck.path.slice(1);
+        const thumbnailPath = deck.kind === 'pdf' ? `/pdf/${stem}.png` : `/thumbnails/${urlId}.png`;
+        const thumbnail = await get(base, thumbnailPath);
+        check(
+          `${thumbnailPath} is an image`,
+          thumbnail.status === 200 && Boolean(thumbnail.contentType?.startsWith('image/')),
+          { status: thumbnail.status, contentType: thumbnail.contentType },
+        );
+        check(
+          `${deck.path} card shows ${thumbnailPath}`,
+          (fetched.list.body ?? '').includes(`src="${thumbnailPath}"`),
+          {},
+        );
+        if (deck.kind === 'pdf') {
+          const file = await fetch(`${base}/pdf/${stem}.pdf`);
+          const bytes = Buffer.from(await file.arrayBuffer());
+          check(
+            `/pdf/${stem}.pdf is the uploaded PDF under a name from the slug and id`,
+            file.status === 200 &&
+              file.headers.get('content-type') === 'application/pdf' &&
+              bytes.equals(minimalPdf()),
+            { status: file.status, contentType: file.headers.get('content-type') },
+          );
+        }
+      }
+    } finally {
+      for (const deck of registered) {
+        execFileSync('node', [assets, 'remove-deck', deck.path.slice(-8)], { stdio: 'inherit' });
+      }
+    }
+    for (const deck of registered) {
+      const list = await get(base, '/');
+      check(
+        `${deck.path} is gone after removal`,
+        !(list.body ?? '').includes(deck.path) && (await get(base, deck.path)).status === 404,
+        {},
+      );
+    }
+  },
   // The site has a dark scheme, applies the stored choice before first paint and offers a toggle on every page.
   async theme(base, check) {
     const home = await get(base, '/');
@@ -1166,30 +1466,43 @@ async function stop() {
     console.log('No instance recorded.');
     return;
   }
-  const groupAlive = () => isAlive(-state.pid);
-  // A live leader with another start time is an unrelated process that reused the pid: leave it alone.
-  const reused = isAlive(state.pid) && startTime(state.pid) !== state.started;
-  if (!reused && groupAlive()) {
-    process.kill(-state.pid, 'SIGTERM');
-    const deadline = Date.now() + 10_000;
-    while (groupAlive() && Date.now() < deadline) {
-      await new Promise((done) => setTimeout(done, 200));
+  const messages = [];
+  for (const [label, entry] of [
+    ['pid', state],
+    ['Access issuer pid', state.issuer],
+  ]) {
+    if (!entry) {
+      continue;
     }
-    if (groupAlive()) {
-      process.kill(-state.pid, 'SIGKILL');
+    const groupAlive = () => isAlive(-entry.pid);
+    // A live leader with another start time is an unrelated process that reused the pid: leave it alone.
+    const reused = isAlive(entry.pid) && startTime(entry.pid) !== entry.started;
+    if (!reused && groupAlive()) {
+      process.kill(-entry.pid, 'SIGTERM');
+      const deadline = Date.now() + 10_000;
+      while (groupAlive() && Date.now() < deadline) {
+        await new Promise((done) => setTimeout(done, 200));
+      }
+      if (groupAlive()) {
+        process.kill(-entry.pid, 'SIGKILL');
+      }
     }
+    messages.push(
+      reused
+        ? `Recorded ${label} was reused by another process; nothing killed`
+        : `Stopped ${label} ${entry.pid}`,
+    );
   }
   rmSync(statePath);
   rmSync(logPath, { force: true });
-  console.log(
-    `${reused ? 'Recorded pid was reused by another process; nothing killed' : `Stopped pid ${state.pid}`}. Evidence kept in ${evidenceDir}`,
-  );
+  rmSync(join(runDir, 'issuer.log'), { force: true });
+  console.log(`${messages.join('. ')}. Evidence kept in ${evidenceDir}`);
 }
 
 const commands = { launch, doctor, http, stop };
 if (!commands[command]) {
   console.error(
-    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed|brand|footer|social|notfound|theme|events>]',
+    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed|brand|footer|social|notfound|theme|events|admin>]',
   );
   process.exit(2);
 }

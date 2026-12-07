@@ -1,5 +1,8 @@
 import { getDeckPath, getDeckUrlId, type Deck, type DeckRequestContext } from '../src/data/deck';
+import { ADMIN_DECKS_API_PATH, ADMIN_PATH } from '../src/data/deck-entry';
 import { SITE_EVENTS_PATH, parseSiteEvent } from '../src/data/site-event';
+import { verifyAccessToken } from './access';
+import { registerDeck, type AdminDeps } from './admin';
 import { loadDecks } from './decks';
 import { buildFeedXml } from './feed';
 import { isFilePath, serveFile } from './files';
@@ -15,6 +18,10 @@ export interface Env {
   EVENTS: AnalyticsEngineDataset;
   DB: D1Database;
   FILES: R2Bucket;
+  /** The Access team domain as an origin; the `iss` of the tokens the admin routes accept. */
+  ACCESS_ISSUER: string;
+  /** The `aud` tag of the Access application that protects `/admin`. */
+  ACCESS_AUD: string;
 }
 
 /** Renders a page with the Angular server application, or returns `null` when it has no such route. */
@@ -122,8 +129,49 @@ function xml(request: Request, body: string): Response {
   });
 }
 
-/** Creates the Worker. `renderPage` is the Angular server application; it is injected so the Worker can be tested without a build. */
-export function createWorker(renderPage: RenderPage): {
+function isAdminPath(pathname: string): boolean {
+  return pathname === ADMIN_PATH || pathname.startsWith(`${ADMIN_PATH}/`);
+}
+
+/** The admin screen and its API. Cloudflare Access is the first gate; the token it adds to the request is checked again here. */
+async function handleAdmin(
+  request: Request,
+  env: Env,
+  url: URL,
+  renderPage: RenderPage,
+  deps: AdminDeps,
+): Promise<Response> {
+  const noStore = { ...SECURITY_HEADERS, 'Cache-Control': 'private, no-store' };
+  const token = request.headers.get('Cf-Access-Jwt-Assertion');
+  if (!(await verifyAccessToken(token, { issuer: env.ACCESS_ISSUER, audience: env.ACCESS_AUD }))) {
+    return new Response('Forbidden', { status: 403, headers: noStore });
+  }
+  if (url.pathname === ADMIN_DECKS_API_PATH) {
+    return registerDeck(request, env, url.origin, deps);
+  }
+  if (url.pathname === ADMIN_PATH && (request.method === 'GET' || request.method === 'HEAD')) {
+    const page = await renderPage(
+      request.method === 'HEAD' ? new Request(request, { method: 'GET' }) : request,
+      { decks: await loadDecks(env.DB) },
+    );
+    if (page) {
+      const response = pageResponse(page, request.method);
+      response.headers.set('Cache-Control', noStore['Cache-Control']);
+      response.headers.set('X-Robots-Tag', 'noindex');
+      return response;
+    }
+  }
+  return notFound(request, renderPage, await loadDecks(env.DB));
+}
+
+/**
+ * Creates the Worker. `renderPage` is the Angular server application; it is injected so the Worker can be tested without a build.
+ * `deps.fetch` is the Worker's outbound `fetch`.
+ */
+export function createWorker(
+  renderPage: RenderPage,
+  deps: AdminDeps = { fetch: (...args) => fetch(...args) },
+): {
   fetch: (request: Request, env: Env) => Promise<Response>;
 } {
   return {
@@ -131,6 +179,9 @@ export function createWorker(renderPage: RenderPage): {
       const url = new URL(request.url);
       if (url.pathname === SITE_EVENTS_PATH) {
         return recordSiteEvent(request, env, url.origin);
+      }
+      if (isAdminPath(url.pathname)) {
+        return handleAdmin(request, env, url, renderPage, deps);
       }
 
       if (request.method !== 'GET' && request.method !== 'HEAD') {

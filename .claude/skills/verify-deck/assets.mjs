@@ -3,6 +3,7 @@
 // Usage: node .claude/skills/verify-deck/assets.mjs <fetch|seed>
 //   fetch  downloads every object of the remote bucket into .cache/r2/ (read-only; needs `cf` to be logged in)
 //   seed   applies migrations/ to the local D1 and puts the cached objects into the local R2
+//   remove-deck <url id>  deletes one deck's row from the local D1 and its files from the local R2 (a deck the admin journey added)
 // The local state lives in .cloudflare/state, where the Cloudflare Vite plugin reads it.
 import { spawn } from 'node:child_process';
 import {
@@ -160,12 +161,51 @@ async function seedLocal() {
   console.log(JSON.stringify({ objects: manifest.length, put }));
 }
 
+async function removeLocalDeck(urlId) {
+  if (!/^[0-9a-z]{8}$/.test(urlId)) {
+    throw new Error(`Not a deck url id: ${urlId}`);
+  }
+  const rows = JSON.parse(
+    await cf([
+      'd1',
+      'raw',
+      databaseId,
+      ...local,
+      '--sql',
+      `SELECT source FROM decks WHERE url_id = '${urlId}'`,
+    ]),
+  );
+  const source = JSON.parse(rows[0]?.results?.rows?.[0]?.[0] ?? 'null');
+  if (!source) {
+    console.log(JSON.stringify({ removed: false, urlId }));
+    return;
+  }
+  const keys =
+    source.kind === 'pdf'
+      ? [`pdf/${source.file}`, `pdf/${source.file.replace(/\.pdf$/i, '')}.png`]
+      : [`thumbnails/${urlId}.png`];
+  await cf([
+    'd1',
+    'raw',
+    databaseId,
+    ...local,
+    '--sql',
+    `DELETE FROM decks WHERE url_id = '${urlId}'`,
+  ]);
+  for (const key of keys) {
+    await cf(['r2', 'objects', 'delete', key, '--bucket-name', bucket, ...local]);
+  }
+  console.log(JSON.stringify({ removed: true, urlId, keys }));
+}
+
 const command = process.argv[2];
 if (command === 'fetch') {
   await fetchRemote();
 } else if (command === 'seed') {
   await seedLocal();
+} else if (command === 'remove-deck') {
+  await removeLocalDeck(process.argv[3] ?? '');
 } else {
-  console.error('Usage: assets.mjs <fetch|seed>');
+  console.error('Usage: assets.mjs <fetch|seed|remove-deck <url id>>');
   process.exitCode = 2;
 }

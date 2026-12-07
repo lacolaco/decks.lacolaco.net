@@ -37,4 +37,13 @@ describe('site events', () => {
       { name: 'page_view', path: '/b' },
     ]);
   });
+
+  it('does not report the registration screen', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: '**', component: Page }]), providePageViewEvents()],
+    });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/admin');
+    expect(sendBeacon).not.toHaveBeenCalled();
+  });
 });

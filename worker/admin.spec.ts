@@ -1,0 +1,345 @@
+import { describe, expect, it, vi } from 'vitest';
+import { FIXTURE_DECKS } from '../src/data/deck.fixture';
+import { MAX_PDF_BYTES } from '../src/data/deck-entry';
+import { registerDeck, type AdminEnv } from './admin';
+import type { DeckRow } from './decks';
+
+const ORIGIN = 'https://deck.example';
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+const PDF = new TextEncoder().encode('%PDF-1.7\nbody');
+const EXISTING = FIXTURE_DECKS[0];
+
+const ROWS: DeckRow[] = [
+  {
+    id: EXISTING.id,
+    slug: EXISTING.slug,
+    title: EXISTING.title,
+    published_at: EXISTING.publishedAt,
+    source: JSON.stringify(EXISTING.source),
+    description: null,
+    links: null,
+  },
+];
+
+function createEnv({ failInsert = false } = {}) {
+  const inserts: unknown[][] = [];
+  const puts: { key: string; size: number; contentType: string | undefined }[] = [];
+  const deletes: string[] = [];
+  const DB = {
+    prepare: () => ({
+      run: () => Promise.resolve({ results: ROWS }),
+      bind: (...values: unknown[]) => ({
+        run: () => {
+          if (failInsert) {
+            return Promise.reject(new Error('D1 is down'));
+          }
+          inserts.push(values);
+          return Promise.resolve({});
+        },
+      }),
+    }),
+  } as unknown as D1Database;
+  const FILES = {
+    put: (key: string, value: Uint8Array, options?: R2PutOptions) => {
+      puts.push({
+        key,
+        size: value.byteLength,
+        contentType: (options?.httpMetadata as R2HTTPMetadata | undefined)?.contentType,
+      });
+      return Promise.resolve({});
+    },
+    delete: (key: string) => {
+      deletes.push(key);
+      return Promise.resolve();
+    },
+  } as unknown as R2Bucket;
+  return { env: { DB, FILES } satisfies AdminEnv, inserts, puts, deletes };
+}
+
+const slidesForm = (overrides: Record<string, string> = {}) => {
+  const form = new FormData();
+  for (const [name, value] of Object.entries({
+    title: 'A new deck',
+    slug: 'a-new-deck',
+    publishedDate: '2026-12-01',
+    kind: 'google-slides',
+    slidesUrl: 'https://docs.google.com/presentation/d/newpresentation1/edit',
+    ...overrides,
+  })) {
+    form.set(name, value);
+  }
+  return form;
+};
+
+const pdfForm = (
+  files: { pdf?: Uint8Array; thumbnail?: Uint8Array } = { pdf: PDF, thumbnail: PNG },
+) => {
+  const form = slidesForm({ kind: 'pdf', slidesUrl: '' });
+  if (files.pdf) {
+    form.set(
+      'pdf',
+      new File([files.pdf as BlobPart], 'client-name.pdf', { type: 'application/pdf' }),
+    );
+  }
+  if (files.thumbnail) {
+    form.set('thumbnail', new File([files.thumbnail as BlobPart], 'x.png', { type: 'image/png' }));
+  }
+  return form;
+};
+
+const post = (body: BodyInit, headers: Record<string, string> = {}) =>
+  new Request(`${ORIGIN}/admin/api/decks`, {
+    method: 'POST',
+    body,
+    headers: { Origin: ORIGIN, ...headers },
+  });
+
+/** Answers the embed page with an `og:image` and the image with a PNG. */
+function googleFetch(ogImage = 'https://lh7-us.googleusercontent.com/docs/abc=w1200-h630-p') {
+  return vi.fn((input: string | URL) => {
+    const url = String(input);
+    if (url.startsWith('https://docs.google.com/presentation/d/')) {
+      return Promise.resolve(
+        new Response(`<html><meta property="og:image" content="${ogImage}"></html>`),
+      );
+    }
+    return Promise.resolve(new Response(PNG, { headers: { 'Content-Type': 'image/png' } }));
+  });
+}
+
+async function errorsOf(response: Response) {
+  return (await response.json<{ errors: { field: string; message: string }[] }>()).errors;
+}
+
+describe('registerDeck request checks', () => {
+  it('answers 405 for GET', async () => {
+    const { env } = createEnv();
+    const response = await registerDeck(new Request(`${ORIGIN}/admin/api/decks`), env, ORIGIN, {
+      fetch: googleFetch(),
+    });
+    expect(response.status).toBe(405);
+  });
+
+  it('answers 403 for a request from another origin', async () => {
+    const { env, inserts } = createEnv();
+    const response = await registerDeck(
+      post(slidesForm(), { Origin: 'https://evil.example' }),
+      env,
+      ORIGIN,
+      { fetch: googleFetch() },
+    );
+    expect(response.status).toBe(403);
+    expect(inserts).toEqual([]);
+  });
+
+  it('refuses a body that is not a form', async () => {
+    const { env } = createEnv();
+    const response = await registerDeck(
+      post('{}', { 'Content-Type': 'application/json' }),
+      env,
+      ORIGIN,
+      { fetch: googleFetch() },
+    );
+    expect(response.status).toBe(400);
+  });
+
+  it('refuses a request that declares too much', async () => {
+    const { env } = createEnv();
+    const response = await registerDeck(
+      post(slidesForm(), { 'Content-Length': String(MAX_PDF_BYTES * 2) }),
+      env,
+      ORIGIN,
+      { fetch: googleFetch() },
+    );
+    expect(response.status).toBe(413);
+  });
+
+  it('refuses a body that grows past the limit whatever it declares', async () => {
+    const { env, puts } = createEnv();
+    const response = await registerDeck(
+      post(new Uint8Array(MAX_PDF_BYTES + 3 * 1024 * 1024), {
+        'Content-Type': 'multipart/form-data; boundary=x',
+      }),
+      env,
+      ORIGIN,
+      { fetch: googleFetch() },
+    );
+    expect(response.status).toBe(413);
+    expect(puts).toEqual([]);
+  });
+});
+
+describe('registerDeck validation', () => {
+  it('reports every invalid field and stores nothing', async () => {
+    const { env, puts, inserts } = createEnv();
+    const fetcher = googleFetch();
+    const response = await registerDeck(
+      post(
+        slidesForm({ title: ' ', slug: 'Bad Slug', publishedDate: '2026-02-30', slidesUrl: 'x' }),
+      ),
+      env,
+      ORIGIN,
+      { fetch: fetcher },
+    );
+    expect(response.status).toBe(400);
+    expect((await errorsOf(response)).map((error) => error.field).sort()).toEqual([
+      'publishedDate',
+      'slidesUrl',
+      'slug',
+      'title',
+    ]);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect([puts, inserts]).toEqual([[], []]);
+  });
+
+  it('refuses an unknown source kind', async () => {
+    const { env } = createEnv();
+    const response = await registerDeck(post(slidesForm({ kind: 'url' })), env, ORIGIN, {
+      fetch: googleFetch(),
+    });
+    expect(response.status).toBe(400);
+    expect((await errorsOf(response))[0].field).toBe('form');
+  });
+
+  it('refuses a presentation that is already listed', async () => {
+    const { env, puts } = createEnv();
+    const response = await registerDeck(
+      post(
+        slidesForm({
+          slidesUrl: `https://docs.google.com/presentation/d/${(EXISTING.source as { presentationId: string }).presentationId}/edit`,
+        }),
+      ),
+      env,
+      ORIGIN,
+      { fetch: googleFetch() },
+    );
+    expect(response.status).toBe(409);
+    expect((await errorsOf(response))[0].field).toBe('slidesUrl');
+    expect(puts).toEqual([]);
+  });
+});
+
+describe('registerDeck Google Slides', () => {
+  it('stores the thumbnail of the embed page and inserts the row', async () => {
+    const { env, puts, inserts } = createEnv();
+    const fetcher = googleFetch();
+    const response = await registerDeck(post(slidesForm()), env, ORIGIN, { fetch: fetcher });
+    expect(response.status).toBe(201);
+    const { id, path } = await response.json<{ id: string; path: string }>();
+    const urlId = id.slice(-8).toLowerCase();
+    expect(path).toBe(`/a-new-deck-${urlId}`);
+    expect(String(fetcher.mock.calls[1][0])).toBe(
+      'https://lh7-us.googleusercontent.com/docs/abc=w960',
+    );
+    expect(puts).toEqual([
+      { key: `thumbnails/${urlId}.png`, size: PNG.byteLength, contentType: 'image/png' },
+    ]);
+    expect(inserts).toEqual([
+      [
+        id,
+        urlId,
+        'a-new-deck',
+        'A new deck',
+        '2026-12-01T00:00:00+09:00',
+        '{"kind":"google-slides","presentationId":"newpresentation1"}',
+      ],
+    ]);
+  });
+
+  it('refuses a preview image that Google does not host', async () => {
+    const { env, puts, inserts } = createEnv();
+    const response = await registerDeck(post(slidesForm()), env, ORIGIN, {
+      fetch: googleFetch('https://evil.example/image=w1200-h630-p'),
+    });
+    expect(response.status).toBe(502);
+    expect((await errorsOf(response))[0].field).toBe('slidesUrl');
+    expect([puts, inserts]).toEqual([[], []]);
+  });
+
+  it('reports a presentation without a preview image', async () => {
+    const { env, inserts } = createEnv();
+    const response = await registerDeck(post(slidesForm()), env, ORIGIN, {
+      fetch: vi.fn(() => Promise.resolve(new Response('<html></html>'))),
+    });
+    expect(response.status).toBe(502);
+    expect(inserts).toEqual([]);
+  });
+
+  it('reports an unreachable Google', async () => {
+    const { env } = createEnv();
+    const response = await registerDeck(post(slidesForm()), env, ORIGIN, {
+      fetch: vi.fn(() => Promise.reject(new Error('offline'))),
+    });
+    expect(response.status).toBe(502);
+  });
+
+  it('removes the thumbnail when the insert fails', async () => {
+    const { env, puts, deletes } = createEnv({ failInsert: true });
+    const response = await registerDeck(post(slidesForm()), env, ORIGIN, { fetch: googleFetch() });
+    expect(response.status).toBe(500);
+    expect((await errorsOf(response))[0].field).toBe('form');
+    expect(deletes).toEqual(puts.map((put) => put.key));
+    expect(deletes).toHaveLength(1);
+  });
+});
+
+describe('registerDeck PDF', () => {
+  it('stores the PDF and the thumbnail under names derived from the slug and the id', async () => {
+    const { env, puts, inserts } = createEnv();
+    const fetcher = googleFetch();
+    const response = await registerDeck(post(pdfForm()), env, ORIGIN, { fetch: fetcher });
+    expect(response.status).toBe(201);
+    const { id } = await response.json<{ id: string }>();
+    const stem = `a-new-deck-${id.slice(-8).toLowerCase()}`;
+    expect(puts).toEqual([
+      { key: `pdf/${stem}.pdf`, size: PDF.byteLength, contentType: 'application/pdf' },
+      { key: `pdf/${stem}.png`, size: PNG.byteLength, contentType: 'image/png' },
+    ]);
+    expect(inserts[0][5]).toBe(JSON.stringify({ kind: 'pdf', file: `${stem}.pdf` }));
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('refuses a file that is not a PDF', async () => {
+    const { env, puts } = createEnv();
+    const response = await registerDeck(
+      post(pdfForm({ pdf: new TextEncoder().encode('<html>'), thumbnail: PNG })),
+      env,
+      ORIGIN,
+      { fetch: googleFetch() },
+    );
+    expect(response.status).toBe(400);
+    expect((await errorsOf(response))[0]).toMatchObject({
+      field: 'pdf',
+      message: 'The file is not a PDF.',
+    });
+    expect(puts).toEqual([]);
+  });
+
+  it('refuses a request without a PDF', async () => {
+    const { env } = createEnv();
+    const response = await registerDeck(post(pdfForm({ thumbnail: PNG })), env, ORIGIN, {
+      fetch: googleFetch(),
+    });
+    expect((await errorsOf(response))[0].field).toBe('pdf');
+  });
+
+  it('refuses a thumbnail that is not a PNG', async () => {
+    const { env, puts } = createEnv();
+    const response = await registerDeck(
+      post(pdfForm({ pdf: PDF, thumbnail: new TextEncoder().encode('GIF89a') })),
+      env,
+      ORIGIN,
+      { fetch: googleFetch() },
+    );
+    expect(response.status).toBe(400);
+    expect(puts).toEqual([]);
+  });
+
+  it('removes both files when the insert fails', async () => {
+    const { env, puts, deletes } = createEnv({ failInsert: true });
+    const response = await registerDeck(post(pdfForm()), env, ORIGIN, { fetch: googleFetch() });
+    expect(response.status).toBe(500);
+    expect(deletes).toEqual(puts.map((put) => put.key));
+    expect(deletes).toHaveLength(2);
+  });
+});

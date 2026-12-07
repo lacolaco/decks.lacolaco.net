@@ -53,7 +53,13 @@ The build bundles the Angular application for the browser and the server, then t
 
 ## Adding a deck
 
-Insert a row into the `decks` table and, for a PDF deck, put the PDF and its `<stem>.png` thumbnail into R2 as `pdf/<file>` and `pdf/<stem>.png`; for a Google Slides deck put the thumbnail as `thumbnails/<url_id>.png`. The site shows the deck on the next request. A registration screen for this is not built yet.
+Open `https://deck.lacolaco.net/admin` and fill the form: title, slug, published date, and either a Google Slides URL or a PDF file. The site shows the new deck on the next request; the result of the form links to it.
+
+- Cloudflare Access protects `/admin` and every path under it (application `deck.lacolaco.net admin`). The Worker also verifies the `Cf-Access-Jwt-Assertion` token itself (RS256 signature, `aud`, `iss`, `exp`; `worker/access.ts`) and answers 403 without a valid one. The team domain and the audience tag are the `ACCESS_ISSUER` and `ACCESS_AUD` variables in `cloudflare.config.ts`.
+- A Google Slides deck: the Worker fetches the thumbnail from the embed page and stores it as `thumbnails/<url_id>.png`.
+- A PDF deck: the browser renders page 1 to a PNG and uploads it with the PDF (up to 20 MiB); the Worker stores them as `pdf/<slug>-<url_id>.pdf` and `pdf/<slug>-<url_id>.png`. The stored names never come from the uploaded file name.
+- The Worker validates every field again, refuses a request from another origin, and deletes the stored files if the D1 insert fails.
+- Local runs: `launch` of the `verify-deck` skill starts a test Access issuer and passes its URL as `DECK_LOCAL_ACCESS_ISSUER`, which only `cloudflare.config.ts` reads. Production never sets it.
 
 ## Deploy
 
