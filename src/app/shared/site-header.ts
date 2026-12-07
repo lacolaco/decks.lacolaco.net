@@ -29,13 +29,15 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
   imports: [RouterLink],
   template: `
     <header class="site-header">
-      <div class="container header-row">
+      <div class="container header-row" [class.page-action-expanded]="pageActionExpanded()">
         @if (isHome()) {
           <h1 class="site-title">{{ siteName }}</h1>
         } @else {
           <a class="site-title site-title-link" routerLink="/">{{ siteName }}</a>
         }
         <div class="header-actions">
+          <!-- A page puts its own actions first, such as the list page's search. -->
+          <ng-content />
           <a class="control header-action" href="/feed.xml" aria-label="Feed">
             <!-- Icons: Lucide (ISC), https://lucide.dev -->
             <svg
@@ -163,6 +165,8 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     }
 
     .header-row {
+      /* Positioned for a projected action that covers the row, such as the search field on a narrow screen. */
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -207,6 +211,13 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
       flex-shrink: 0;
       width: 1.125rem;
       height: 1.125rem;
+    }
+
+    @media (max-width: 640px) {
+      /* The page's expanded action covers the row; what it covers leaves the tab order and the accessibility tree. */
+      .page-action-expanded :is(.site-title, .header-action, .theme-menu) {
+        visibility: hidden;
+      }
     }
 
     .theme-menu {
@@ -286,6 +297,8 @@ export class SiteHeader {
   protected readonly themeOpen = signal(false);
   private readonly themeMenu = viewChild.required<ElementRef<HTMLElement>>('themeMenu');
   readonly isHome = input(false);
+  /** Set while the projected page action is expanded; on a narrow screen it then takes the whole row. */
+  readonly pageActionExpanded = input(false);
 
   protected toggleThemeMenu(): void {
     this.themeOpen.update((open) => !open);

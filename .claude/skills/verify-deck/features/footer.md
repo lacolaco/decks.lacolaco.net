@@ -7,7 +7,7 @@ Every page ends with one `<footer>` holding the copyright, and the header of eve
 - `footer-landmark` the list, every deck page and the not-found page each contain exactly one `<footer>`, as the last child of `.page-shell`, so it sits at the bottom of the viewport on short pages.
 - `footer-items` the footer holds only the copyright `© lacolaco` and no links.
 - `footer-feed` the header has one icon link to `/feed.xml` (`aria-label="Feed"`, a plain `href`, not a router link) at the right, left of the theme toggle.
-- `footer-description` the list page shows `p.site-description` (the `LIST_DESCRIPTION` text, `lacolacoの発表資料置き場`) under the header and above the search box. It is a paragraph, not a heading.
+- `footer-description` the list page shows `p.site-description` (the `LIST_DESCRIPTION` text, `lacolacoの発表資料置き場`) under the header and above the cards. It is a paragraph, not a heading.
 
 ## How to get to it (user POV)
 

@@ -92,8 +92,10 @@ for (const scheme of SCHEMES) {
         // The card transition lasts 150ms; measure the settled state.
         await page.waitForTimeout(400);
         states[`${prefix}/hover-card`] = await page.evaluate(collect);
-        await page.getByRole('searchbox').focus();
+        await page.getByRole('button', { name: 'Search decks' }).click();
+        await page.getByRole('searchbox').waitFor();
         states[`${prefix}/focus-search`] = await page.evaluate(collect);
+        await page.keyboard.press('Escape');
       }
       if (target.name === 'pdf-deck') {
         await page.getByRole('button', { name: 'Next slide' }).hover();

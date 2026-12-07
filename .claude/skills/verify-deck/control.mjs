@@ -246,9 +246,10 @@ const journeys = {
       thumbnails: thumbnails.length,
     });
     check(
-      'the prerendered list has the search input',
-      /<input\b(?=[^>]*\btype="search")(?=[^>]*\bid="deck-search")[^>]*>/.test(home.body ?? '') &&
-        /<label\b[^>]*\bfor="deck-search"/.test(home.body ?? ''),
+      'the prerendered list has the search button in the header and no search field',
+      /<header\b[\s\S]*<button\b[^>]*\baria-label="Search decks"[\s\S]*<\/header>/.test(
+        home.body ?? '',
+      ) && !/<input\b[^>]*\btype="search"/.test(home.body ?? ''),
       {},
     );
     for (const path of links) {

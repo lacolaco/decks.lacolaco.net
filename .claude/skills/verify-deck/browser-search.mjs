@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Drives the search box of the list page in Chrome the way a visitor does and checks what shows.
+// Drives the search of the list page in Chrome the way a visitor does and checks what shows:
+// the header button, the field it opens in the header row, the filtering and the ways to close it.
 // Usage: node .claude/skills/verify-deck/browser-search.mjs [--base <url>] [--width <px>] [--shots <dir>]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -82,9 +83,96 @@ async function type(input, query, ready) {
 try {
   await page.goto(`${base}/`, { waitUntil: 'load' });
   const input = page.getByLabel('Search decks by title');
-  check('the search input is reachable by its label', (await input.count()) === 1, {
+  const opener = page.getByRole('button', { name: 'Search decks' });
+  const layout = () =>
+    page.evaluate(() => ({
+      header: document.querySelector('header.site-header').getBoundingClientRect().height,
+      firstCard: document.querySelector('a.deck-card').getBoundingClientRect().top,
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+    }));
+  check(
+    'the closed search is one header button and no field',
+    (await opener.count()) === 1 && (await input.count()) === 0,
+    { buttons: await opener.count(), fields: await input.count() },
+  );
+  // The prerendered button ignores a click until the app bootstraps, so click again until the field shows.
+  for (let attempt = 0; attempt < 20 && (await input.count()) === 0; attempt++) {
+    await opener.click().catch(() => undefined);
+    await page.waitForTimeout(250);
+  }
+  check('the button opens the search field and focuses it', (await input.count()) === 1, {
     type: await input.getAttribute('type'),
+    focused: await input.evaluate((element) => element === element.ownerDocument.activeElement),
   });
+  // Layout is compared on a settled page: Playwright's retried clicks during bootstrap can scroll it.
+  await page.keyboard.press('Escape');
+  await input.waitFor({ state: 'detached' });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const closedLayout = await layout();
+  await opener.click();
+  await input.waitFor();
+  const openLayout = await layout();
+  check(
+    'opening the field moves nothing: header height, first card and page width stay',
+    openLayout.header === closedLayout.header &&
+      openLayout.firstCard === closedLayout.firstCard &&
+      !openLayout.overflow,
+    { closedLayout, openLayout },
+  );
+  const field = await input.evaluate((element) => {
+    const view = element.ownerDocument.defaultView;
+    return {
+      width: element.getBoundingClientRect().width,
+      fontSize: parseFloat(view.getComputedStyle(element).fontSize),
+      viewport: view.innerWidth,
+    };
+  });
+  check(
+    'on a narrow screen the field takes the header row at 16px or more (no zoom on focus)',
+    width > 640 || (field.width > field.viewport * 0.6 && field.fontSize >= 16),
+    field,
+  );
+  // Keyboard from the empty open field: the focus must stay on something the visitor can see.
+  const focused = () =>
+    page.evaluate(() => {
+      const element = document.activeElement;
+      const box = element.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return {
+        name: element.getAttribute('aria-label') ?? element.className ?? element.tagName,
+        onTop: element === top || element.contains(top),
+      };
+    });
+  await page.keyboard.press('Tab');
+  const afterTab = await focused();
+  check(
+    'Tab from the empty field moves to its close button and keeps the field open',
+    afterTab.name === 'Close search' && afterTab.onTop && (await input.count()) === 1,
+    afterTab,
+  );
+  await input.fill('ang');
+  await input.focus();
+  const stops = [];
+  for (let step = 0; step < 4; step++) {
+    await page.keyboard.press('Tab');
+    stops.push(await focused());
+  }
+  check(
+    'every Tab stop after the field is on top at its own position (nothing focused under the field)',
+    stops.every((stop) => stop.onTop),
+    { stops },
+  );
+  check(
+    'on a narrow screen the open field hides the site title, Feed and Theme',
+    width > 640 ||
+      ((await page.getByRole('heading', { level: 1 }).count()) === 0 &&
+        (await page.getByRole('link', { name: 'Feed' }).count()) === 0 &&
+        (await page.getByRole('button', { name: 'Theme' }).count()) === 0),
+    { feed: await page.getByRole('link', { name: 'Feed' }).count() },
+  );
+  await input.fill('');
+  await input.focus();
+  await shot('open');
   const all = await titles();
   check('an empty query shows every deck', all.length > 0, { count: all.length });
   check('the count is announced', (await settledStatus(all.length)) === `${all.length} decks`, {
@@ -166,6 +254,42 @@ try {
     (element) => element.ownerDocument.defaultView.getComputedStyle(element).outlineStyle,
   );
   check('the focused input shows an outline', outline !== 'none', { outline });
+
+  await input.fill('zzzzzzzz');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(250);
+  check(
+    'Escape ends the search: the field closes, every card returns, the focus is on the button',
+    (await input.count()) === 0 &&
+      (await titles()).length === all.length &&
+      (await opener.evaluate((element) => element === element.ownerDocument.activeElement)),
+    { fields: await input.count(), shown: (await titles()).length },
+  );
+  await opener.click();
+  await input.fill('zzzzzzzz');
+  await page.getByRole('button', { name: 'Close search' }).click();
+  await page.waitForTimeout(250);
+  check(
+    'the close button ends the search the same way',
+    (await input.count()) === 0 && (await titles()).length === all.length,
+    { fields: await input.count(), shown: (await titles()).length },
+  );
+  await opener.click();
+  await input.waitFor();
+  await page.locator('main').click({ position: { x: 5, y: 5 } });
+  await page.waitForTimeout(250);
+  check('leaving the empty field closes it', (await input.count()) === 0, {
+    fields: await input.count(),
+  });
+  await opener.click();
+  await input.fill('signals');
+  await page.locator('main').click({ position: { x: 5, y: 5 } });
+  await page.waitForTimeout(250);
+  check(
+    'leaving a field with a query keeps it open and the cards filtered',
+    (await input.count()) === 1 && (await titles()).length < all.length,
+    { fields: await input.count(), shown: (await titles()).length },
+  );
 
   check('no console errors, warnings or CSP violations', problems.length === 0, { problems });
 } finally {

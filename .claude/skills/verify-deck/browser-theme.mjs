@@ -250,7 +250,8 @@ try {
   );
 
   for (const [key, expected] of [
-    ['Tab', 'Search decks by title'],
+    // The first deck card follows the header actions; a link has no label, so its tag name is read.
+    ['Tab', 'A'],
     ['Shift+Tab', 'Feed'],
   ]) {
     await menuButton(page).click();
