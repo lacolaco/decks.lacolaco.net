@@ -26,6 +26,7 @@ The maintained source for verifying what a visitor can do. Read this, then the m
 | `social`   | [social.md](social.md)                         | `C http --feature social`                                 |
 | `notfound` | [notfound.md](notfound.md)                     | `C http --feature notfound`, browser for the client route |
 | `theme`    | [theme.md](theme.md)                           | `C http --feature theme`, `browser-theme.mjs`             |
+| `events`   | [events.md](events.md)                         | `C http --feature events`, browser for the reports        |
 
 ## Proof and skip reporting
 

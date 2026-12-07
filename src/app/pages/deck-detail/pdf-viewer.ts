@@ -21,6 +21,7 @@ import {
   getPageAspectRatio,
   getPreviousPage,
 } from './pdf-viewer-state';
+import { SiteEvents } from '../../shared/site-events';
 
 export interface PdfRenderTaskHandle {
   promise: Promise<void>;
@@ -145,7 +146,13 @@ function isEditableTarget(target: EventTarget | null): boolean {
           </span>
         </div>
 
-        <a class="nav-button" [href]="pdfUrl()" download aria-label="Download PDF">
+        <a
+          class="nav-button"
+          [href]="pdfUrl()"
+          download
+          aria-label="Download PDF"
+          (click)="siteEvents.track('pdf_download')"
+        >
           <!-- Icon: Lucide (ISC), https://lucide.dev -->
           <svg
             aria-hidden="true"
@@ -271,6 +278,7 @@ export class PdfViewer {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
   private readonly pdfLoader = inject(PDF_LOADER);
+  protected readonly siteEvents = inject(SiteEvents);
 
   readonly pdfUrl = input.required<string>();
   readonly title = input.required<string>();

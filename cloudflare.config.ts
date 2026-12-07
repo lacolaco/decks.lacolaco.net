@@ -12,6 +12,7 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      EVENTS: bindings.analyticsEngineDataset({ name: 'deck_lacolaco_net_events' }),
     },
   },
 });

@@ -1020,6 +1020,45 @@ const journeys = {
       status: post.status,
     });
   },
+  // The Worker stores events only from pages of the site. The accepted case writes a data point, so it
+  // runs against a local instance only; the live dataset holds visitors' events alone.
+  async events(base, check) {
+    const post = async (body, origin) => {
+      const response = await fetch(`${base}/api/events`, {
+        method: 'POST',
+        headers: { Origin: origin },
+        body,
+      });
+      return response.status;
+    };
+    const pageView = JSON.stringify({ name: 'page_view', path: '/' });
+    const cases = [
+      ['another origin is refused', pageView, 'https://example.com', 403],
+      ['an unknown event name is refused', JSON.stringify({ name: 'x', path: '/' }), base, 400],
+      [
+        'a path outside the site is refused',
+        JSON.stringify({ name: 'page_view', path: 'x' }),
+        base,
+        400,
+      ],
+      ['a body that is not JSON is refused', 'x', base, 400],
+      [
+        'an oversized body is refused',
+        JSON.stringify({ name: 'page_view', path: '/', pad: 'a'.repeat(2000) }),
+        base,
+        400,
+      ],
+    ];
+    if (new URL(base).hostname === 'localhost') {
+      cases.push(['an event from a page of the site is stored', pageView, base, 204]);
+    }
+    for (const [title, body, origin, expected] of cases) {
+      const status = await post(body, origin);
+      check(title, status === expected, { status, expected });
+    }
+    const read = await get(base, '/api/events');
+    check('GET is not allowed', read.status === 405, { status: read.status });
+  },
   // The site has a dark scheme, applies the stored choice before first paint and offers a toggle on every page.
   async theme(base, check) {
     const home = await get(base, '/');
@@ -1142,7 +1181,7 @@ async function stop() {
 const commands = { launch, doctor, http, stop };
 if (!commands[command]) {
   console.error(
-    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed|brand|footer|social|notfound|theme>]',
+    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed|brand|footer|social|notfound|theme|events>]',
   );
   process.exit(2);
 }

@@ -4,15 +4,27 @@ import { SECURITY_HEADERS } from './security-headers';
 
 const PAGE = '<!doctype html><title>Page not found</title>';
 
-function createEnv(): { env: Env; requested: string[] } {
+function createEnv(): {
+  env: Env;
+  requested: string[];
+  recorded: AnalyticsEngineDataPoint[];
+} {
   const requested: string[] = [];
+  const recorded: AnalyticsEngineDataPoint[] = [];
+  const EVENTS: AnalyticsEngineDataset = {
+    writeDataPoint(point) {
+      if (point) {
+        recorded.push(point);
+      }
+    },
+  };
   const ASSETS = {
     fetch(input: Request | string | URL) {
       requested.push(new URL(input instanceof Request ? input.url : input).pathname);
       return Promise.resolve(new Response(PAGE, { headers: { 'Content-Type': 'text/html' } }));
     },
   } as unknown as Fetcher;
-  return { env: { ASSETS }, requested };
+  return { env: { ASSETS, EVENTS }, requested, recorded };
 }
 
 describe('worker not found', () => {
@@ -50,5 +62,40 @@ describe('worker not found', () => {
     );
     expect(response.status).toBe(405);
     expect(requested).toEqual([]);
+  });
+});
+
+describe('worker site events', () => {
+  const post = (body: string, origin = 'https://deck.example') =>
+    new Request('https://deck.example/api/events', {
+      method: 'POST',
+      headers: { Origin: origin },
+      body,
+    });
+
+  it('records an event reported by a page of the site', async () => {
+    const { env, recorded, requested } = createEnv();
+    const response = await worker.fetch(
+      post('{"name":"pdf_download","path":"/deck-abcdefgh"}'),
+      env,
+    );
+    expect(response.status).toBe(204);
+    expect(recorded).toEqual([
+      { indexes: ['pdf_download'], blobs: ['pdf_download', '/deck-abcdefgh'] },
+    ]);
+    expect(requested).toEqual([]);
+  });
+
+  it('rejects another origin, an unknown event and other methods without recording', async () => {
+    const { env, recorded } = createEnv();
+    const body = '{"name":"page_view","path":"/"}';
+    expect((await worker.fetch(post(body, 'https://evil.example'), env)).status).toBe(403);
+    expect((await worker.fetch(post('{"name":"x","path":"/"}'), env)).status).toBe(400);
+    const oversized = post(JSON.stringify({ name: 'page_view', path: '/', pad: 'a'.repeat(2000) }));
+    expect((await worker.fetch(oversized, env)).status).toBe(400);
+    expect((await worker.fetch(new Request('https://deck.example/api/events'), env)).status).toBe(
+      405,
+    );
+    expect(recorded).toEqual([]);
   });
 });
