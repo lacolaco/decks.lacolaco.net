@@ -226,6 +226,21 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
       border: 1px solid var(--border-control);
       border-radius: var(--radius-md);
       background-color: var(--surface);
+      transform-origin: top right;
+      animation: theme-options-in 120ms ease-out;
+    }
+
+    @keyframes theme-options-in {
+      from {
+        opacity: 0;
+        transform: scale(0.96) translateY(-4px);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .theme-options {
+        animation: none;
+      }
     }
 
     .theme-option {

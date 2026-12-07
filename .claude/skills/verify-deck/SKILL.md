@@ -65,6 +65,12 @@ node .claude/skills/verify-deck/browser-theme.mjs --base https://deck.lacolaco.n
 
 Exit 0 only when every check passed; evidence goes to `.verify/evidence/<stamp>-browser-theme.json`.
 
+Motion (thumbnail and viewer morph in both directions, scroll restoration, press feedback, menu animation, reduced motion; needs Google Chrome; local instances only, a visit stores `page_view` events):
+
+```sh
+node .claude/skills/verify-deck/browser-motion.mjs
+```
+
 Style equivalence for a styling refactor (computed style of every element on the list, both deck kinds and the not-found page, in light and dark, desktop and mobile, at rest and in hover, focus and open-menu states; needs Google Chrome):
 
 ```sh
@@ -106,3 +112,4 @@ C stop    # kills only the process group `launch` started, waits until it is gon
 - `control.mjs`: `launch`, `doctor`, `http`, `stop` as shown above. Journeys live in its `journeys` object; add a journey there and a file in `features/` together.
 - `browser-theme.mjs`: the browser check of the `theme` feature (playwright-core, Chrome channel).
 - `browser-styles.mjs`: the style-equivalence snapshot and comparison above.
+- `browser-motion.mjs`: the browser check of the `motion` feature.

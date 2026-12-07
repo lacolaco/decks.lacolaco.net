@@ -1,6 +1,7 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, computed, effect, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink, Scroll } from '@angular/router';
 import {
   formatDeckDate,
   getDeckPath,
@@ -10,6 +11,7 @@ import {
 } from '../../../data/deck';
 import { searchDecks } from '../../../data/deck-search';
 import { DECKS } from '../../../data/decks';
+import { DECK_MEDIA_TRANSITION_NAME, DeckTransition } from '../../shared/deck-transition';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { LIST_DESCRIPTION } from '../../social-tags';
@@ -55,7 +57,12 @@ interface DeckCardView {
             @for (deck of visibleCards(); track deck.id) {
               <li>
                 <a class="deck-card" [routerLink]="deck.path">
-                  <div class="thumbnail-frame">
+                  <div
+                    class="thumbnail-frame"
+                    [style.view-transition-name]="
+                      deck.path === transitionPath() ? mediaTransitionName : null
+                    "
+                  >
                     <img
                       [ngSrc]="deck.thumbnailPath"
                       [alt]="deck.title"
@@ -143,7 +150,9 @@ interface DeckCardView {
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       overflow: hidden;
-      transition: border-color var(--transition-fast);
+      transition:
+        border-color var(--transition-fast),
+        transform var(--transition-press);
     }
 
     .deck-card:hover {
@@ -187,6 +196,12 @@ interface DeckCardView {
       font-variant-numeric: tabular-nums;
     }
 
+    @media (prefers-reduced-motion: no-preference) {
+      .deck-card:active {
+        transform: scale(0.985);
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .deck-card {
         transition: none;
@@ -197,6 +212,12 @@ interface DeckCardView {
 export class DeckList {
   protected readonly description = LIST_DESCRIPTION;
   protected readonly query = signal('');
+  protected readonly mediaTransitionName = DECK_MEDIA_TRANSITION_NAME;
+  private readonly deckTransition = inject(DeckTransition);
+  protected readonly transitionPath = computed(() => {
+    const segment = this.deckTransition.segment();
+    return segment === null ? null : `/${segment}`;
+  });
 
   protected onQueryInput(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
@@ -218,6 +239,25 @@ export class DeckList {
   protected readonly announcedCount = signal(this.visibleCards().length);
 
   constructor() {
+    // Arriving from a deck page by a link starts the list at the top, where the deck's card can be off screen
+    // and the viewer would shrink into nothing visible. The router emits Scroll after it has set its own position.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    inject(Router)
+      .events.pipe(takeUntilDestroyed())
+      .subscribe((event) => {
+        const path = this.transitionPath();
+        if (!(event instanceof Scroll) || event.position !== null || path === null) {
+          return;
+        }
+        // The router's own subscriber scrolls to the top on the same event; a microtask runs after every subscriber.
+        queueMicrotask(() => {
+          const card = host.querySelector(`a.deck-card[href="${path}"]`);
+          const rect = card?.getBoundingClientRect();
+          if (rect && (rect.top < 0 || rect.bottom > window.innerHeight)) {
+            card?.scrollIntoView({ block: 'center' });
+          }
+        });
+      });
     effect((onCleanup) => {
       const count = this.visibleCards().length;
       const timer = setTimeout(() => {

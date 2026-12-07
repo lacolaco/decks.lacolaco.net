@@ -228,7 +228,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
       padding: var(--space-2xs) var(--space-xs);
       transition:
         border-color var(--transition-fast),
-        background-color var(--transition-fast);
+        background-color var(--transition-fast),
+        transform var(--transition-press);
     }
 
     .nav-button:focus-visible {

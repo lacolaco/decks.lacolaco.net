@@ -27,6 +27,7 @@ The maintained source for verifying what a visitor can do. Read this, then the m
 | `notfound` | [notfound.md](notfound.md)                     | `C http --feature notfound`, browser for the client route |
 | `theme`    | [theme.md](theme.md)                           | `C http --feature theme`, `browser-theme.mjs`             |
 | `events`   | [events.md](events.md)                         | `C http --feature events`, browser for the reports        |
+| `motion`   | [motion.md](motion.md)                         | `browser-motion.mjs`                                      |
 
 ## Proof and skip reporting
 

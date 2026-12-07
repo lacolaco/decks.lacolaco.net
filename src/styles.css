@@ -28,6 +28,7 @@
   --radius-md: 6px;
   --radius-lg: 8px;
   --transition-fast: 150ms ease;
+  --transition-press: 80ms ease;
 }
 
 :root[data-theme='light'] {
@@ -98,6 +99,7 @@ a {
   background-color: var(--surface);
   color: var(--text);
   cursor: pointer;
+  transition: transform var(--transition-press);
 }
 
 .control:hover:not(:disabled) {
@@ -108,4 +110,37 @@ a {
 .control:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* Page navigation: the page cross-fades, and a deck's thumbnail and viewer morph into each other (`deck-media`). */
+::view-transition-group(root) {
+  animation-duration: 150ms;
+}
+
+/* The viewer is taller than the 16:9 thumbnail by its control bar; fill the moving box and crop the rest.
+   These pseudo-elements do not clip their image by default, so `overflow: clip` does the cropping. */
+::view-transition-old(deck-media),
+::view-transition-new(deck-media) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .control:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control {
+    transition: none;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
