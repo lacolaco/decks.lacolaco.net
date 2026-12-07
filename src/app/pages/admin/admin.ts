@@ -51,8 +51,14 @@ function isPdfFile(file: File): boolean {
         <div class="container narrow">
           <h1 class="heading">Add a deck</h1>
           <div class="notice" role="status">
-            @if (created(); as url) {
-              Added <a [href]="url">{{ url }}</a>
+            @if (created(); as deck) {
+              Added <a [href]="deck.url">{{ deck.url }}</a>
+              @if (!deck.cachePurged) {
+                <p class="notice-detail">
+                  The deck is saved, but public pages may show the old list until the cache is
+                  purged.
+                </p>
+              }
             }
           </div>
           <form class="form" novalidate (submit)="onSubmit($event)">
@@ -200,6 +206,10 @@ function isPdfFile(file: File): boolean {
       display: none;
     }
 
+    .notice-detail {
+      margin: var(--space-2xs) 0 0;
+    }
+
     .form {
       display: flex;
       flex-direction: column;
@@ -302,8 +312,8 @@ export class Admin {
       return invalid(isPdfFile(file) ? pdfSizeError(file.size) : 'The file is not a PDF.');
     });
   });
-  /** The address of the deck added last; shown until the next submit. */
-  protected readonly created = signal<string | null>(null);
+  /** The address of the deck added last, and whether the cached public pages were purged; shown until the next submit. */
+  protected readonly created = signal<{ url: string; cachePurged: boolean } | null>(null);
   protected readonly formError = signal<string | null>(null);
 
   constructor() {
@@ -376,7 +386,7 @@ export class Admin {
       return undefined;
     }
     if (result.ok) {
-      this.created.set(`${this.origin}${result.path}`);
+      this.created.set({ url: `${this.origin}${result.path}`, cachePurged: result.cachePurged });
       this.form().reset(this.emptyModel());
       const input = this.pdfInput();
       if (input) {

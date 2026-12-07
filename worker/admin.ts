@@ -22,6 +22,7 @@ import {
   type DeckEntryField,
   type DeckSourceKind,
 } from '../src/data/deck-entry';
+import { DECKS_CACHE_TAG, type CachePurger } from './cache-policy';
 import { loadDecks } from './decks';
 import { SECURITY_HEADERS } from './security-headers';
 
@@ -34,6 +35,8 @@ export interface AdminEnv {
 export interface AdminDeps {
   /** The outbound `fetch`; tests replace it. */
   fetch: Fetcher;
+  /** The purge of Workers Cache; tests replace it. */
+  purgeCache: CachePurger;
 }
 
 type Fetcher = (url: string | URL, init?: RequestInit) => Promise<Response>;
@@ -58,11 +61,7 @@ type FieldErrors = { field: DeckEntryField; message: string }[];
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: {
-      ...SECURITY_HEADERS,
-      'Content-Type': 'application/json',
-      'Cache-Control': 'private, no-store',
-    },
+    headers: { ...SECURITY_HEADERS, 'Content-Type': 'application/json' },
   });
 }
 
@@ -250,6 +249,7 @@ export async function registerDeck(
   if (publishedAt === null) {
     throw new Error('A validated date has a published time.');
   }
+  let saved: Deck;
   try {
     const decks = await loadDecks(env.DB);
     const id = generateUniqueUlid(Date.parse(publishedAt), decks);
@@ -291,7 +291,8 @@ export async function registerDeck(
             { key: thumbnailKey, bytes: thumbnail, contentType: 'image/png' },
           ]
         : [{ key: thumbnailKey, ...(await fetchSlidesThumbnail(deck.source, deps.fetch)) }];
-    return await insertDeck(env, deck, files);
+    await insertDeck(env, deck, files);
+    saved = deck;
   } catch (error) {
     if (error instanceof EntryError) {
       return failure([{ field: error.field, message: error.message }], error.status);
@@ -299,14 +300,36 @@ export async function registerDeck(
     console.error('Registering a deck failed', error);
     return failure([{ field: 'form', message: 'The deck could not be saved. Try again.' }], 500);
   }
+  // The deck is saved whatever the purge reports; the form tells the owner when the public pages may still show the old list.
+  const purge = await deps.purgeCache([DECKS_CACHE_TAG]);
+  if (!purge.success) {
+    console.error('Purging the cached pages after a registration failed', purge.errors);
+  }
+  return json({ id: saved.id, path: getDeckPath(saved), cachePurged: purge.success }, 201);
+}
+
+/** Purges every cached response built from the decks, for a change made outside the form, such as a row removed in D1. */
+export async function purgeDecksCache(
+  request: Request,
+  origin: string,
+  purgeCache: CachePurger,
+): Promise<Response> {
+  if (request.method !== 'POST') {
+    return new Response(null, { status: 405, headers: { ...SECURITY_HEADERS, Allow: 'POST' } });
+  }
+  if (request.headers.get('Origin') !== origin) {
+    return new Response(null, { status: 403, headers: SECURITY_HEADERS });
+  }
+  const purge = await purgeCache([DECKS_CACHE_TAG]);
+  if (!purge.success) {
+    console.error('Purging the cached pages failed', purge.errors);
+    return json({ purged: false, errors: purge.errors }, 502);
+  }
+  return json({ purged: true }, 200);
 }
 
 /** Puts the files into R2, then the row into D1. A failure after the first file removes what was stored. */
-async function insertDeck(
-  env: AdminEnv,
-  deck: Deck,
-  files: readonly StoredFile[],
-): Promise<Response> {
+async function insertDeck(env: AdminEnv, deck: Deck, files: readonly StoredFile[]): Promise<void> {
   const put: string[] = [];
   try {
     for (const file of files) {
@@ -331,5 +354,4 @@ async function insertDeck(
     await Promise.allSettled(put.map((key) => env.FILES.delete(key)));
     throw error;
   }
-  return json({ id: deck.id, path: getDeckPath(deck) }, 201);
 }

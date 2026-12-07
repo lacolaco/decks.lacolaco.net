@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FIXTURE_DECKS } from '../src/data/deck.fixture';
 import { MAX_PDF_BYTES } from '../src/data/deck-entry';
-import { registerDeck, type AdminEnv } from './admin';
+import { purgeDecksCache, registerDeck, type AdminDeps, type AdminEnv } from './admin';
+import type { CachePurger } from './cache-policy';
 import type { DeckRow } from './decks';
 
 const ORIGIN = 'https://deck.example';
@@ -107,6 +108,16 @@ function googleFetch(ogImage = 'https://lh7-us.googleusercontent.com/docs/abc=w1
   });
 }
 
+/** A Workers Cache purge that reports `result`. */
+function purger(result: CachePurgeResult = { success: true, errors: [] }) {
+  return vi.fn<CachePurger>(() => Promise.resolve(result));
+}
+
+const deps = (fetch: AdminDeps['fetch'], purgeCache = purger()): AdminDeps => ({
+  fetch,
+  purgeCache,
+});
+
 async function errorsOf(response: Response) {
   return (await response.json<{ errors: { field: string; message: string }[] }>()).errors;
 }
@@ -114,9 +125,12 @@ async function errorsOf(response: Response) {
 describe('registerDeck request checks', () => {
   it('answers 405 for GET', async () => {
     const { env } = createEnv();
-    const response = await registerDeck(new Request(`${ORIGIN}/admin/api/decks`), env, ORIGIN, {
-      fetch: googleFetch(),
-    });
+    const response = await registerDeck(
+      new Request(`${ORIGIN}/admin/api/decks`),
+      env,
+      ORIGIN,
+      deps(googleFetch()),
+    );
     expect(response.status).toBe(405);
   });
 
@@ -126,7 +140,7 @@ describe('registerDeck request checks', () => {
       post(slidesForm(), { Origin: 'https://evil.example' }),
       env,
       ORIGIN,
-      { fetch: googleFetch() },
+      deps(googleFetch()),
     );
     expect(response.status).toBe(403);
     expect(inserts).toEqual([]);
@@ -138,7 +152,7 @@ describe('registerDeck request checks', () => {
       post('{}', { 'Content-Type': 'application/json' }),
       env,
       ORIGIN,
-      { fetch: googleFetch() },
+      deps(googleFetch()),
     );
     expect(response.status).toBe(400);
   });
@@ -149,7 +163,7 @@ describe('registerDeck request checks', () => {
       post(slidesForm(), { 'Content-Length': String(MAX_PDF_BYTES * 2) }),
       env,
       ORIGIN,
-      { fetch: googleFetch() },
+      deps(googleFetch()),
     );
     expect(response.status).toBe(413);
   });
@@ -162,7 +176,7 @@ describe('registerDeck request checks', () => {
       }),
       env,
       ORIGIN,
-      { fetch: googleFetch() },
+      deps(googleFetch()),
     );
     expect(response.status).toBe(413);
     expect(puts).toEqual([]);
@@ -179,7 +193,7 @@ describe('registerDeck validation', () => {
       ),
       env,
       ORIGIN,
-      { fetch: fetcher },
+      deps(fetcher),
     );
     expect(response.status).toBe(400);
     expect((await errorsOf(response)).map((error) => error.field).sort()).toEqual([
@@ -194,9 +208,12 @@ describe('registerDeck validation', () => {
 
   it('refuses an unknown source kind', async () => {
     const { env } = createEnv();
-    const response = await registerDeck(post(slidesForm({ kind: 'url' })), env, ORIGIN, {
-      fetch: googleFetch(),
-    });
+    const response = await registerDeck(
+      post(slidesForm({ kind: 'url' })),
+      env,
+      ORIGIN,
+      deps(googleFetch()),
+    );
     expect(response.status).toBe(400);
     expect((await errorsOf(response))[0].field).toBe('form');
   });
@@ -211,7 +228,7 @@ describe('registerDeck validation', () => {
       ),
       env,
       ORIGIN,
-      { fetch: googleFetch() },
+      deps(googleFetch()),
     );
     expect(response.status).toBe(409);
     expect((await errorsOf(response))[0].field).toBe('slidesUrl');
@@ -223,7 +240,7 @@ describe('registerDeck Google Slides', () => {
   it('stores the thumbnail of the embed page and inserts the row', async () => {
     const { env, puts, inserts } = createEnv();
     const fetcher = googleFetch();
-    const response = await registerDeck(post(slidesForm()), env, ORIGIN, { fetch: fetcher });
+    const response = await registerDeck(post(slidesForm()), env, ORIGIN, deps(fetcher));
     expect(response.status).toBe(201);
     const { id, path } = await response.json<{ id: string; path: string }>();
     const urlId = id.slice(-8).toLowerCase();
@@ -248,9 +265,12 @@ describe('registerDeck Google Slides', () => {
 
   it('refuses a preview image that Google does not host', async () => {
     const { env, puts, inserts } = createEnv();
-    const response = await registerDeck(post(slidesForm()), env, ORIGIN, {
-      fetch: googleFetch('https://evil.example/image=w1200-h630-p'),
-    });
+    const response = await registerDeck(
+      post(slidesForm()),
+      env,
+      ORIGIN,
+      deps(googleFetch('https://evil.example/image=w1200-h630-p')),
+    );
     expect(response.status).toBe(502);
     expect((await errorsOf(response))[0].field).toBe('slidesUrl');
     expect([puts, inserts]).toEqual([[], []]);
@@ -269,7 +289,7 @@ describe('registerDeck Google Slides', () => {
           : new Response(PNG, { headers: { 'Content-Type': 'image/png' } }),
       );
     });
-    const response = await registerDeck(post(slidesForm()), env, ORIGIN, { fetch: fetcher });
+    const response = await registerDeck(post(slidesForm()), env, ORIGIN, deps(fetcher));
     expect(response.status).toBe(502);
     expect((await errorsOf(response))[0].field).toBe('slidesUrl');
     expect([puts, inserts]).toEqual([[], []]);
@@ -277,24 +297,30 @@ describe('registerDeck Google Slides', () => {
 
   it('reports a presentation without a preview image', async () => {
     const { env, inserts } = createEnv();
-    const response = await registerDeck(post(slidesForm()), env, ORIGIN, {
-      fetch: vi.fn(() => Promise.resolve(new Response('<html></html>'))),
-    });
+    const response = await registerDeck(
+      post(slidesForm()),
+      env,
+      ORIGIN,
+      deps(vi.fn(() => Promise.resolve(new Response('<html></html>')))),
+    );
     expect(response.status).toBe(502);
     expect(inserts).toEqual([]);
   });
 
   it('reports an unreachable Google', async () => {
     const { env } = createEnv();
-    const response = await registerDeck(post(slidesForm()), env, ORIGIN, {
-      fetch: vi.fn(() => Promise.reject(new Error('offline'))),
-    });
+    const response = await registerDeck(
+      post(slidesForm()),
+      env,
+      ORIGIN,
+      deps(vi.fn(() => Promise.reject(new Error('offline')))),
+    );
     expect(response.status).toBe(502);
   });
 
   it('removes the thumbnail when the insert fails', async () => {
     const { env, puts, deletes } = createEnv({ failInsert: true });
-    const response = await registerDeck(post(slidesForm()), env, ORIGIN, { fetch: googleFetch() });
+    const response = await registerDeck(post(slidesForm()), env, ORIGIN, deps(googleFetch()));
     expect(response.status).toBe(500);
     expect((await errorsOf(response))[0].field).toBe('form');
     expect(deletes).toEqual(puts.map((put) => put.key));
@@ -306,7 +332,7 @@ describe('registerDeck PDF', () => {
   it('stores the PDF and the thumbnail under names derived from the slug and the id', async () => {
     const { env, puts, inserts } = createEnv();
     const fetcher = googleFetch();
-    const response = await registerDeck(post(pdfForm()), env, ORIGIN, { fetch: fetcher });
+    const response = await registerDeck(post(pdfForm()), env, ORIGIN, deps(fetcher));
     expect(response.status).toBe(201);
     const { id } = await response.json<{ id: string }>();
     const stem = `a-new-deck-${id.slice(-8).toLowerCase()}`;
@@ -324,7 +350,7 @@ describe('registerDeck PDF', () => {
       post(pdfForm({ pdf: new TextEncoder().encode('<html>'), thumbnail: PNG })),
       env,
       ORIGIN,
-      { fetch: googleFetch() },
+      deps(googleFetch()),
     );
     expect(response.status).toBe(400);
     expect((await errorsOf(response))[0]).toMatchObject({
@@ -336,9 +362,12 @@ describe('registerDeck PDF', () => {
 
   it('refuses a request without a PDF', async () => {
     const { env } = createEnv();
-    const response = await registerDeck(post(pdfForm({ thumbnail: PNG })), env, ORIGIN, {
-      fetch: googleFetch(),
-    });
+    const response = await registerDeck(
+      post(pdfForm({ thumbnail: PNG })),
+      env,
+      ORIGIN,
+      deps(googleFetch()),
+    );
     expect((await errorsOf(response))[0].field).toBe('pdf');
   });
 
@@ -348,7 +377,7 @@ describe('registerDeck PDF', () => {
       post(pdfForm({ pdf: PDF, thumbnail: new TextEncoder().encode('GIF89a') })),
       env,
       ORIGIN,
-      { fetch: googleFetch() },
+      deps(googleFetch()),
     );
     expect(response.status).toBe(400);
     expect(puts).toEqual([]);
@@ -356,9 +385,95 @@ describe('registerDeck PDF', () => {
 
   it('removes both files when the insert fails', async () => {
     const { env, puts, deletes } = createEnv({ failInsert: true });
-    const response = await registerDeck(post(pdfForm()), env, ORIGIN, { fetch: googleFetch() });
+    const response = await registerDeck(post(pdfForm()), env, ORIGIN, deps(googleFetch()));
     expect(response.status).toBe(500);
     expect(deletes).toEqual(puts.map((put) => put.key));
     expect(deletes).toHaveLength(2);
+  });
+});
+
+describe('registerDeck cache purge', () => {
+  it.each([
+    ['a Google Slides deck', slidesForm],
+    ['a PDF deck', pdfForm],
+  ])('purges the decks tag once after saving %s', async (_label, form) => {
+    const { env, inserts } = createEnv();
+    const purgeCache = purger();
+    const response = await registerDeck(post(form()), env, ORIGIN, deps(googleFetch(), purgeCache));
+    expect(response.status).toBe(201);
+    expect(inserts).toHaveLength(1);
+    expect(purgeCache.mock.calls).toEqual([[['decks']]]);
+    expect(await response.json()).toMatchObject({ cachePurged: true });
+  });
+
+  it.each([
+    ['the insert fails', { failInsert: true }, slidesForm()],
+    ['a field is invalid', {}, slidesForm({ slug: 'Bad Slug' })],
+  ])('does not purge when %s', async (_label, options, form) => {
+    const { env } = createEnv(options);
+    const purgeCache = purger();
+    const response = await registerDeck(post(form), env, ORIGIN, deps(googleFetch(), purgeCache));
+    expect(response.status).not.toBe(201);
+    expect(purgeCache).not.toHaveBeenCalled();
+  });
+
+  it('keeps the deck and reports a failed purge', async () => {
+    const { env, inserts } = createEnv();
+    const errors = [{ code: 1015, message: 'rate limited' }];
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const response = await registerDeck(
+      post(slidesForm()),
+      env,
+      ORIGIN,
+      deps(googleFetch(), purger({ success: false, errors })),
+    );
+    expect(response.status).toBe(201);
+    expect(inserts).toHaveLength(1);
+    const body = await response.json<{ path: string; cachePurged: boolean }>();
+    expect(body.cachePurged).toBe(false);
+    expect(body.path).toMatch(/^\/a-new-deck-[0-9a-z]{8}$/);
+    expect(logged).toHaveBeenCalledWith(expect.any(String), errors);
+    logged.mockRestore();
+  });
+});
+
+describe('purgeDecksCache', () => {
+  const purgeRequest = (init: RequestInit = { method: 'POST', headers: { Origin: ORIGIN } }) =>
+    new Request(`${ORIGIN}/admin/api/cache/purge`, init);
+
+  it('purges the decks tag and answers 200', async () => {
+    const purgeCache = purger();
+    const response = await purgeDecksCache(purgeRequest(), ORIGIN, purgeCache);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ purged: true });
+    expect(purgeCache.mock.calls).toEqual([[['decks']]]);
+  });
+
+  it('answers 502 with the errors of a failed purge', async () => {
+    const errors = [{ code: 1015, message: 'rate limited' }];
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const response = await purgeDecksCache(
+      purgeRequest(),
+      ORIGIN,
+      purger({ success: false, errors }),
+    );
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ purged: false, errors });
+    logged.mockRestore();
+  });
+
+  it.each([
+    [
+      'a request from another origin',
+      { method: 'POST', headers: { Origin: 'https://evil.example' } },
+      403,
+    ],
+    ['a request without an origin', { method: 'POST' }, 403],
+    ['GET', { method: 'GET', headers: { Origin: ORIGIN } }, 405],
+  ])('refuses %s without purging', async (_label, init, status) => {
+    const purgeCache = purger();
+    const response = await purgeDecksCache(purgeRequest(init), ORIGIN, purgeCache);
+    expect(response.status).toBe(status);
+    expect(purgeCache).not.toHaveBeenCalled();
   });
 });

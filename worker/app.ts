@@ -1,8 +1,13 @@
 import { getDeckPath, getDeckUrlId, type Deck, type DeckRequestContext } from '../src/data/deck';
-import { ADMIN_DECKS_API_PATH, ADMIN_PATH } from '../src/data/deck-entry';
+import {
+  ADMIN_CACHE_PURGE_API_PATH,
+  ADMIN_DECKS_API_PATH,
+  ADMIN_PATH,
+} from '../src/data/deck-entry';
 import { SITE_EVENTS_PATH, parseSiteEvent } from '../src/data/site-event';
 import { verifyAccessToken } from './access';
-import { registerDeck, type AdminDeps } from './admin';
+import { purgeDecksCache, registerDeck, type AdminDeps } from './admin';
+import { applyCachePolicy, cacheClassOf, isAdminPath, runtimeCachePurger } from './cache-policy';
 import { loadDecks } from './decks';
 import { buildFeedXml } from './feed';
 import { isFilePath, serveFile, type FileCache, type FileSource } from './files';
@@ -12,8 +17,6 @@ import { buildSitemapXml } from './sitemap';
 import { createTimings, type Timings } from './timings';
 
 const NOT_FOUND_PATH = '/404';
-// The value the static HTML pages of this site carry.
-const HTML_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
 
 export interface Env {
   EVENTS: AnalyticsEngineDataset;
@@ -93,7 +96,6 @@ async function pageResponse(
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     headers.set(name, value);
   }
-  headers.set('Cache-Control', HTML_CACHE_CONTROL);
   headers.set('ETag', etag);
   if (status === 200 && matchesEtag(request, etag)) {
     return new Response(null, { status: 304, headers });
@@ -122,16 +124,8 @@ async function notFound(
 
 function xml(request: Request, body: string): Response {
   return new Response(request.method === 'HEAD' ? null : body, {
-    headers: {
-      ...SECURITY_HEADERS,
-      'Content-Type': 'application/xml',
-      'Cache-Control': HTML_CACHE_CONTROL,
-    },
+    headers: { ...SECURITY_HEADERS, 'Content-Type': 'application/xml' },
   });
-}
-
-function isAdminPath(pathname: string): boolean {
-  return pathname === ADMIN_PATH || pathname.startsWith(`${ADMIN_PATH}/`);
 }
 
 /** The admin screen and its API. Cloudflare Access is the first gate; the token it adds to the request is checked again here. */
@@ -142,13 +136,15 @@ async function handleAdmin(
   renderPage: RenderPage,
   deps: AdminDeps,
 ): Promise<Response> {
-  const noStore = { ...SECURITY_HEADERS, 'Cache-Control': 'private, no-store' };
   const token = request.headers.get('Cf-Access-Jwt-Assertion');
   if (!(await verifyAccessToken(token, { issuer: env.ACCESS_ISSUER, audience: env.ACCESS_AUD }))) {
-    return new Response('Forbidden', { status: 403, headers: noStore });
+    return new Response('Forbidden', { status: 403, headers: SECURITY_HEADERS });
   }
   if (url.pathname === ADMIN_DECKS_API_PATH) {
     return registerDeck(request, env, url.origin, deps);
+  }
+  if (url.pathname === ADMIN_CACHE_PURGE_API_PATH) {
+    return purgeDecksCache(request, url.origin, deps.purgeCache);
   }
   if (url.pathname === ADMIN_PATH && (request.method === 'GET' || request.method === 'HEAD')) {
     const page = await renderPage(
@@ -162,7 +158,6 @@ async function handleAdmin(
         new Request(request.url, { method: request.method }),
       );
       response.headers.delete('ETag');
-      response.headers.set('Cache-Control', noStore['Cache-Control']);
       response.headers.set('X-Robots-Tag', 'noindex');
       return response;
     }
@@ -171,13 +166,16 @@ async function handleAdmin(
 }
 
 /** What the Worker reaches outside the request; tests replace it. */
-export interface WorkerDeps extends AdminDeps {
+export interface WorkerDeps extends Pick<AdminDeps, 'fetch'> {
   /** The edge cache that answers files before R2. */
   cache: FileCache;
 }
 
-/** The context the runtime passes with a request; `waitUntil` lets the edge cache store a file after the answer is sent. */
-export type RequestContext = Pick<ExecutionContext, 'waitUntil'>;
+/**
+ * The context the runtime passes with a request. `waitUntil` lets the edge cache store a file after the answer is sent;
+ * `cache` is Workers Cache, which the runtime leaves out where it does not cache (locally).
+ */
+export type RequestContext = Pick<ExecutionContext, 'waitUntil' | 'cache'>;
 
 /** The pages, feeds and files anyone may read. The time they wait on the edge cache, D1, R2 and the render goes to `timings`. */
 async function handlePublic(
@@ -263,7 +261,8 @@ function edgeCache(): Cache {
 
 /**
  * Creates the Worker. `renderPage` is the Angular server application; it is injected so the Worker can be tested without a build.
- * `deps.fetch` is the Worker's outbound `fetch` and `deps.cache` the data centre's edge cache.
+ * `deps.fetch` is the Worker's outbound `fetch` and `deps.cache` the data centre's edge cache. Every response gets the
+ * caching headers of its class (worker/cache-policy.ts).
  */
 export function createWorker(
   renderPage: RenderPage,
@@ -277,30 +276,43 @@ export function createWorker(
 ): {
   fetch: (request: Request, env: Env, ctx: RequestContext) => Promise<Response>;
 } {
+  const route = async (request: Request, env: Env, ctx: RequestContext, url: URL) => {
+    if (url.pathname === SITE_EVENTS_PATH) {
+      return recordSiteEvent(request, env, url.origin);
+    }
+    if (isAdminPath(url.pathname)) {
+      return handleAdmin(request, env, url, renderPage, {
+        fetch: deps.fetch,
+        purgeCache: runtimeCachePurger(ctx.cache),
+      });
+    }
+
+    const timings = createTimings();
+    const files: FileSource = {
+      bucket: env.FILES,
+      cache: deps.cache,
+      waitUntil: (promise) => {
+        ctx.waitUntil(promise);
+      },
+    };
+    const response = await handlePublic(request, env, url, renderPage, files, timings);
+    // Workers Cache stores this header with the response and replays it on every hit, so on a hit it describes the
+    // request that filled the cache, not the one being answered.
+    const serverTiming = timings.header();
+    if (serverTiming !== null) {
+      response.headers.set('Server-Timing', serverTiming);
+    }
+    return response;
+  };
+
   return {
     async fetch(request, env, ctx) {
       const url = new URL(request.url);
-      if (url.pathname === SITE_EVENTS_PATH) {
-        return recordSiteEvent(request, env, url.origin);
-      }
-      if (isAdminPath(url.pathname)) {
-        return handleAdmin(request, env, url, renderPage, deps);
-      }
-
-      const timings = createTimings();
-      const files: FileSource = {
-        bucket: env.FILES,
-        cache: deps.cache,
-        waitUntil: (promise) => {
-          ctx.waitUntil(promise);
-        },
-      };
-      const response = await handlePublic(request, env, url, renderPage, files, timings);
-      const serverTiming = timings.header();
-      if (serverTiming !== null) {
-        response.headers.set('Server-Timing', serverTiming);
-      }
-      return response;
+      const response = await route(request, env, ctx, url);
+      return applyCachePolicy(
+        response,
+        cacheClassOf(url.pathname, request.method, response.status),
+      );
     },
   };
 }

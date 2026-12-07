@@ -3,7 +3,7 @@ import type { Timings } from './timings';
 
 const FILE_PREFIXES = ['/pdf/', '/thumbnails/'];
 // What public/_headers gave these paths when they were static files.
-const FILE_CACHE_CONTROL = 'public, max-age=86400';
+export const FILE_CACHE_CONTROL = 'public, max-age=86400';
 
 /** The edge cache of the data centre (`caches.default`) that answers file requests before R2. */
 export type FileCache = Pick<Cache, 'match' | 'put'>;

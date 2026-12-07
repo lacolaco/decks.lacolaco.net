@@ -1,3 +1,4 @@
+import { cacheClassOf, runtimeCachePurger } from './cache-policy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIXTURE_DECKS } from '../src/data/deck.fixture';
 import { clearAccessKeyCache } from './access';
@@ -611,7 +612,7 @@ describe('worker admin routes', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(['/admin', '/admin/', '/admin/api/decks', '/admin/anything'])(
+  it.each(['/admin', '/admin/', '/admin/api/decks', '/admin/api/cache/purge', '/admin/anything'])(
     'answers %s with 403 and no rendering when there is no token',
     async (path) => {
       const { env, queries } = createEnv();
@@ -667,7 +668,7 @@ describe('worker admin routes', () => {
     expect(calls).toEqual([{ url: 'https://deck.example/admin', method: 'GET', decks: 1 }]);
   });
 
-  it('answers 404 for another path under /admin', async () => {
+  it('answers 404 for another path under /admin, never stored', async () => {
     const { env } = createEnv();
     const response = await createWorker(createRender().render).fetch(
       admin('/admin/other', { 'Cf-Access-Jwt-Assertion': await token() }),
@@ -675,6 +676,8 @@ describe('worker admin routes', () => {
       ctx,
     );
     expect(response.status).toBe(404);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(response.headers.get('Cache-Tag')).toBeNull();
   });
 
   it('hands a valid POST to the registration API', async () => {
@@ -694,5 +697,174 @@ describe('worker admin routes', () => {
     // It reached the API: the empty form is refused by validation, not by the gate.
     expect(response.status).toBe(400);
     expect(response.headers.get('Server-Timing')).toBeNull();
+  });
+
+  const purgeRequest = async () =>
+    request('/admin/api/cache/purge', {
+      method: 'POST',
+      headers: { 'Cf-Access-Jwt-Assertion': await token(), Origin: 'https://deck.example' },
+    });
+
+  it('purges the decks tag from the runtime cache for a valid purge request', async () => {
+    const { env } = createEnv();
+    const purge = vi.fn(() => Promise.resolve({ success: true, errors: [] }));
+    const response = await createWorker(createRender().render).fetch(await purgeRequest(), env, {
+      ...ctx,
+      cache: { purge, invalidate: purge },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ purged: true });
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(purge.mock.calls).toEqual([[{ tags: ['decks'] }]]);
+  });
+
+  it('reports a purge as done where the runtime has no cache', async () => {
+    const { env } = createEnv();
+    const response = await createWorker(createRender().render).fetch(
+      await purgeRequest(),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ purged: true });
+  });
+});
+
+describe('worker cache policy', () => {
+  const decks = {
+    'Cache-Control': 'public, max-age=0, must-revalidate',
+    'Cloudflare-CDN-Cache-Control': 'max-age=86400',
+    'Cache-Tag': 'decks',
+  };
+  const withoutBody = {
+    'Cache-Control': 'public, max-age=0, must-revalidate',
+    'Cloudflare-CDN-Cache-Control': null,
+    'Cache-Tag': null,
+  };
+  const noStore = {
+    'Cache-Control': 'no-store',
+    'Cloudflare-CDN-Cache-Control': null,
+    'Cache-Tag': null,
+  };
+  const cacheHeaders = (response: Response) => ({
+    'Cache-Control': response.headers.get('Cache-Control'),
+    'Cloudflare-CDN-Cache-Control': response.headers.get('Cloudflare-CDN-Cache-Control'),
+    'Cache-Tag': response.headers.get('Cache-Tag'),
+  });
+  const fetchWith = (path: string, init?: RequestInit) => {
+    const { env } = createEnv({
+      'thumbnails/mh6w7ey1.png': { body: new Uint8Array([1, 2, 3]), contentType: 'image/png' },
+    });
+    return createWorker(createRender().render, createCache().deps).fetch(
+      request(path, init),
+      env,
+      ctx,
+    );
+  };
+
+  it.each([
+    ['the list', '/', 200],
+    ['a deck page', DECK_PATH, 200],
+    ['the sitemap', '/sitemap.xml', 200],
+    ['the feed', '/feed.xml', 200],
+    ['an unknown page', '/no-such-page', 404],
+    ['a missing file', '/thumbnails/zzzzzzzz.png', 404],
+    ['another spelling of a deck', '/wrong-slug-mh6w7ey1', 308],
+  ])('lets Workers Cache keep %s for a day under the decks tag', async (_label, path, status) => {
+    const response = await fetchWith(path);
+    expect(response.status).toBe(status);
+    expect(cacheHeaders(response)).toEqual(decks);
+  });
+
+  it.each([
+    ['the list', '/', 200],
+    ['a deck page', DECK_PATH, 200],
+    ['the sitemap', '/sitemap.xml', 200],
+    ['an unknown page', '/no-such-page', 404],
+    ['another spelling of a deck', '/wrong-slug-mh6w7ey1', 308],
+  ])('answers HEAD of %s with the browser header only', async (_label, path, status) => {
+    const response = await fetchWith(path, { method: 'HEAD' });
+    expect(response.status).toBe(status);
+    expect(cacheHeaders(response)).toEqual(withoutBody);
+  });
+
+  it.each(['GET', 'HEAD'])(
+    'answers a %s that holds the same page with 304 and the browser header only',
+    async (method) => {
+      const first = await fetchWith(DECK_PATH);
+      const response = await fetchWith(DECK_PATH, {
+        method,
+        headers: { 'If-None-Match': first.headers.get('ETag') ?? '' },
+      });
+      expect(response.status).toBe(304);
+      expect(cacheHeaders(response)).toEqual(withoutBody);
+    },
+  );
+
+  it('forbids storing a page the application failed to render', async () => {
+    const { env } = createEnv();
+    const render: RenderPage = () =>
+      Promise.resolve(new Response('<!doctype html><title>error</title>', { status: 500 }));
+    const response = await createWorker(render, createCache().deps).fetch(
+      request(DECK_PATH),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(500);
+    expect(cacheHeaders(response)).toEqual(noStore);
+  });
+
+  it.each([
+    ['GET', undefined, 200],
+    ['HEAD', { method: 'HEAD' }, 200],
+    ['a matching ETag', { headers: { 'If-None-Match': '"abc"' } }, 304],
+    ['a range', { headers: { Range: 'bytes=0-1' } }, 206],
+  ])(
+    'keeps the daily lifetime of a file and leaves it untagged for %s',
+    async (_label, init, status) => {
+      const response = await fetchWith('/thumbnails/mh6w7ey1.png', init);
+      expect(response.status).toBe(status);
+      expect(cacheHeaders(response)).toEqual({
+        'Cache-Control': 'public, max-age=86400',
+        'Cloudflare-CDN-Cache-Control': null,
+        'Cache-Tag': null,
+      });
+    },
+  );
+
+  it.each([
+    ['POST to a page', '/', { method: 'POST' }, 405],
+    ['the redirect of /index.html', '/index.html', undefined, 307],
+    ['GET of the events API', '/api/events', undefined, 405],
+    [
+      'an event report',
+      '/api/events',
+      {
+        method: 'POST',
+        headers: { Origin: 'https://deck.example' },
+        body: '{"name":"page_view","path":"/"}',
+      },
+      204,
+    ],
+  ])('forbids storing %s', async (_label, path, init, status) => {
+    const response = await fetchWith(path, init);
+    expect(response.status).toBe(status);
+    expect(cacheHeaders(response)).toEqual(noStore);
+  });
+});
+
+describe('cache policy edges', () => {
+  it('forbids storing a file answer other than the file, a range of it or a revalidation', () => {
+    expect(cacheClassOf('/thumbnails/a.png', 'GET', 416)).toBe('unstored');
+  });
+
+  it('reports a purge the runtime rejects as a failed purge', async () => {
+    const purge = runtimeCachePurger({
+      purge: () => Promise.reject(new Error('unreachable')),
+    } as unknown as CacheContext);
+    expect(await purge(['decks'])).toEqual({
+      success: false,
+      errors: [{ code: 0, message: 'Error: unreachable' }],
+    });
   });
 });

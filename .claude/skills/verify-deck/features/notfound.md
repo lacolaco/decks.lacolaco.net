@@ -6,7 +6,7 @@ A URL that matches no page answers 404 with a page in the site's look: the site 
 
 - `notfound-page` `/no-such-page`, a nested path (`/a/b/c`), a deck-like slug (`/no-such-deck-zzzzzzzz`) and a path with a query string answer 404 `text/html`. The page has the site name in a header link to `/`, a link to `/` in `main`, a title that is neither the site name nor a deck title, one `robots` meta with `noindex`, and no `link rel="canonical"`.
 - `notfound-security` the 404 page carries the list page's five security headers, and the CSP lists every inline script of the page.
-- `notfound-cache` the 404 response carries the list page's `Cache-Control` (`public, max-age=0, must-revalidate`), set by the Worker; the page has no `og:` tag.
+- `notfound-cache` the 404 response carries the list page's `Cache-Control` (`public, max-age=0, must-revalidate`) and is tagged `decks` for Workers Cache like the list (`features/cache.md`), set by the Worker; the page has no `og:` tag.
 - `notfound-methods` `HEAD` answers 404 without a body; `POST` still answers 405; a real deck still answers 200; an old-style deck URL still redirects 308.
 - `notfound-client` in the browser, client-side navigation to an unknown path or to an unknown deck slug shows the same page, and leaving it removes `noindex`. Arriving from a deck page leaves no `og:*`, `article:*` or `twitter:*` tag.
 
