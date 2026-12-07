@@ -6,7 +6,7 @@
 //   node .claude/skills/verify-deck/browser-styles.mjs --compare <baseline file> [--base <url>]
 // `--compare` exits 0 only when every element in every state has the same computed style as the baseline.
 // Elements are keyed by their position in the DOM, so class renames do not count as a difference.
-// Custom properties are not part of a computed style enumeration, so new tokens do not count either.
+// Custom properties are skipped, so adding or renaming a token does not count; the values they produce do.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -43,6 +43,9 @@ const collect = () => {
     const style = window.getComputedStyle(element);
     const values = {};
     for (const property of style) {
+      if (property.startsWith('--')) {
+        continue;
+      }
       values[property] = style.getPropertyValue(property);
     }
     snapshot[key] = values;

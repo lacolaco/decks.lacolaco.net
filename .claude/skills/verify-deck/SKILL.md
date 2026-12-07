@@ -72,7 +72,7 @@ node .claude/skills/verify-deck/browser-styles.mjs --out <file>               # 
 node .claude/skills/verify-deck/browser-styles.mjs --compare <baseline file>  # on the build after the change
 ```
 
-`--compare` exits 0 only when no computed value differs. Elements are matched by DOM position, so a class rename passes and an added or removed element fails. Custom properties are not compared.
+`--compare` exits 0 only when no computed value differs. Elements are matched by DOM position, so a class rename passes and an added or removed element fails. Custom properties are not compared; the standard properties they feed are.
 
 Other browser journeys (embed, PDF viewer, layout) use the Chrome DevTools MCP tools against the URL from `launch`. Handles:
 

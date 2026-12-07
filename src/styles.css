@@ -88,7 +88,7 @@ a {
   padding-inline: var(--page-padding);
 }
 
-/* Bordered control shared by buttons and button-like links; the user sets its size. */
+/* Bordered control shared by buttons and button-like links; the user adds its size and, where needed, its transition. */
 .control {
   display: inline-flex;
   align-items: center;
