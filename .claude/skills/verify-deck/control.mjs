@@ -170,26 +170,41 @@ function jsonLdBlocks(html) {
   ].map((match) => match[1]);
 }
 
-/** Starts the test Access issuer detached and returns its pid, start time and URL. */
-async function startIssuer() {
-  const issuerLog = join(runDir, 'issuer.log');
-  writeFileSync(issuerLog, '');
-  const out = openSync(issuerLog, 'a');
-  const child = spawn(process.execPath, [join(import.meta.dirname, 'access-issuer.mjs')], {
+/** Ends a process group this run started; one that is already gone is not an error that may hide the real one. */
+function killGroup(pid, signal) {
+  if (isAlive(-pid)) {
+    process.kill(-pid, signal);
+  }
+}
+
+/** Starts a helper server of this skill detached and returns its pid, start time and the URL it printed. */
+async function startHelper(name, helperArgs = []) {
+  const helperLog = join(runDir, `${name}.log`);
+  writeFileSync(helperLog, '');
+  const out = openSync(helperLog, 'a');
+  const child = spawn(process.execPath, [join(import.meta.dirname, `${name}.mjs`), ...helperArgs], {
     detached: true,
     stdio: ['ignore', out, out],
   });
   child.unref();
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
-    const url = readFileSync(issuerLog, 'utf8').match(/"url":"(http:[^"]+)"/)?.[1];
+    const url = readFileSync(helperLog, 'utf8').match(/"url":"(http:[^"]+)"/)?.[1];
     if (url) {
       return { pid: child.pid, started: startTime(child.pid), url };
     }
+    if (!isAlive(child.pid)) {
+      break;
+    }
     await new Promise((done) => setTimeout(done, 100));
   }
-  process.kill(-child.pid);
-  throw new Error(`The test Access issuer did not start. Log: ${issuerLog}`);
+  killGroup(child.pid);
+  throw new Error(`${name} did not start. Log: ${helperLog}`);
+}
+
+async function accessAudience() {
+  const { default: config } = await import(pathToFileURL(join(root, 'cloudflare.config.ts')).href);
+  return config.worker.env.ACCESS_AUD.value;
 }
 
 async function launch() {
@@ -212,7 +227,9 @@ async function launch() {
   execFileSync('node', [assets, 'seed'], { stdio: 'inherit' });
   mkdirSync(runDir, { recursive: true });
   // The Worker checks the Access token of /admin against the keys of its issuer; a local run points it at a test issuer that signs the journeys' tokens.
-  const issuer = await startIssuer();
+  // Read before any process starts: a failure here leaves nothing to stop.
+  const audience = await accessAudience();
+  const issuer = await startHelper('access-issuer');
   // The build output holds the evaluated config, so the override is applied by re-running the cf build step (not ng build) with it set.
   try {
     execFileSync('pnpm', ['exec', 'cf', 'build'], {
@@ -221,7 +238,7 @@ async function launch() {
       env: { ...process.env, DECK_LOCAL_ACCESS_ISSUER: issuer.url },
     });
   } catch (error) {
-    process.kill(-issuer.pid, 'SIGTERM');
+    killGroup(issuer.pid, 'SIGTERM');
     throw error;
   }
   writeFileSync(logPath, '');
@@ -241,22 +258,39 @@ async function launch() {
       const url = match[1];
       const home = await get(url, '/').catch(() => undefined);
       if (home?.status === 200 && deckLinks(home.body ?? '').length > 0) {
+        // /admin answers 403 without an Access token; the proxy adds one, so the screen opens in an ordinary browser.
+        const adminProxy = await startHelper('admin-proxy', [
+          '--target',
+          url,
+          '--token-url',
+          `${issuer.url}/token?aud=${audience}`,
+        ]).catch((error) => {
+          killGroup(child.pid);
+          killGroup(issuer.pid);
+          throw error;
+        });
         writeFileSync(
           statePath,
-          JSON.stringify({ pid: child.pid, started: startTime(child.pid), url, issuer }, null, 2),
+          JSON.stringify(
+            { pid: child.pid, started: startTime(child.pid), url, issuer, adminProxy },
+            null,
+            2,
+          ),
         );
-        console.log(JSON.stringify({ ready: true, pid: child.pid, url }));
+        console.log(
+          JSON.stringify({ ready: true, pid: child.pid, url, adminUrl: `${adminProxy.url}/admin` }),
+        );
         return;
       }
     }
     if (!isAlive(child.pid)) {
-      process.kill(-issuer.pid);
+      killGroup(issuer.pid);
       throw new Error(`vite preview exited before it was ready. Log: ${logPath}`);
     }
     await new Promise((done) => setTimeout(done, 500));
   }
-  process.kill(-child.pid);
-  process.kill(-issuer.pid);
+  killGroup(child.pid);
+  killGroup(issuer.pid);
   throw new Error(`vite preview was not ready within 60s. Log: ${logPath}`);
 }
 
@@ -272,6 +306,7 @@ async function doctor() {
     ...(home.error ? { error: home.error } : {}),
     siteTitle: /laco²decks/.test(home.body ?? ''),
     decks: deckLinks(home.body ?? '').length,
+    ...(local && state?.adminProxy ? { adminUrl: `${state.adminProxy.url}/admin` } : {}),
   };
   const healthy =
     report.owned !== false && report.homeStatus === 200 && report.siteTitle && report.decks > 0;
@@ -1218,10 +1253,7 @@ const journeys = {
       return;
     }
 
-    const { default: config } = await import(
-      pathToFileURL(join(root, 'cloudflare.config.ts')).href
-    );
-    const aud = config.worker.env.ACCESS_AUD.value;
+    const aud = await accessAudience();
     const issueToken = async (query = '') =>
       (await fetch(`${state.issuer.url}/token?aud=${aud}${query}`)).text();
     const withToken = (token, extra = {}) => ({
@@ -1582,6 +1614,7 @@ async function stop() {
   for (const [label, entry] of [
     ['pid', state],
     ['Access issuer pid', state.issuer],
+    ['admin proxy pid', state.adminProxy],
   ]) {
     if (!entry) {
       continue;
@@ -1607,7 +1640,8 @@ async function stop() {
   }
   rmSync(statePath);
   rmSync(logPath, { force: true });
-  rmSync(join(runDir, 'issuer.log'), { force: true });
+  rmSync(join(runDir, 'access-issuer.log'), { force: true });
+  rmSync(join(runDir, 'admin-proxy.log'), { force: true });
   console.log(`${messages.join('. ')}. Evidence kept in ${evidenceDir}`);
 }
 

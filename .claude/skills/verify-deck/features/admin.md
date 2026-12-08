@@ -14,6 +14,8 @@ The owner adds a deck from `/admin` with no agent session and no redeploy. Cloud
 
 - Open `/admin` (Access asks the owner to sign in), fill the form, choose `Add deck`; the result shows a link to the new deck.
 
+- Locally: open the `adminUrl` that `launch` and `doctor` print. The proxy behind it stands in for Access, so the form works there as it does for the signed-in owner; a deck added this way stays in the local D1 until `assets.mjs remove-deck <url id>`.
+
 - To purge by hand (after a failed purge, or after removing a deck from D1): open `/admin` signed in, then run in the devtools console `fetch('/admin/api/cache/purge', { method: 'POST' }).then((r) => r.json())`. The browser sends the Access cookie and the page's origin. Purges share the account's rate limit (Free plan: about 5 per minute).
 
 ## Driving it with control.mjs and a browser
