@@ -12,6 +12,13 @@
   --error: light-dark(#b91c1c, #fca5a5);
   --container-max: 1120px;
   --page-padding: clamp(1rem, 3vw, 2rem);
+  --page-padding-block: clamp(1.5rem, 3vw, 2.5rem);
+  --control-size: 36px;
+  --icon-size: 1.25rem;
+  /* Below 16px iOS Safari zooms the page when a field takes the focus. */
+  --font-size-field: 16px;
+  /* Height the deck page keeps for the header and the viewer controls, so the whole slide shows. */
+  --viewer-reserve: 8.5rem;
   --space-2xs: 0.375rem;
   --space-xs: 0.5rem;
   --space-sm: 0.75rem;
@@ -26,7 +33,6 @@
   --font-weight-strong: 600;
   --radius-sm: 4px;
   --radius-md: 6px;
-  --radius-lg: 8px;
   --transition-fast: 150ms ease;
   --transition-press: 80ms ease;
 }
