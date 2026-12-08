@@ -12,7 +12,6 @@ import { AUTHOR } from '../../data/deck';
   `,
   styles: `
     .site-footer {
-      border-top: 1px solid var(--border);
       padding-block: var(--space-lg);
       font-size: var(--font-size-sm);
       color: var(--text-muted);
