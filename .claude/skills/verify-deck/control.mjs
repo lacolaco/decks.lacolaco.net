@@ -304,7 +304,7 @@ async function doctor() {
     owned: local ? Boolean(state && isOurs(state)) : 'remote (not owned)',
     homeStatus: home.status,
     ...(home.error ? { error: home.error } : {}),
-    siteTitle: /laco²decks/.test(home.body ?? ''),
+    siteTitle: /lacolaco:\/\/decks/.test(home.body ?? ''),
     decks: deckLinks(home.body ?? '').length,
     ...(local && state?.adminProxy ? { adminUrl: `${state.adminProxy.url}/admin` } : {}),
   };
@@ -621,9 +621,13 @@ const journeys = {
       { canonicals: homeCanonicals },
     );
 
-    check('list page title is laco²decks', pageTitle(home.body ?? '') === 'laco²decks', {
-      title: pageTitle(home.body ?? ''),
-    });
+    check(
+      'list page title is lacolaco://decks',
+      pageTitle(home.body ?? '') === 'lacolaco://decks',
+      {
+        title: pageTitle(home.body ?? ''),
+      },
+    );
 
     const links = deckLinks(home.body ?? '');
     const cards = deckCards(home.body ?? '');
@@ -807,7 +811,7 @@ const journeys = {
   },
   // The site name and the owner's icon show in the page, the feed, the tab, bookmarks and the home screen.
   async brand(base, check) {
-    const name = 'laco²decks';
+    const name = 'lacolaco://decks';
     const angularDefaultFaviconMd5 = '05bcfe9a02b93e1c5a5da14bfda8c41f';
     const home = await get(base, '/');
     const html = home.body ?? '';
@@ -980,7 +984,13 @@ const journeys = {
       cards: cards.length,
     });
     const pages = [
-      { path: '/', html: home.body ?? '', title: 'laco²decks', url: `${origin}/`, type: 'website' },
+      {
+        path: '/',
+        html: home.body ?? '',
+        title: 'lacolaco://decks',
+        url: `${origin}/`,
+        type: 'website',
+      },
     ];
     for (const card of cards) {
       const page = await get(base, card.path);
@@ -1031,9 +1041,13 @@ const journeys = {
         canonical.length === 1 && one('og:url')[0] === canonical[0] && canonical[0] === page.url,
         { ogUrl: one('og:url'), canonical },
       );
-      check(`${page.path} og:site_name is laco²decks`, one('og:site_name')[0] === 'laco²decks', {
-        siteName: one('og:site_name'),
-      });
+      check(
+        `${page.path} og:site_name is lacolaco://decks`,
+        one('og:site_name')[0] === 'lacolaco://decks',
+        {
+          siteName: one('og:site_name'),
+        },
+      );
       check(
         `${page.path} twitter:card is ${isList ? 'summary' : 'summary_large_image'}`,
         one('twitter:card')[0] === (isList ? 'summary' : 'summary_large_image'),
@@ -1081,7 +1095,7 @@ const journeys = {
   },
   // An unknown URL answers 404 with a page in the site's look: header, a link back to the list, noindex.
   async notfound(base, check) {
-    const name = 'laco²decks';
+    const name = 'lacolaco://decks';
     const home = await get(base, '/');
     const csp = home.headers.get('content-security-policy') ?? '';
     const canonical = deckLinks(home.body ?? '')[0];

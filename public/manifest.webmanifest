@@ -1,6 +1,6 @@
 {
-  "name": "laco²decks",
-  "short_name": "laco²decks",
+  "name": "lacolaco://decks",
+  "short_name": "lacolaco://decks",
   "start_url": "/",
   "display": "browser",
   "icons": [

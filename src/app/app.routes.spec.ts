@@ -59,7 +59,7 @@ describe('app routes canonical link', () => {
 });
 
 describe('app routes document title', () => {
-  it('titles the list page laco²decks and a deck page with the deck title only', async () => {
+  it('titles the list page lacolaco://decks and a deck page with the deck title only', async () => {
     TestBed.configureTestingModule({
       providers: [provideRouter(routes), { provide: DECKS, useValue: FIXTURE_DECKS }],
     });
@@ -68,7 +68,7 @@ describe('app routes document title', () => {
     const doc = TestBed.inject(DOCUMENT);
 
     await router.navigateByUrl('/');
-    expect(doc.title).toBe('laco²decks');
+    expect(doc.title).toBe('lacolaco://decks');
 
     for (const deck of FIXTURE_DECKS) {
       await router.navigateByUrl(getDeckPath(deck));
@@ -285,7 +285,7 @@ describe('app routes not found', () => {
 
     await router.navigateByUrl('/');
     await fixture.whenStable();
-    expect(doc.title).toBe('laco²decks');
+    expect(doc.title).toBe('lacolaco://decks');
     expect(robots()).toEqual([]);
     expect((fixture.nativeElement as HTMLElement).querySelector('.deck-card')).not.toBeNull();
   });

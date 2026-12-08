@@ -30,7 +30,7 @@ describe('buildFeedXml', () => {
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<feed xmlns="http://www.w3.org/2005/Atom">',
         `  <id>${SITE_ORIGIN}/</id>`,
-        '  <title>laco²decks</title>',
+        '  <title>lacolaco://decks</title>',
         `  <link rel="self" type="application/atom+xml" href="${SITE_ORIGIN}/feed.xml"/>`,
         `  <link rel="alternate" type="text/html" href="${SITE_ORIGIN}/"/>`,
         '  <updated>2026-10-01T00:00:00+09:00</updated>',
