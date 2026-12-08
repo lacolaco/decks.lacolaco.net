@@ -170,6 +170,13 @@ function jsonLdBlocks(html) {
   ].map((match) => match[1]);
 }
 
+/** Ends a process group this run started; one that is already gone is not an error that may hide the real one. */
+function killGroup(pid, signal) {
+  if (isAlive(-pid)) {
+    process.kill(-pid, signal);
+  }
+}
+
 /** Starts a helper server of this skill detached and returns its pid, start time and the URL it printed. */
 async function startHelper(name, helperArgs = []) {
   const helperLog = join(runDir, `${name}.log`);
@@ -191,9 +198,7 @@ async function startHelper(name, helperArgs = []) {
     }
     await new Promise((done) => setTimeout(done, 100));
   }
-  if (isAlive(-child.pid)) {
-    process.kill(-child.pid);
-  }
+  killGroup(child.pid);
   throw new Error(`${name} did not start. Log: ${helperLog}`);
 }
 
@@ -233,7 +238,7 @@ async function launch() {
       env: { ...process.env, DECK_LOCAL_ACCESS_ISSUER: issuer.url },
     });
   } catch (error) {
-    process.kill(-issuer.pid, 'SIGTERM');
+    killGroup(issuer.pid, 'SIGTERM');
     throw error;
   }
   writeFileSync(logPath, '');
@@ -260,8 +265,8 @@ async function launch() {
           '--token-url',
           `${issuer.url}/token?aud=${audience}`,
         ]).catch((error) => {
-          process.kill(-child.pid);
-          process.kill(-issuer.pid);
+          killGroup(child.pid);
+          killGroup(issuer.pid);
           throw error;
         });
         writeFileSync(
@@ -279,13 +284,13 @@ async function launch() {
       }
     }
     if (!isAlive(child.pid)) {
-      process.kill(-issuer.pid);
+      killGroup(issuer.pid);
       throw new Error(`vite preview exited before it was ready. Log: ${logPath}`);
     }
     await new Promise((done) => setTimeout(done, 500));
   }
-  process.kill(-child.pid);
-  process.kill(-issuer.pid);
+  killGroup(child.pid);
+  killGroup(issuer.pid);
   throw new Error(`vite preview was not ready within 60s. Log: ${logPath}`);
 }
 
