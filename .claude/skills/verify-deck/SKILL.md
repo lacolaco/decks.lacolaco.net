@@ -18,12 +18,13 @@ C() { node .claude/skills/verify-deck/control.mjs "$@"; }
 ```sh
 pnpm install --frozen-lockfile
 pnpm run build        # needs no network and no Cloudflare data
-C launch              # seeds a local D1 and R2, then starts `vite preview` detached; prints {"ready":true,"pid":…,"url":"http://localhost:<port>"}
+C launch              # seeds a local D1 and R2, then starts `vite preview` detached; prints {"ready":true,"pid":…,"url":"http://localhost:<port>","adminUrl":"http://localhost:<port>/admin"}
 ```
 
 - The decks live in D1 and the files in R2. `launch` applies `migrations/` to the local D1 (`.cloudflare/state`, git-ignored) and puts the objects of `.cache/r2/` into the local R2 with `assets.mjs seed`. If `.cache/r2/manifest.json` is missing, it first runs `assets.mjs fetch`, which downloads the remote bucket read-only with `cf r2 objects list/get` (needs a `cf` login once; later launches need none). Run `node .claude/skills/verify-deck/assets.mjs fetch` again to refresh the cache.
 - Ready means the list page answers 200 and contains deck cards, not that the port is open. `launch` waits for that, up to 60 seconds.
 - The port is whatever Vite picked (4173, or the next free one). Read it from the output; `C` remembers it in `.verify/instance.json`.
+- `/admin` on `url` answers 403, as it does without Cloudflare Access. `adminUrl` is the same instance behind `admin-proxy.mjs`, which adds a token from the test issuer to every request: the screen opens and registers decks there in any browser. Whenever a person is to look at the local `/admin`, give them `adminUrl` (`C doctor` prints it again); never report that it needs a sign-in.
 - One instance per checkout. Use a second worktree for a second instance.
 - The live site needs no launch: pass `--base https://deck.lacolaco.net` to `doctor` and `http`.
 - `https://deck-lacolaco-net.lacolaco.workers.dev` sits behind Cloudflare Access and answers 302 to a login; do not verify there.
@@ -108,7 +109,7 @@ Recipes per feature are in `features/`. Read `features/README.md` first.
 ## Cleanup
 
 ```sh
-C stop    # kills only the process group `launch` started, waits until it is gone, removes instance.json and the log
+C stop    # kills only the process groups `launch` started (preview, test issuer, admin proxy), waits until they are gone, removes instance.json and the logs
 ```
 
 `.verify/evidence/` survives `stop`. `.verify/` is git-ignored. Run `stop` after a failed attempt as well.
@@ -117,6 +118,7 @@ C stop    # kills only the process group `launch` started, waits until it is gon
 
 - `assets.mjs`: `fetch` fills `.cache/r2/` from the remote bucket (read-only); `seed` applies the migrations and the cached objects to the local D1 and R2. `launch` calls both as needed.
 - `access-issuer.mjs`: the test Access issuer `launch` starts for local runs (signing keys and test tokens); `admin-fixtures.mjs`: a minimal PDF and PNG.
+- `admin-proxy.mjs`: the proxy `launch` starts in front of the local instance (`adminUrl`); it refuses a target that is not local.
 - `assets.mjs remove-deck <url id>`: removes a locally registered deck (row and R2 files).
 - `browser-admin.mjs`: the browser check of the `admin` feature.
 - `browser-search.mjs`: the scripted `search` browser journey above.
