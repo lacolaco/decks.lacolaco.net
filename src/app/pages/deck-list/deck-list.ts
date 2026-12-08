@@ -81,7 +81,7 @@ interface DeckCardView {
   styles: `
     .main {
       flex: 1;
-      padding-block: clamp(1.5rem, 3vw, 2.5rem);
+      padding-block: var(--page-padding-block);
     }
 
     .site-description {

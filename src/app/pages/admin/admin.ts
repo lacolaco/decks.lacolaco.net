@@ -183,7 +183,7 @@ function isPdfFile(file: File): boolean {
   styles: `
     .main {
       flex: 1;
-      padding-block: clamp(1.5rem, 3vw, 2.5rem);
+      padding-block: var(--page-padding-block);
     }
 
     .narrow {
@@ -237,8 +237,7 @@ function isPdfFile(file: File): boolean {
       min-height: 40px;
       padding: var(--space-xs) var(--space-sm);
       font: inherit;
-      /* Below 16px iOS Safari zooms the page when the field takes the focus. */
-      font-size: 16px;
+      font-size: var(--font-size-field);
       color: var(--text);
       background-color: var(--surface);
       border: 1px solid var(--border-control);

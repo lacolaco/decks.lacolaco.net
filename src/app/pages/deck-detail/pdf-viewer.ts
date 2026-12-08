@@ -185,7 +185,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
       align-items: center;
       justify-content: center;
       width: 100%;
-      max-height: calc(100dvh - 8.5rem);
+      max-height: calc(100dvh - var(--viewer-reserve));
       background-color: var(--surface-subtle);
       overflow: hidden;
     }
@@ -223,7 +223,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
     }
 
     .nav-button {
-      min-height: 36px;
+      min-height: var(--control-size);
       min-width: 44px;
       padding: var(--space-2xs) var(--space-xs);
       transition:

@@ -75,7 +75,7 @@ import { Component, ElementRef, Injector, afterNextRender, inject, model } from 
     .search-input {
       width: 16rem;
       min-width: 0;
-      height: 36px;
+      height: var(--control-size);
       padding: 0 var(--space-sm);
       font: inherit;
       font-size: var(--font-size-sm);
@@ -87,14 +87,14 @@ import { Component, ElementRef, Injector, afterNextRender, inject, model } from 
 
     .search-action {
       flex-shrink: 0;
-      width: 36px;
-      height: 36px;
+      width: var(--control-size);
+      height: var(--control-size);
       padding: 0;
     }
 
     .action-icon {
-      width: 1.25rem;
-      height: 1.25rem;
+      width: var(--icon-size);
+      height: var(--icon-size);
     }
 
     @media (max-width: 640px) {
@@ -113,8 +113,7 @@ import { Component, ElementRef, Injector, afterNextRender, inject, model } from 
       .search-input {
         flex: 1;
         width: auto;
-        /* Below 16px iOS Safari zooms the page when the field takes the focus. */
-        font-size: 16px;
+        font-size: var(--font-size-field);
       }
     }
   `,

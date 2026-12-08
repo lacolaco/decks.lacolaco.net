@@ -78,7 +78,7 @@ import { PdfViewer } from './pdf-viewer';
       display: flex;
       flex-direction: column;
       gap: var(--space-lg);
-      width: min(100%, max(20rem, calc((100dvh - 8.5rem) * 16 / 9)));
+      width: min(100%, max(20rem, calc((100dvh - var(--viewer-reserve)) * 16 / 9)));
     }
 
     .deck-header,
