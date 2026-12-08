@@ -1,14 +1,13 @@
 :root {
   /* Follows the OS setting; `data-theme` on <html> (set from the stored choice) overrides it. */
   color-scheme: light dark;
-  --bg: light-dark(#fafafa, #0f0f12);
-  --surface: light-dark(#ffffff, #18181b);
-  --surface-subtle: light-dark(#f0f0f2, #27272a);
-  --text: light-dark(#18181b, #fafafa);
-  --text-muted: light-dark(#52525b, #a1a1aa);
-  --border: light-dark(#e4e4e7, #3f3f46);
-  --border-control: light-dark(#71717a, #8b8b94);
-  --border-hover: light-dark(#a1a1aa, #a1a1aa);
+  --bg: light-dark(#ffffff, #121212);
+  --surface: light-dark(#ffffff, #1c1c1e);
+  --surface-subtle: light-dark(#efefef, #2a2a2a);
+  --text: light-dark(#1a1a1a, #f5f5f5);
+  --text-muted: light-dark(#4d4d4d, #ababab);
+  --border: light-dark(#dcdcdc, #3a3a3a);
+  --border-control: light-dark(#6e6e6e, #8f8f8f);
   --focus: light-dark(#1d4ed8, #60a5fa);
   --error: light-dark(#b91c1c, #fca5a5);
   --container-max: 1120px;
@@ -90,21 +89,20 @@ a {
   padding-inline: var(--page-padding);
 }
 
-/* Bordered control shared by buttons and button-like links; the user adds its size and, where needed, its transition. */
+/* Borderless control shared by buttons and button-like links; the user adds its size and, where needed, its transition. */
 .control {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border-control);
+  border: 0;
   border-radius: var(--radius-md);
-  background-color: var(--surface);
+  background-color: transparent;
   color: var(--text);
   cursor: pointer;
   transition: transform var(--transition-press);
 }
 
 .control:hover:not(:disabled) {
-  border-color: var(--text-muted);
   background-color: var(--surface-subtle);
 }
 

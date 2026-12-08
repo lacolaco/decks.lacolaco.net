@@ -75,7 +75,7 @@ import { Component, ElementRef, Injector, afterNextRender, inject, model } from 
     .search-input {
       width: 16rem;
       min-width: 0;
-      height: 32px;
+      height: 36px;
       padding: 0 var(--space-sm);
       font: inherit;
       font-size: var(--font-size-sm);
@@ -87,14 +87,14 @@ import { Component, ElementRef, Injector, afterNextRender, inject, model } from 
 
     .search-action {
       flex-shrink: 0;
-      width: 32px;
-      height: 32px;
+      width: 36px;
+      height: 36px;
       padding: 0;
     }
 
     .action-icon {
-      width: 1.125rem;
-      height: 1.125rem;
+      width: 1.25rem;
+      height: 1.25rem;
     }
 
     @media (max-width: 640px) {
@@ -107,7 +107,7 @@ import { Component, ElementRef, Injector, afterNextRender, inject, model } from 
         left: var(--page-padding);
         z-index: 2;
         translate: 0 -50%;
-        background-color: var(--surface);
+        background-color: var(--bg);
       }
 
       .search-input {

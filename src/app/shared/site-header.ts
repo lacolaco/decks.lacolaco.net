@@ -159,8 +159,6 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
   `,
   styles: `
     .site-header {
-      border-bottom: 1px solid var(--border);
-      background-color: var(--surface);
       padding-block: 1.125rem;
     }
 
@@ -195,22 +193,23 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     .header-actions {
       display: flex;
       align-items: center;
-      gap: var(--space-xs);
+      gap: var(--space-2xs);
       /* Taller than the title row; the negative margin keeps the header at its height without the actions. */
-      margin-block: -6px;
+      margin-block: -8px;
+      margin-right: -8px;
     }
 
     .header-action {
       flex-shrink: 0;
-      width: 32px;
-      height: 32px;
+      width: 36px;
+      height: 36px;
       padding: 0;
     }
 
     .action-icon {
       flex-shrink: 0;
-      width: 1.125rem;
-      height: 1.125rem;
+      width: 1.25rem;
+      height: 1.25rem;
     }
 
     @media (max-width: 640px) {

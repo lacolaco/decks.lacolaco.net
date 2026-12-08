@@ -112,32 +112,25 @@ interface DeckCardView {
       padding: 0;
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-      gap: var(--space-xl);
+      gap: 2.25rem var(--space-xl);
     }
 
     .deck-card {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
+      display: block;
       text-decoration: none;
-      background-color: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      overflow: hidden;
-      transition:
-        border-color var(--transition-fast),
-        transform var(--transition-press);
+      transition: transform var(--transition-press);
     }
 
-    .deck-card:hover {
-      border-color: var(--border-hover);
+    .deck-card:hover .card-title {
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
 
     .thumbnail-frame {
       position: relative;
       aspect-ratio: 16 / 9;
       background-color: var(--surface-subtle);
-      border-bottom: 1px solid var(--border);
+      border: 1px solid var(--border);
       overflow: hidden;
     }
 
@@ -151,9 +144,8 @@ interface DeckCardView {
     .card-body {
       display: flex;
       flex-direction: column;
-      gap: var(--space-xs);
-      padding: 0.875rem var(--space-md) var(--space-md);
-      flex: 1;
+      gap: 2px;
+      padding-top: var(--space-xs);
     }
 
     .card-title {
@@ -164,7 +156,7 @@ interface DeckCardView {
     }
 
     .card-date {
-      margin-top: auto;
+      flex-shrink: 0;
       font-size: var(--font-size-xs);
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;

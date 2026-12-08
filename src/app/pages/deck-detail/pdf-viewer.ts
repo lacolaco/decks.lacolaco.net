@@ -177,7 +177,6 @@ function isEditableTarget(target: EventTarget | null): boolean {
     .pdf-viewer {
       display: flex;
       flex-direction: column;
-      background-color: var(--surface);
     }
 
     .pdf-stage {
@@ -186,6 +185,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
       align-items: center;
       justify-content: center;
       width: 100%;
+      max-height: calc(100dvh - 8.5rem);
       background-color: var(--surface-subtle);
       overflow: hidden;
     }
@@ -195,7 +195,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
       max-width: 100%;
       max-height: 100%;
       width: 100%;
-      height: auto;
+      height: 100%;
+      object-fit: contain;
     }
 
     .pdf-status {
@@ -213,7 +214,6 @@ function isEditableTarget(target: EventTarget | null): boolean {
       gap: var(--space-sm);
       padding: var(--space-xs) var(--space-sm);
       border-top: 1px solid var(--border);
-      background-color: var(--surface);
     }
 
     .nav-group {

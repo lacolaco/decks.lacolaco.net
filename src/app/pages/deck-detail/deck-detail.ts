@@ -69,21 +69,26 @@ import { PdfViewer } from './pdf-viewer';
       padding-block: clamp(1.25rem, 3vw, 2.25rem);
     }
 
-    .deck-container {
-      max-width: 960px;
+    .main {
+      padding-top: 0;
     }
 
+    /* As wide as the slide can be while the whole slide and its controls stay inside the window. */
     .deck-article {
       display: flex;
       flex-direction: column;
       gap: var(--space-lg);
+      width: min(100%, max(20rem, calc((100dvh - 8.5rem) * 16 / 9)));
+    }
+
+    .deck-header,
+    .deck-description,
+    .deck-links {
+      max-width: 44rem;
     }
 
     .viewer-frame {
-      width: 100%;
-      background-color: var(--surface-subtle);
       border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
       overflow: hidden;
       /* Same name as the deck's thumbnail on the list (DECK_MEDIA_TRANSITION_NAME). */
       view-transition-name: deck-media;
@@ -143,6 +148,12 @@ import { PdfViewer } from './pdf-viewer';
       margin: 0;
       padding-left: var(--space-lg);
       overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 640px) {
+      .viewer-frame {
+        margin-inline: calc(-1 * var(--page-padding));
+      }
     }
 
     .deck-date {
