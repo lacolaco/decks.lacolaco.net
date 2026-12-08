@@ -1,10 +1,10 @@
 # Brand
 
-The site is called `laco²decks` (U+00B2) wherever a name shows, and carries the owner's icon in the tab, bookmarks and home-screen shortcut. The hostname `deck.lacolaco.net` stays in URLs.
+The site is called `lacolaco://decks` wherever a name shows, and carries the owner's icon in the tab, bookmarks and home-screen shortcut. The hostname `deck.lacolaco.net` stays in URLs.
 
 ## Sub-features
 
-- `brand-name` the list page `h1`, the header link of a deck page, the Atom feed `<title>` and the feed `<link title>` of both pages read `laco²decks`. The constant is `SITE_NAME` in `src/data/deck.ts`; `src/index.html` holds the literal for the feed link.
+- `brand-name` the list page `h1`, the header link of a deck page, the Atom feed `<title>` and the feed `<link title>` of both pages read `lacolaco://decks`. The constant is `SITE_NAME` in `src/data/deck.ts`; `src/index.html` holds the literal for the feed link.
 - `brand-links` the list page and a deck page link `/favicon.ico` (`rel="icon"`), `/apple-touch-icon.png` and `/manifest.webmanifest`.
 - `brand-icons` `/favicon.ico` answers 200 with an icon content type and is not the Angular default (MD5 `05bcfe9a02b93e1c5a5da14bfda8c41f`); `/apple-touch-icon.png` and every icon the manifest lists answer 200 `image/png`; `/manifest.webmanifest` answers 200 with a manifest content type, names the site and lists 192 and 512 px icons.
 - `brand-delivery` the icon files and the manifest respond with `Cache-Control: public, max-age=86400`, and the CSP carries `manifest-src 'self'`.
