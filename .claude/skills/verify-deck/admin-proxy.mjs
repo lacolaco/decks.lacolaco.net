@@ -15,7 +15,14 @@ if (!isLocal(target) || !isLocal(tokenUrl)) {
 }
 
 const server = createServer(async (incoming, outgoing) => {
-  const token = await (await fetch(tokenUrl)).text();
+  let token;
+  try {
+    token = await (await fetch(tokenUrl)).text();
+  } catch (error) {
+    outgoing.writeHead(502);
+    outgoing.end(`The test Access issuer did not answer: ${error}`);
+    return;
+  }
   const headers = { ...incoming.headers, host: target.host, 'cf-access-jwt-assertion': token };
   // The Worker accepts a write only from its own origin; the browser sends the proxy's.
   if (headers.origin) {

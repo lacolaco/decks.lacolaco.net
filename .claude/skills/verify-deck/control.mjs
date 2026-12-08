@@ -222,6 +222,8 @@ async function launch() {
   execFileSync('node', [assets, 'seed'], { stdio: 'inherit' });
   mkdirSync(runDir, { recursive: true });
   // The Worker checks the Access token of /admin against the keys of its issuer; a local run points it at a test issuer that signs the journeys' tokens.
+  // Read before any process starts: a failure here leaves nothing to stop.
+  const audience = await accessAudience();
   const issuer = await startHelper('access-issuer');
   // The build output holds the evaluated config, so the override is applied by re-running the cf build step (not ng build) with it set.
   try {
@@ -256,7 +258,7 @@ async function launch() {
           '--target',
           url,
           '--token-url',
-          `${issuer.url}/token?aud=${await accessAudience()}`,
+          `${issuer.url}/token?aud=${audience}`,
         ]).catch((error) => {
           process.kill(-child.pid);
           process.kill(-issuer.pid);
