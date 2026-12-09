@@ -173,7 +173,6 @@ function isPdfFile(file: File): boolean {
               {{ form().submitting() ? 'Adding…' : 'Add deck' }}
             </button>
           </form>
-
         </div>
       </main>
       <deck-site-footer />
