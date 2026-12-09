@@ -174,3 +174,13 @@
 .submit:hover:not(:disabled) {
   background-color: var(--text-muted);
 }
+
+.deck-thumbnail {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  margin-bottom: var(--space-lg);
+  border: 1px solid var(--border);
+}

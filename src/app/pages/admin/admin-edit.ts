@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgOptimizedImage } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -11,7 +11,7 @@ import {
 } from '@angular/forms/signals';
 import { ActivatedRoute, convertToParamMap, RouterLink } from '@angular/router';
 import { of } from 'rxjs';
-import { formatDeckDate, type Deck, type DeckLink } from '../../../data/deck';
+import { formatDeckDate, getDeckThumbnailPath, type Deck, type DeckLink } from '../../../data/deck';
 import {
   ADMIN_PATH,
   linkTitleError,
@@ -39,7 +39,7 @@ interface EditFormModel {
 
 @Component({
   selector: 'deck-admin-edit',
-  imports: [FormField, RouterLink, SiteFooter, SiteHeader],
+  imports: [FormField, NgOptimizedImage, RouterLink, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
       <deck-site-header />
@@ -47,7 +47,15 @@ interface EditFormModel {
         <div class="container narrow">
           <a class="back-link" [routerLink]="adminPath">← Decks</a>
           <h1 class="heading">Edit deck</h1>
-          @if (deck()) {
+          @if (deck(); as current) {
+            <img
+              class="deck-thumbnail"
+              [ngSrc]="thumbnailOf(current)"
+              alt=""
+              width="640"
+              height="360"
+              priority
+            />
             <div class="notice" role="status">
               @if (saved(); as result) {
                 Saved <a [href]="result.url">{{ result.url }}</a>
@@ -225,6 +233,7 @@ export class AdminEdit {
   private readonly resolvedUrlId = computed(
     () => this.urlId() ?? this.routeParams()?.get('urlId') ?? undefined,
   );
+  protected readonly thumbnailOf = getDeckThumbnailPath;
   protected readonly deck = computed(() => {
     const id = this.resolvedUrlId();
     return id ? this.adminDecks.byUrlId(id) : undefined;

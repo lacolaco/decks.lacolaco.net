@@ -1,7 +1,13 @@
 import { DOCUMENT } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { formatDeckDate, getDeckPath, getDeckUrlId, type Deck } from '../../../data/deck';
+import {
+  formatDeckDate,
+  getDeckPath,
+  getDeckThumbnailPath,
+  getDeckUrlId,
+  type Deck,
+} from '../../../data/deck';
 import { FIXTURE_DECKS } from '../../../data/deck.fixture';
 import { DECKS } from '../../decks';
 import { DECK_UPDATER, type DeckUpdater, type UpdateRequest, type UpdateResult } from './admin-api';
@@ -74,6 +80,9 @@ describe('AdminEdit', () => {
     expect(inputOf(element, 'link-title-1').value).toBe('Notes');
     expect(inputOf(element, 'link-url-1').value).toBe('https://lacolaco.net/notes');
     expect(inputOf(element, 'slug').value).toBe(DECK_WITH_METADATA.slug);
+    expect(element.querySelector('.deck-thumbnail')?.getAttribute('src')).toBe(
+      getDeckThumbnailPath(DECK_WITH_METADATA),
+    );
     expect(element.querySelector('#slides-url')).toBeNull();
     expect(element.querySelector('#pdf')).toBeNull();
     expect(element.querySelector('input[type="radio"]')).toBeNull();
