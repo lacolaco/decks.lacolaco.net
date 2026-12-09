@@ -27,7 +27,7 @@ The maintained source for verifying what a visitor can do. Read this, then the m
 | `notfound` | [notfound.md](notfound.md)                     | `C http --feature notfound`, browser for the client route |
 | `theme`    | [theme.md](theme.md)                           | `C http --feature theme`, `browser-theme.mjs`             |
 | `events`   | [events.md](events.md)                         | `C http --feature events`, browser for the reports        |
-| `share`    | [share.md](share.md)                           | `browser-share.mjs`, axe-core with the menu open          |
+| `share`    | [share.md](share.md)                           | `browser-share.mjs`, axe-core with both menus open        |
 | `motion`   | [motion.md](motion.md)                         | `browser-motion.mjs`                                      |
 | `admin`    | [admin.md](admin.md)                           | `C http --feature admin`, `browser-admin.mjs`             |
 

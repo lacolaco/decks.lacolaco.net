@@ -8,9 +8,6 @@ import {
   signal,
 } from '@angular/core';
 
-/** How the button shares: not known on the server and until the first browser render. */
-type ShareMode = 'pending' | 'sheet' | 'menu';
-
 interface ShareLink {
   readonly name: string;
   readonly href: string;
@@ -58,15 +55,15 @@ const SHARE_TARGETS: readonly {
     '(window:blur)': 'menu.set(null)',
   },
   template: `
-    @if (mode() !== 'pending') {
+    @if (canShare() !== null) {
       <!-- Keys pressed on the button belong to it; the PDF viewer turns pages on arrow keys at the window. -->
       <button
         type="button"
         class="control share-button"
         aria-label="Share"
-        [attr.aria-haspopup]="mode() === 'menu' ? 'menu' : null"
-        [attr.aria-expanded]="mode() === 'menu' ? menu() !== null : null"
-        (click)="activate()"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="menu() !== null"
+        (click)="toggle()"
         (keydown)="$event.stopPropagation()"
       >
         <!-- Icon: Lucide (ISC), https://lucide.dev -->
@@ -93,6 +90,27 @@ const SHARE_TARGETS: readonly {
           aria-label="Share"
           (keydown)="onMenuKeydown($event)"
         >
+          @if (canShare()) {
+            <li role="none">
+              <button type="button" class="share-target" role="menuitem" (click)="shareNative()">
+                <svg
+                  aria-hidden="true"
+                  class="target-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M12 2v13" />
+                  <path d="m16 6-4-4-4 4" />
+                  <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                </svg>
+                Share via…
+              </button>
+            </li>
+          }
           @for (link of links; track link.name) {
             <li role="none">
               <a
@@ -161,19 +179,26 @@ const SHARE_TARGETS: readonly {
       display: flex;
       align-items: center;
       gap: var(--space-sm);
+      width: 100%;
       min-height: var(--control-size);
       padding: 0 10px;
+      border: 0;
       border-radius: var(--radius-sm);
+      background: none;
       color: var(--text);
+      font: inherit;
       font-size: var(--font-size-sm);
+      text-align: left;
       text-decoration: none;
+      cursor: pointer;
     }
 
     .share-target:hover {
       background-color: var(--surface-subtle);
     }
 
-    /* Simple Icons fill their whole box; at 1rem they weigh about as much as a 20px Lucide icon. */
+    /* Simple Icons fill their whole box; at 1rem they weigh about as much as a 20px Lucide icon. The Web Share item's
+       Lucide icon takes the same size so the labels line up. */
     .target-icon {
       flex-shrink: 0;
       width: 1rem;
@@ -186,22 +211,19 @@ export class ShareButton {
   private readonly injector = inject(Injector);
   readonly title = input.required<string>();
 
-  // Pending on the server and until the first browser render, so both render the same markup.
-  protected readonly mode = signal<ShareMode>('pending');
+  // Null on the server and until the first browser render, so both render the same markup (no button).
+  // True where the Web Share API exists: the menu then starts with an item that opens the OS share sheet.
+  protected readonly canShare = signal<boolean | null>(null);
   /** The open menu's links, or null while it is closed. */
   protected readonly menu = signal<readonly ShareLink[] | null>(null);
 
   constructor() {
     afterNextRender(() => {
-      this.mode.set(typeof navigator.share === 'function' ? 'sheet' : 'menu');
+      this.canShare.set(typeof navigator.share === 'function');
     });
   }
 
-  protected activate(): void {
-    if (this.mode() === 'sheet') {
-      void this.share();
-      return;
-    }
+  protected toggle(): void {
     if (this.menu()) {
       this.menu.set(null);
       return;
@@ -254,17 +276,17 @@ export class ShareButton {
     }
   }
 
-  private async share(): Promise<void> {
-    try {
-      await navigator.share({
-        title: this.title(),
-        url: location.origin + location.pathname,
+  // Called straight from the click, so the browser still counts the share as the visitor's action.
+  protected shareNative(): void {
+    this.close();
+    // Many share targets ignore `title`; `text` carries the title to them as well.
+    void navigator
+      .share({ title: this.title(), text: this.title(), url: location.origin + location.pathname })
+      .catch((error: unknown) => {
+        // Closing the share sheet rejects with AbortError; it is not a failure.
+        if (!(error instanceof DOMException && error.name === 'AbortError')) {
+          throw error;
+        }
       });
-    } catch (error) {
-      // Closing the share sheet rejects with AbortError; it is not a failure.
-      if (!(error instanceof DOMException && error.name === 'AbortError')) {
-        throw error;
-      }
-    }
   }
 }

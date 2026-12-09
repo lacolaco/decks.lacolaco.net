@@ -22,37 +22,81 @@ function find(element: HTMLElement, selector: string): HTMLElement {
   return found;
 }
 
+async function openMenu(): Promise<{
+  fixture: ComponentFixture<Host>;
+  element: HTMLElement;
+  button: HTMLElement;
+}> {
+  history.pushState({}, '', '/deck-slug?utm=1#top');
+  const { fixture, element } = await render();
+  const button = find(element, 'button[aria-label="Share"]');
+  button.click();
+  await fixture.whenStable();
+  return { fixture, element, button };
+}
+
+const items = (element: HTMLElement) => [
+  ...element.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]'),
+];
+
+function press(key: string): void {
+  document.activeElement?.dispatchEvent(
+    new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+  );
+}
+
 describe('ShareButton', () => {
   afterEach(() => {
     delete (navigator as { share?: unknown }).share;
   });
 
   describe('with the Web Share API', () => {
-    it('is a plain button without a menu popup', async () => {
-      Object.assign(navigator, { share: vi.fn().mockResolvedValue(undefined) });
-
-      const { element } = await render();
-      const button = element.querySelector('button');
-
-      expect(button?.getAttribute('aria-label')).toBe('Share');
-      expect(button?.hasAttribute('aria-haspopup')).toBe(false);
-      expect(button?.hasAttribute('aria-expanded')).toBe(false);
-    });
-
-    it('shares the deck title and the canonical URL on click, without a menu', async () => {
+    function stubShare() {
       const share = vi.fn().mockResolvedValue(undefined);
       Object.assign(navigator, { share });
-      history.pushState({}, '', '/deck-slug?utm=1#top');
+      return share;
+    }
 
-      const { fixture, element } = await render();
-      element.querySelector('button')?.click();
+    it('is a menu button, and pressing it alone does not share', async () => {
+      const share = stubShare();
+
+      const { button } = await openMenu();
+
+      expect(button.getAttribute('aria-label')).toBe('Share');
+      expect(button.getAttribute('aria-haspopup')).toBe('menu');
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      expect(share).not.toHaveBeenCalled();
+    });
+
+    it('starts the menu with a Web Share item, then the four services', async () => {
+      stubShare();
+
+      const { element } = await openMenu();
+
+      expect(items(element).map((item) => [item.tagName, item.textContent.trim()])).toEqual([
+        ['BUTTON', 'Share via…'],
+        ['A', 'X'],
+        ['A', 'Bluesky'],
+        ['A', 'Misskey'],
+        ['A', 'Mastodon'],
+      ]);
+      expect(document.activeElement).toBe(items(element)[0]);
+    });
+
+    it('shares the deck title as title and text with the canonical URL, and closes the menu', async () => {
+      const share = stubShare();
+
+      const { fixture, element, button } = await openMenu();
+      items(element)[0].click();
       await fixture.whenStable();
 
       expect(share).toHaveBeenCalledExactlyOnceWith({
         title: 'Deck & title',
+        text: 'Deck & title',
         url: `${location.origin}/deck-slug`,
       });
       expect(element.querySelector('[role="menu"]')).toBeNull();
+      expect(document.activeElement).toBe(button);
     });
 
     // Vitest fails the run on an unhandled rejection, so reaching the end proves none escaped.
@@ -60,32 +104,27 @@ describe('ShareButton', () => {
       const share = vi.fn().mockRejectedValue(new DOMException('closed', 'AbortError'));
       Object.assign(navigator, { share });
 
-      const { element } = await render();
-      element.querySelector('button')?.click();
+      const { element } = await openMenu();
+      items(element)[0].click();
       await new Promise((resolve) => setTimeout(resolve));
 
       expect(share).toHaveBeenCalledOnce();
     });
+
+    it('moves between all five items with the arrow keys', async () => {
+      stubShare();
+      const { element } = await openMenu();
+
+      press('ArrowUp');
+      expect(document.activeElement).toBe(items(element)[4]);
+      press('ArrowDown');
+      expect(document.activeElement).toBe(items(element)[0]);
+      press('End');
+      expect(document.activeElement).toBe(items(element)[4]);
+    });
   });
 
   describe('without the Web Share API', () => {
-    async function openMenu(): Promise<{
-      fixture: ComponentFixture<Host>;
-      element: HTMLElement;
-      button: HTMLElement;
-    }> {
-      history.pushState({}, '', '/deck-slug?utm=1#top');
-      const { fixture, element } = await render();
-      const button = find(element, 'button[aria-label="Share"]');
-      button.click();
-      await fixture.whenStable();
-      return { fixture, element, button };
-    }
-
-    const items = (element: HTMLElement) => [
-      ...element.querySelectorAll<HTMLAnchorElement>('[role="menu"] [role="menuitem"]'),
-    ];
-
     it('shows a menu button', async () => {
       const { element } = await render();
       const button = element.querySelector('button');
@@ -96,7 +135,7 @@ describe('ShareButton', () => {
       expect(element.querySelector('[role="menu"]')).toBeNull();
     });
 
-    it('opens a menu of the four services with the deck title and canonical URL encoded', async () => {
+    it('opens a menu of only the four services with the deck title and canonical URL encoded', async () => {
       const { element, button } = await openMenu();
       const url = encodeURIComponent(`${location.origin}/deck-slug`);
 
@@ -141,10 +180,6 @@ describe('ShareButton', () => {
       const { element } = await openMenu();
       const atWindow = vi.fn();
       window.addEventListener('keydown', atWindow);
-      const press = (key: string) =>
-        document.activeElement?.dispatchEvent(
-          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
-        );
 
       press('ArrowUp');
       expect(document.activeElement).toBe(items(element)[3]);

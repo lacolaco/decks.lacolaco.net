@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Drives the share button of the deck page in a real Chrome (playwright-core, channel `chrome`) against a local instance:
-// the share sheet where navigator.share exists, and the menu of share targets where it does not.
+// its menu of share targets, which starts with the OS share sheet where navigator.share exists.
 // Usage: node .claude/skills/verify-deck/browser-share.mjs [--base <url>] [--shots <dir>]
 // Writes .verify/evidence/<stamp>-browser-share.json; exit code 0 only when every check passed.
-// --shots saves the open menu of the Google Slides deck at each width in light and dark.
+// --shots saves the open menu (4 and 5 items) of the Google Slides deck at each width in light and dark.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -189,9 +189,12 @@ try {
       const reference = await layout(ssr.page);
       await ssr.context.close();
 
-      // Without the Web Share API: the menu.
-      {
-        const { context, page } = await open(width, height, false);
+      // Both modes open the menu; with the Web Share API it starts with an item for the OS share sheet.
+      const buttonBoxes = {};
+      for (const withShare of [false, true]) {
+        const mode = withShare ? 'with navigator.share' : 'without navigator.share';
+        const at = `${where} ${mode}`;
+        const { context, page } = await open(width, height, withShare);
         await page.goto(url);
         const button = page.getByRole('button', { name: 'Share' });
         await button.waitFor();
@@ -223,7 +226,7 @@ try {
         };
 
         check(
-          `${where}: without navigator.share the button is a menu button`,
+          `${at}: the button is a menu button`,
           (await button.getAttribute('aria-haspopup')) === 'menu' &&
             (await button.getAttribute('aria-expanded')) === 'false',
           {
@@ -234,46 +237,83 @@ try {
         const expected = await targetEdge(page, width);
         const glyph = await glyphRight(page);
         check(
-          `${where} without navigator.share: the icon's drawn right edge is on the ${edgeName} edge within 1px`,
+          `${at}: the icon's drawn right edge is on the ${edgeName} edge within 1px`,
           Math.abs(glyph - expected) <= 1,
           { glyph, expected },
         );
         const closed = await layout(page);
         check(
-          `${where} without navigator.share: title, date, viewer and footer equal the server-rendered page`,
+          `${at}: title, date, viewer and footer equal the server-rendered page`,
           JSON.stringify(closed) === JSON.stringify(reference) &&
             closed.scrollWidth <= closed.clientWidth,
           { reference, shown: closed },
         );
-        const menuButtonBox = await button.boundingBox();
+        buttonBoxes[mode] = await button.boundingBox();
+
+        await button.focus();
+        const outline = await button.evaluate((element) => {
+          const style = window.getComputedStyle(element);
+          return { style: style.outlineStyle, width: style.outlineWidth };
+        });
+        check(
+          `${at}: the button takes focus and shows a focus ring`,
+          outline.style !== 'none' && Number.parseFloat(outline.width) > 0,
+          outline,
+        );
+        if (label === 'PDF deck') {
+          for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowDown']) {
+            await page.keyboard.press(key);
+          }
+          await page.waitForTimeout(300);
+          const text = await pageIndicator(page);
+          check(`${at}: arrow keys on the button do not turn the slide`, text.startsWith('1 /'), {
+            indicator: text,
+          });
+        }
 
         await reopen();
-        const links = await items.evaluateAll((elements) =>
+        const sharedOnOpen = await page.evaluate(() => window.__shared.length);
+        check(
+          `${at}: pressing the button alone does not call navigator.share`,
+          sharedOnOpen === 0,
+          {
+            calls: sharedOnOpen,
+          },
+        );
+        const entries = await items.evaluateAll((elements) =>
           elements.map((element) => ({
+            tag: element.tagName,
             name: element.textContent.trim(),
             href: element.getAttribute('href'),
             target: element.getAttribute('target'),
             rel: element.getAttribute('rel'),
           })),
         );
-        const wanted = expectedLinks(title, url).map((link) => ({
+        const links = expectedLinks(title, url).map((link) => ({
+          tag: 'A',
           ...link,
           target: '_blank',
           rel: 'noopener',
         }));
+        const wanted = [
+          ...(withShare
+            ? [{ tag: 'BUTTON', name: 'Share via…', href: null, target: null, rel: null }]
+            : []),
+          ...links,
+        ];
         check(
-          `${where}: the menu holds X, Bluesky, Misskey and Mastodon with the encoded title and URL, new tab, noopener`,
-          JSON.stringify(links) === JSON.stringify(wanted),
-          { links, wanted },
+          `${at}: the menu holds ${withShare ? 'the Web Share item, then ' : 'only '}X, Bluesky, Misskey and Mastodon with the encoded title and URL, new tab, noopener`,
+          JSON.stringify(entries) === JSON.stringify(wanted),
+          { entries, wanted },
         );
         check(
-          `${where}: opening sets aria-expanded and focuses the first item`,
+          `${at}: opening sets aria-expanded and focuses the first item`,
           (await button.getAttribute('aria-expanded')) === 'true' &&
             (await items.first().evaluate((element) => element === document.activeElement)),
           { expanded: await button.getAttribute('aria-expanded') },
         );
         const animations = await menu.evaluate((element) => element.getAnimations().length);
-        check(`${where}: the menu fades in`, animations === 1, { animations });
+        check(`${at}: the menu fades in`, animations === 1, { animations });
         // Let the fade end before measuring: it scales the menu.
         await page.waitForTimeout(300);
         const menuBox = await menu.evaluate((element) => {
@@ -284,7 +324,7 @@ try {
           return { left: box.left, right: box.right, top: box.top, buttonBottom: button.bottom };
         });
         check(
-          `${where}: the menu's right edge is on the ${edgeName} edge within 1px, under the button, inside the window`,
+          `${at}: the menu's right edge is on the ${edgeName} edge within 1px, under the button, inside the window`,
           Math.abs(menuBox.right - expected) <= 1 &&
             menuBox.left >= 0 &&
             menuBox.top >= menuBox.buttonBottom,
@@ -292,7 +332,7 @@ try {
         );
         const opened = await layout(page);
         check(
-          `${where}: with the menu open, nothing moves and nothing overflows sideways`,
+          `${at}: with the menu open, nothing moves and nothing overflows sideways`,
           JSON.stringify(opened) === JSON.stringify(reference) &&
             opened.scrollWidth <= opened.clientWidth,
           { reference, shown: opened },
@@ -303,47 +343,45 @@ try {
           for (const scheme of ['light', 'dark']) {
             await page.emulateMedia({ colorScheme: scheme });
             await page.waitForTimeout(200);
-            await page.screenshot({ path: join(shots, `share-menu-${width}-${scheme}.png`) });
+            await page.screenshot({
+              path: join(shots, `share-menu-${wanted.length}-items-${width}-${scheme}.png`),
+            });
           }
           await page.emulateMedia({ colorScheme: 'light' });
         }
 
         const focusedName = () =>
           page.evaluate(() => document.activeElement?.textContent?.trim() ?? null);
+        const keys = ['ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'End', 'Home'];
         const sequence = [];
-        for (const key of [
-          'ArrowDown',
-          'ArrowDown',
-          'ArrowUp',
-          'ArrowUp',
-          'ArrowUp',
-          'End',
-          'Home',
-        ]) {
+        for (const key of keys) {
           await page.keyboard.press(key);
           sequence.push(`${key}:${await focusedName()}`);
         }
-        const wantedSequence = [
-          'ArrowDown:Bluesky',
-          'ArrowDown:Misskey',
-          'ArrowUp:Bluesky',
-          'ArrowUp:X',
-          'ArrowUp:Mastodon',
-          'End:Mastodon',
-          'Home:X',
-        ];
+        // Where each key must land, from the first item, wrapping at both ends.
+        const count = wanted.length;
+        let index = 0;
+        const wantedSequence = keys.map((key) => {
+          index = {
+            ArrowDown: (index + 1) % count,
+            ArrowUp: (index - 1 + count) % count,
+            End: count - 1,
+            Home: 0,
+          }[key];
+          return `${key}:${wanted[index].name}`;
+        });
         // Focus moved by a key shows the ring; the first item focused on a mouse click does not, as in the theme menu.
         const ring = await page.evaluate(() => {
           const style = window.getComputedStyle(document.activeElement);
           return { style: style.outlineStyle, width: style.outlineWidth };
         });
         check(
-          `${where}: an item focused with the keyboard shows a focus ring`,
+          `${at}: an item focused with the keyboard shows a focus ring`,
           ring.style !== 'none' && Number.parseFloat(ring.width) > 0,
           ring,
         );
         check(
-          `${where}: the arrow keys, Home and End move between the items and wrap`,
+          `${at}: the arrow keys, Home and End move between all items and wrap`,
           JSON.stringify(sequence) === JSON.stringify(wantedSequence),
           { sequence, wantedSequence },
         );
@@ -353,7 +391,7 @@ try {
           }
           await page.waitForTimeout(300);
           const text = await pageIndicator(page);
-          check(`${where}: keys in the menu do not turn the slide`, text.startsWith('1 /'), {
+          check(`${at}: keys in the menu do not turn the slide`, text.startsWith('1 /'), {
             indicator: text,
           });
         }
@@ -361,7 +399,7 @@ try {
         await page.keyboard.press('Escape');
         await page.waitForTimeout(100);
         check(
-          `${where}: Escape closes the menu and returns the focus to the button`,
+          `${at}: Escape closes the menu and returns the focus to the button`,
           !(await isOpen()) &&
             (await button.evaluate((element) => element === document.activeElement)) &&
             (await button.getAttribute('aria-expanded')) === 'false',
@@ -385,7 +423,7 @@ try {
         );
         await page.evaluate(() => document.getElementById('tab-sentinel').remove());
         check(
-          `${where}: Tab closes the menu and moves the focus to what follows the button`,
+          `${at}: Tab closes the menu and moves the focus to what follows the button`,
           !(await isOpen()) && afterTab === 'tab-sentinel',
           { afterTab },
         );
@@ -393,12 +431,12 @@ try {
         await reopen();
         await page.locator('h1.deck-title').click();
         await page.waitForTimeout(100);
-        check(`${where}: a click outside closes the menu`, !(await isOpen()), {});
+        check(`${at}: a click outside closes the menu`, !(await isOpen()), {});
 
         await reopen();
         await page.locator('deck-site-header a').first().focus();
         await page.waitForTimeout(100);
-        check(`${where}: the focus moving outside closes the menu`, !(await isOpen()), {});
+        check(`${at}: the focus moving outside closes the menu`, !(await isOpen()), {});
 
         await reopen();
         if (label === 'Google Slides deck') {
@@ -409,13 +447,14 @@ try {
         }
         await page.waitForTimeout(100);
         check(
-          `${where}: window blur${label === 'Google Slides deck' ? ' (a click in the slide iframe)' : ''} closes the menu`,
+          `${at}: window blur${label === 'Google Slides deck' ? ' (a click in the slide iframe)' : ''} closes the menu`,
           !(await isOpen()),
           {},
         );
 
         await reopen();
-        const [popup] = await Promise.all([context.waitForEvent('page'), items.first().click()]);
+        const x = items.filter({ hasText: /^\s*X\s*$/ });
+        const [popup] = await Promise.all([context.waitForEvent('page'), x.click()]);
         await popup.waitForLoadState('domcontentloaded');
         const popupState = {
           url: popup.url(),
@@ -424,107 +463,44 @@ try {
         await popup.close();
         await page.waitForTimeout(100);
         check(
-          `${where}: choosing X opens its intent URL in a new tab without an opener and closes the menu`,
-          popupState.url === wanted[0].href && popupState.opener && !(await isOpen()),
-          { ...popupState, expected: wanted[0].href },
+          `${at}: choosing X opens its intent URL in a new tab without an opener and closes the menu`,
+          popupState.url === links[0].href && popupState.opener && !(await isOpen()),
+          { ...popupState, expected: links[0].href },
         );
+
+        if (withShare) {
+          await reopen();
+          await items.first().click();
+          await page.waitForTimeout(200);
+          const shared = await page.evaluate(() => window.__shared);
+          const payload = { title, text: title, url };
+          check(
+            `${at}: choosing the Web Share item passes the deck title as title and text and the canonical URL, and closes the menu`,
+            JSON.stringify(shared) === JSON.stringify([payload]) && !(await isOpen()),
+            { shared, payload },
+          );
+        }
         if (label === 'PDF deck') {
           const text = await pageIndicator(page);
-          check(`${where}: no slide turned during the menu journey`, text.startsWith('1 /'), {
+          check(`${at}: no slide turned during the menu journey`, text.startsWith('1 /'), {
             indicator: text,
           });
         }
 
         const violations = await page.evaluate(() => window.__csp);
-        check(`${where} without navigator.share: no CSP violation`, violations.length === 0, {
-          violations,
-        });
+        check(`${at}: no CSP violation`, violations.length === 0, { violations });
         await context.close();
-
-        // With the Web Share API: the share sheet, the same place, no menu.
-        const sheet = await open(width, height, true);
-        await sheet.page.goto(url);
-        const sheetButton = sheet.page.getByRole('button', { name: 'Share' });
-        await sheetButton.waitFor();
-        if (label === 'PDF deck') {
-          await sheet.page
-            .locator('.page-indicator')
-            .filter({ hasText: /^\s*1 \// })
-            .waitFor();
-        }
-        await sheet.page.waitForTimeout(300);
-        check(
-          `${where}: with navigator.share the button has no menu popup`,
-          (await sheetButton.getAttribute('aria-haspopup')) === null &&
-            (await sheetButton.getAttribute('aria-expanded')) === null,
-          {},
-        );
-        const sheetGlyph = await glyphRight(sheet.page);
-        check(
-          `${where} with navigator.share: the icon's drawn right edge is on the ${edgeName} edge within 1px`,
-          Math.abs(sheetGlyph - expected) <= 1,
-          { glyph: sheetGlyph, expected },
-        );
-        const shown = await layout(sheet.page);
-        check(
-          `${where} with navigator.share: title, date, viewer and footer equal the server-rendered page`,
-          JSON.stringify(shown) === JSON.stringify(reference) &&
-            shown.scrollWidth <= shown.clientWidth,
-          { reference, shown },
-        );
-        const sheetBox = await sheetButton.boundingBox();
-        check(
-          `${where}: the button sits in the same place in both modes, on the title's first line, inside the viewport`,
-          JSON.stringify(sheetBox) === JSON.stringify(menuButtonBox) &&
-            sheetBox.y >= shown.title.y - 36 &&
-            sheetBox.y + sheetBox.height <= shown.date.y &&
-            sheetBox.x + sheetBox.width <= width,
-          { sheet: sheetBox, menu: menuButtonBox, title: shown.title },
-        );
-
-        await sheetButton.focus();
-        const outline = await sheetButton.evaluate((element) => {
-          const style = window.getComputedStyle(element);
-          return { style: style.outlineStyle, width: style.outlineWidth };
-        });
-        check(
-          `${where}: the button takes focus and shows a focus ring`,
-          outline.style !== 'none' && Number.parseFloat(outline.width) > 0,
-          outline,
-        );
-        if (label === 'PDF deck') {
-          await sheetButton.focus();
-          for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowDown']) {
-            await sheet.page.keyboard.press(key);
-          }
-          await sheet.page.waitForTimeout(300);
-          const text = await pageIndicator(sheet.page);
-          check(
-            `${where}: arrow keys on the button do not turn the slide`,
-            text.startsWith('1 /'),
-            {
-              indicator: text,
-            },
-          );
-        }
-
-        await sheetButton.click();
-        await sheet.page.waitForTimeout(200);
-        const shared = await sheet.page.evaluate(() => window.__shared);
-        check(
-          `${where}: a click passes the deck title and the canonical URL to navigator.share and opens no menu`,
-          shared.length === 1 &&
-            shared[0].title === title &&
-            shared[0].url === url &&
-            (await sheet.page.getByRole('menu', { name: 'Share' }).count()) === 0,
-          { shared, title, url },
-        );
-        const sheetViolations = await sheet.page.evaluate(() => window.__csp);
-        check(`${where} with navigator.share: no CSP violation`, sheetViolations.length === 0, {
-          violations: sheetViolations,
-        });
-        await sheet.context.close();
       }
+
+      const [without, withApi] = Object.values(buttonBoxes);
+      check(
+        `${where}: the button sits in the same place in both modes, on the title's first line, inside the viewport`,
+        JSON.stringify(without) === JSON.stringify(withApi) &&
+          withApi.y >= reference.title.y - 36 &&
+          withApi.y + withApi.height <= reference.date.y &&
+          withApi.x + withApi.width <= width,
+        { buttonBoxes, title: reference.title },
+      );
     }
   }
 
