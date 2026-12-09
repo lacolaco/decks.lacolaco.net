@@ -12,12 +12,17 @@ import { AUTHOR } from '../../data/deck';
   `,
   styles: `
     .site-footer {
-      padding-block: var(--space-lg);
-      font-size: var(--font-size-sm);
+      margin-top: var(--space-xl);
+      font-family: var(--font-mono);
+      font-size: var(--font-size-xs);
       color: var(--text-muted);
     }
 
-    .copyright {
+    /* The rule spans the column of content, not the window, so the page ends where its grid ends. */
+    .container > .copyright {
+      display: block;
+      padding-block: var(--space-lg) var(--space-xl);
+      border-top: 1px solid var(--border);
       font-size: inherit;
     }
   `,

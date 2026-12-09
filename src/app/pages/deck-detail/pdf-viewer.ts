@@ -212,43 +212,43 @@ function isEditableTarget(target: EventTarget | null): boolean {
       align-items: center;
       justify-content: space-between;
       gap: var(--space-sm);
-      padding: var(--space-xs) var(--space-sm);
+      padding: 6px;
       border-top: 1px solid var(--border);
+      background-color: var(--bg);
     }
 
     .nav-group {
       display: flex;
       align-items: center;
-      gap: var(--space-xs);
+      gap: 2px;
     }
 
     .nav-button {
-      min-height: var(--control-size);
+      min-height: 40px;
       min-width: 44px;
-      padding: var(--space-2xs) var(--space-xs);
+      padding: 0;
       transition:
         border-color var(--transition-fast),
         background-color var(--transition-fast),
         transform var(--transition-press);
     }
 
+    /* Drawn inside the button: the viewer frame clips whatever falls outside it. */
     .nav-button:focus-visible {
-      outline: 2px solid var(--focus);
-      outline-offset: 2px;
+      outline-offset: -2px;
     }
 
     .nav-icon {
-      width: 1rem;
-      height: 1rem;
+      width: var(--icon-size);
+      height: var(--icon-size);
       flex-shrink: 0;
     }
 
     .page-indicator {
+      min-width: 5.5rem;
+      padding-inline: var(--space-sm);
+      font-family: var(--font-mono);
       font-size: var(--font-size-sm);
-      font-variant-numeric: tabular-nums;
-      color: var(--text-muted);
-      min-width: 4rem;
-      text-align: center;
     }
 
     @media (prefers-reduced-motion: reduce) {

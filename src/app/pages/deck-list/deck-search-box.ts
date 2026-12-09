@@ -85,6 +85,11 @@ import { Component, ElementRef, Injector, afterNextRender, inject, model } from 
       border-radius: var(--radius-md);
     }
 
+    /* The close button beside the field already clears it; a second, native cross would read as the same action. */
+    .search-input::-webkit-search-cancel-button {
+      appearance: none;
+    }
+
     .search-action {
       flex-shrink: 0;
       width: var(--control-size);

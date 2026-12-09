@@ -186,12 +186,13 @@ function isPdfFile(file: File): boolean {
       padding-block: var(--page-padding-block);
     }
 
-    .narrow {
+    /* Starts at the same left edge as every other page; only the line length is held back. */
+    .narrow > * {
       max-width: 40rem;
     }
 
     .heading {
-      margin: 0 0 var(--space-md);
+      margin: 0 0 var(--space-xl);
       font-size: var(--font-size-title);
       font-weight: var(--font-weight-strong);
       line-height: 1.35;
@@ -219,7 +220,7 @@ function isPdfFile(file: File): boolean {
     .field {
       display: flex;
       flex-direction: column;
-      gap: var(--space-2xs);
+      gap: var(--space-xs);
       min-width: 0;
       margin: 0;
       padding: 0;
@@ -234,7 +235,7 @@ function isPdfFile(file: File): boolean {
 
     .input {
       width: 100%;
-      min-height: 40px;
+      min-height: 44px;
       padding: var(--space-xs) var(--space-sm);
       font: inherit;
       font-size: var(--font-size-field);
@@ -269,18 +270,31 @@ function isPdfFile(file: File): boolean {
     }
 
     .choice {
+      accent-color: var(--text);
       display: inline-flex;
       align-items: center;
       gap: var(--space-xs);
       min-height: 32px;
     }
 
+    .input.file {
+      padding-block: 9px;
+    }
+
+    /* The page's one action: filled with ink, unlike the borderless icon controls. */
     .submit {
       align-self: flex-start;
-      min-height: 40px;
+      min-height: 44px;
+      margin-top: var(--space-xs);
       padding-inline: var(--space-xl);
       font: inherit;
       font-weight: var(--font-weight-strong);
+      background-color: var(--text);
+      color: var(--bg);
+    }
+
+    .submit:hover:not(:disabled) {
+      background-color: var(--text-muted);
     }
   `,
 })

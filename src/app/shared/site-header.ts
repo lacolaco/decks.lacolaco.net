@@ -158,8 +158,17 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     </header>
   `,
   styles: `
+    /* Stays on screen over a long list, so the search and the way home are always one tap away. */
+    :host {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: block;
+    }
+
     .site-header {
-      padding-block: 1.125rem;
+      background-color: var(--bg);
+      border-bottom: 1px solid var(--border);
     }
 
     .header-row {
@@ -169,33 +178,35 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
       align-items: center;
       justify-content: space-between;
       gap: var(--space-md);
+      height: var(--header-height);
     }
 
     .site-title {
       margin: 0;
+      font-family: var(--font-mono);
       font-size: var(--font-size-base);
       font-weight: var(--font-weight-strong);
-      letter-spacing: -0.01em;
-      line-height: 1.4;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      white-space: nowrap;
     }
 
     .site-title-link {
       display: inline-block;
+      padding-block: var(--space-xs);
       text-decoration: none;
       border-radius: var(--radius-sm);
     }
 
     .site-title-link:hover {
       text-decoration: underline;
-      text-underline-offset: 4px;
     }
 
     .header-actions {
       display: flex;
       align-items: center;
       gap: var(--space-2xs);
-      /* Taller than the title row; the negative margin keeps the header at its height without the actions. */
-      margin-block: -8px;
+      /* The icons' own padding would push them in from the page edge; the margin lines the glyphs up with it. */
       margin-right: -8px;
     }
 
@@ -213,9 +224,14 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     }
 
     @media (max-width: 640px) {
-      /* The page's expanded action covers the row; what it covers leaves the tab order and the accessibility tree. */
-      .page-action-expanded :is(.site-title, .header-action, .theme-menu) {
+      /* The page's expanded action covers the row; the controls it covers leave the tab order and the accessibility tree. */
+      .page-action-expanded :is(.header-action, .theme-menu) {
         visibility: hidden;
+      }
+
+      /* Only the list page expands an action, where the title is its h1: it stays the page's heading, unseen. */
+      .page-action-expanded .site-title {
+        opacity: 0;
       }
     }
 
@@ -226,16 +242,17 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
 
     .theme-options {
       position: absolute;
-      top: calc(100% + 8px);
+      top: calc(100% + 6px);
       right: 0;
       z-index: 1;
-      min-width: 9rem;
+      min-width: 10rem;
       margin: 0;
       padding: 4px;
       list-style: none;
       border: 1px solid var(--border-control);
       border-radius: var(--radius-md);
       background-color: var(--surface);
+      box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.25);
       transform-origin: top right;
       animation: theme-options-in 120ms ease-out;
     }
@@ -256,9 +273,10 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     .theme-option {
       display: flex;
       align-items: center;
-      gap: var(--space-xs);
+      gap: var(--space-sm);
       width: 100%;
-      padding: 6px 8px;
+      min-height: var(--control-size);
+      padding: 0 10px;
       border: 0;
       border-radius: var(--radius-sm);
       background: none;
