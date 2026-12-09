@@ -324,9 +324,10 @@ const journeys = {
     const thumbnails = [
       ...new Set(
         // Only the cards' images: the header also holds an image (the profile icon).
-        [...(home.body ?? '').matchAll(/<img[^>]+class="thumbnail-image"[^>]+src="([^"]+)"/g)].map(
-          (match) => match[1],
-        ),
+        (home.body ?? '')
+          .match(/<img\b[^>]*>/g)
+          ?.filter((tag) => /\bclass="[^"]*\bthumbnail-image\b/.test(tag))
+          .map((tag) => tag.match(/\bsrc="([^"]+)"/)?.[1]),
       ),
     ];
     check('every card has a thumbnail', thumbnails.length === links.length, {
