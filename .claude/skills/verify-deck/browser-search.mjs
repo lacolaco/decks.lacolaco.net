@@ -165,9 +165,13 @@ try {
     { stops },
   );
   check(
-    'on a narrow screen the open field hides the site title, Feed and Theme',
+    'on a narrow screen the open field hides the site title (still the page heading), Feed and Theme',
     width > 640 ||
-      ((await page.getByRole('heading', { level: 1 }).count()) === 0 &&
+      ((await page.getByRole('heading', { level: 1 }).evaluate((title) => {
+        const box = title.getBoundingClientRect();
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return window.getComputedStyle(title).opacity === '0' && !title.contains(top);
+      })) &&
         (await page.getByRole('link', { name: 'Feed' }).count()) === 0 &&
         (await page.getByRole('button', { name: 'Theme' }).count()) === 0),
     { feed: await page.getByRole('link', { name: 'Feed' }).count() },

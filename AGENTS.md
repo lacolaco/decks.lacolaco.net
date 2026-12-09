@@ -59,9 +59,10 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 
 ## Styling
 
-- Design tokens live in `:root` of `src/styles.css`: colors, `--space-*`, `--font-size-*`, `--font-weight-strong`, `--radius-*`, `--transition-*`, and the shared sizes (`--control-size`, `--icon-size`, `--page-padding-block`, `--viewer-reserve`, `--font-size-field`). Use a token when one holds the value; add a token only for a value that two or more places share.
+- Design tokens live in `:root` of `src/styles.css`: colors, `--font-sans`, `--font-site-name` and `--font-system`, `--space-*`, `--font-size-*`, `--font-weight-strong`, `--radius-*`, `--transition-*`, and the shared sizes (`--control-size`, `--icon-size`, `--header-height`, `--page-padding-block`, `--viewer-reserve`, `--font-size-field`). Use a token when one holds the value; add a token only for a value that two or more places share.
 - An icon button or button-like link uses the global `.control` class (no border, filled on hover) and adds only its own size and, where needed, its transition.
-- Slides sit on the page background with a 1px `--border` outline and no card box; a deck's viewer is as wide as the window lets the whole slide and its controls show.
+- The palette is ink on paper with no accent hue; the slides bring the only colour. The site name is set in Inter and all other text in Outfit with IBM Plex Sans JP for Japanese; the font files are self-hosted from `@fontsource` packages, and each weight in use has its own import in `src/styles.css`.
+- Slides sit on the page background with a 1px `--slide-edge` hairline (a `box-shadow`) and no card box; a deck's viewer is as wide as the window lets the whole slide and its controls show.
 - Every movement stops under `prefers-reduced-motion: reduce`. Page navigation uses the router's view transitions; a deck's thumbnail and viewer share `view-transition-name: deck-media` (`src/app/shared/deck-transition.ts`).
 - A change that must not alter the look is proven with `.claude/skills/verify-deck/browser-styles.mjs` (see the `verify-deck` skill).
 

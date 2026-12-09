@@ -103,35 +103,50 @@ interface DeckCardView {
 
     .no-results {
       margin: 0;
-      color: var(--text-muted);
+      padding-block: var(--space-xl) 30vh;
+      font-size: 1.125rem;
     }
 
+    /* Three columns on a wide screen, two in between; each slide stays large enough to read its title. */
     .deck-grid {
       list-style: none;
       margin: 0;
       padding: 0;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-      gap: 2.25rem var(--space-xl);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 3rem 2.5rem;
+    }
+
+    @media (max-width: 1023px) {
+      .deck-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2.5rem 1.5rem;
+      }
     }
 
     .deck-card {
       display: block;
+      border-radius: var(--radius-sm);
       text-decoration: none;
       transition: transform var(--transition-press);
-    }
-
-    .deck-card:hover .card-title {
-      text-decoration: underline;
-      text-underline-offset: 3px;
     }
 
     .thumbnail-frame {
       position: relative;
       aspect-ratio: 16 / 9;
       background-color: var(--surface-subtle);
-      border: 1px solid var(--border);
+      /* A hairline drawn outside the image, so the slide keeps every pixel and the frame no layout box. */
+      box-shadow: 0 0 0 1px var(--slide-edge);
       overflow: hidden;
+      transition: box-shadow var(--transition-fast);
+    }
+
+    .deck-card:hover .thumbnail-frame {
+      box-shadow: 0 0 0 1px var(--text);
+    }
+
+    .deck-card:hover .card-title {
+      text-decoration: underline;
     }
 
     .thumbnail-image {
@@ -144,22 +159,52 @@ interface DeckCardView {
     .card-body {
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      padding-top: var(--space-xs);
+      gap: var(--space-2xs);
+      padding-top: var(--space-sm);
     }
 
     .card-title {
       margin: 0;
-      font-size: var(--font-size-md);
-      font-weight: var(--font-weight-strong);
-      line-height: 1.45;
+      font-size: var(--font-size-base);
+      font-weight: 700;
+      line-height: 1.5;
+      /* Proportional kana and punctuation, so a Japanese title sets as tightly as the Latin words in it. */
+      font-feature-settings: 'palt';
+      text-wrap: pretty;
+      /* Breaks a Japanese title between phrases, never inside a word. */
+      word-break: auto-phrase;
     }
 
     .card-date {
-      flex-shrink: 0;
+      font-family: var(--font-sans);
       font-size: var(--font-size-xs);
+      line-height: 1.4;
       color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
+    }
+
+    /* A phone lists the decks: the thumbnail beside its caption shows several decks per screen
+       instead of one slide and a half. */
+    @media (max-width: 599px) {
+      .deck-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-lg);
+      }
+
+      .deck-card {
+        display: grid;
+        grid-template-columns: 44% minmax(0, 1fr);
+        align-items: start;
+        gap: var(--space-sm);
+      }
+
+      .card-body {
+        padding-top: 0;
+      }
+
+      .card-title {
+        font-size: 0.9375rem;
+        line-height: 1.45;
+      }
     }
 
     @media (prefers-reduced-motion: no-preference) {
@@ -169,7 +214,8 @@ interface DeckCardView {
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .deck-card {
+      .deck-card,
+      .thumbnail-frame {
         transition: none;
       }
     }

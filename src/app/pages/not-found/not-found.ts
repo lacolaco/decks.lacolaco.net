@@ -22,11 +22,11 @@ import { SiteHeader } from '../../shared/site-header';
   styles: `
     .main {
       flex: 1;
-      padding-block: var(--page-padding-block);
+      padding-block: clamp(3rem, 12vh, 8rem);
     }
 
     .heading {
-      margin: 0 0 var(--space-sm);
+      margin: 0 0 var(--space-md);
       font-size: var(--font-size-title);
       font-weight: var(--font-weight-strong);
       line-height: 1.35;
@@ -34,6 +34,10 @@ import { SiteHeader } from '../../shared/site-header';
 
     .back {
       margin: 0;
+    }
+
+    .back a:hover {
+      text-decoration-thickness: 2px;
     }
   `,
 })

@@ -66,29 +66,24 @@ import { PdfViewer } from './pdf-viewer';
   styles: `
     .main {
       flex: 1;
-      padding-block: clamp(1.25rem, 3vw, 2.25rem);
-    }
-
-    .main {
-      padding-top: 0;
+      padding-block: var(--space-lg) var(--page-padding-block);
     }
 
     /* As wide as the slide can be while the whole slide and its controls stay inside the window. */
     .deck-article {
       display: flex;
       flex-direction: column;
-      gap: var(--space-lg);
       width: min(100%, max(20rem, calc((100dvh - var(--viewer-reserve)) * 16 / 9)));
     }
 
     .deck-header,
     .deck-description,
     .deck-links {
-      max-width: 44rem;
+      max-width: 46rem;
     }
 
     .viewer-frame {
-      border: 1px solid var(--border);
+      box-shadow: 0 0 0 1px var(--slide-edge);
       overflow: hidden;
       /* Same name as the deck's thumbnail on the list (DECK_MEDIA_TRANSITION_NAME). */
       view-transition-name: deck-media;
@@ -114,33 +109,44 @@ import { PdfViewer } from './pdf-viewer';
     .deck-header {
       display: flex;
       flex-direction: column;
-      gap: var(--space-2xs);
+      gap: var(--space-xs);
+      margin-top: var(--space-xl);
     }
 
     .deck-title {
       margin: 0;
       font-size: var(--font-size-title);
-      font-weight: var(--font-weight-strong);
+      font-weight: 500;
       line-height: 1.35;
-      letter-spacing: -0.015em;
+      letter-spacing: -0.01em;
+      font-feature-settings: 'palt';
+      text-wrap: balance;
+      /* Breaks a Japanese title between phrases, never inside a word. */
+      word-break: auto-phrase;
+    }
+
+    .deck-date {
+      font-family: var(--font-sans);
+      font-size: var(--font-size-sm);
+      color: var(--text-muted);
     }
 
     .deck-description {
-      margin: 0;
+      margin: var(--space-lg) 0 0;
       white-space: pre-line;
       overflow-wrap: anywhere;
-      line-height: 1.7;
+      line-height: 1.8;
     }
 
     .deck-links {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-xs);
+      margin-top: var(--space-xl);
+      padding-top: var(--space-lg);
+      border-top: 1px solid var(--border);
     }
 
     .deck-links-heading {
-      margin: 0;
-      font-size: var(--font-size-base);
+      margin: 0 0 var(--space-xs);
+      font-size: var(--font-size-sm);
       font-weight: var(--font-weight-strong);
     }
 
@@ -148,18 +154,26 @@ import { PdfViewer } from './pdf-viewer';
       margin: 0;
       padding-left: var(--space-lg);
       overflow-wrap: anywhere;
+      line-height: 1.9;
+    }
+
+    .deck-links-list a:hover {
+      text-decoration-thickness: 2px;
     }
 
     @media (max-width: 640px) {
+      .main {
+        padding-top: 0;
+      }
+
+      /* Edge to edge on a phone: every pixel of the narrow screen goes to the slide. */
       .viewer-frame {
         margin-inline: calc(-1 * var(--page-padding));
       }
-    }
 
-    .deck-date {
-      font-size: var(--font-size-sm);
-      color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
+      .deck-header {
+        margin-top: var(--space-lg);
+      }
     }
   `,
 })

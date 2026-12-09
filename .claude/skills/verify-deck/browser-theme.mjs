@@ -14,7 +14,7 @@ const base = (
   baseOption ?? JSON.parse(readFileSync(join(root, '.verify/instance.json'), 'utf8')).url
 ).replace(/\/$/, '');
 
-const DARK_BG = 'rgb(18, 18, 18)';
+const DARK_BG = 'rgb(18, 19, 20)';
 const LIGHT_BG = 'rgb(255, 255, 255)';
 
 const checks = [];
