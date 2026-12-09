@@ -99,3 +99,17 @@ describe('SiteHeader theme menu', () => {
     }
   });
 });
+
+describe('SiteHeader profile link', () => {
+  it('ends the header actions with the profile icon linking to lacolaco.net in a new tab', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(SiteHeader);
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const last = host.querySelector('.header-actions')?.lastElementChild;
+    expect(last?.getAttribute('href')).toBe('https://lacolaco.net');
+    expect(last?.getAttribute('target')).toBe('_blank');
+    expect(last?.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(last?.querySelector('img')?.getAttribute('alt')).toBe('Profile');
+  });
+});
