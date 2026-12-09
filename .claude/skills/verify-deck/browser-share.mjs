@@ -158,7 +158,11 @@ const pageIndicator = async (page) => (await page.locator('.page-indicator').tex
 try {
   const { context: listContext, page: listPage } = await open(1280, 800, false);
   await listPage.goto(`${base}/`);
-  const slidesPath = await listPage.locator('a.deck-card').first().getAttribute('href');
+  // A Google Slides deck is a card without a PDF thumbnail; the first card may be a PDF deck.
+  const slidesPath = await listPage
+    .locator('a.deck-card:not(:has(img[src^="/pdf/"]))')
+    .first()
+    .getAttribute('href');
   const pdfPath = await listPage
     .locator('a.deck-card:has(img[src^="/pdf/"])')
     .first()
