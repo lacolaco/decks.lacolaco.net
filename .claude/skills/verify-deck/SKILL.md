@@ -67,10 +67,11 @@ node .claude/skills/verify-deck/browser-theme.mjs --base https://decks.lacolaco.
 
 Exit 0 only when every check passed; evidence goes to `.verify/evidence/<stamp>-browser-theme.json`.
 
-Share button (stubbed `navigator.share`, glyph alignment to the viewer edge, unchanged layout, click payload, keys; needs Google Chrome; local instances only):
+Share button (server render without it; with a stubbed `navigator.share` the click payload, without it the menu of share targets: links, every way to close it, keys, menu edge and overflow; glyph alignment to the viewer edge and unchanged layout in both; needs Google Chrome; local instances only):
 
 ```sh
 node .claude/skills/verify-deck/browser-share.mjs
+node .claude/skills/verify-deck/browser-share.mjs --shots <dir>   # also saves the open menu at 1280 and 375, light and dark
 ```
 
 Exit 0 only when every check passed; evidence goes to `.verify/evidence/<stamp>-browser-share.json`.

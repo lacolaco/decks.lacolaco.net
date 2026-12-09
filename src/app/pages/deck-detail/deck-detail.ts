@@ -117,11 +117,14 @@ import { ShareButton } from './share-button';
 
     /* Out of the flow, so showing the button after hydration moves nothing. Its box reaches past the viewer's right
        edge by the button's padding and the icon's own blank margin (3 of its 24 units), which puts the drawn stroke
-       on that edge; the title stops short of the box. */
+       on that edge; the title stops short of the box. The share menu reads the overhang to keep its edge on the viewer's. */
     .share-edge {
+      --share-overhang: calc(
+        (var(--control-size) - var(--icon-size)) / 2 + var(--icon-size) * 3 / 24
+      );
       position: absolute;
       top: calc((1.35 * var(--font-size-title) - var(--control-size)) / 2);
-      right: calc((var(--icon-size) - var(--control-size)) / 2 - var(--icon-size) * 3 / 24);
+      right: calc(-1 * var(--share-overhang));
     }
 
     .deck-title {
