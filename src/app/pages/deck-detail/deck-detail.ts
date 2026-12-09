@@ -10,10 +10,11 @@ import { DECKS } from '../../decks';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { PdfViewer } from './pdf-viewer';
+import { ShareButton } from './share-button';
 
 @Component({
   selector: 'deck-detail',
-  imports: [SiteFooter, SiteHeader, PdfViewer],
+  imports: [SiteFooter, SiteHeader, PdfViewer, ShareButton],
   template: `
     <div class="page-shell">
       <deck-site-header />
@@ -37,6 +38,7 @@ import { PdfViewer } from './pdf-viewer';
               </div>
               <header class="deck-header">
                 <h1 class="deck-title">{{ current.title }}</h1>
+                <deck-share-button class="share-edge" [title]="current.title" />
                 <time class="deck-date" [attr.datetime]="publishedDate()">
                   {{ publishedDate() }}
                 </time>
@@ -76,7 +78,6 @@ import { PdfViewer } from './pdf-viewer';
       width: min(100%, max(20rem, calc((100dvh - var(--viewer-reserve)) * 16 / 9)));
     }
 
-    .deck-header,
     .deck-description,
     .deck-links {
       max-width: 46rem;
@@ -107,13 +108,24 @@ import { PdfViewer } from './pdf-viewer';
     }
 
     .deck-header {
+      position: relative;
       display: flex;
       flex-direction: column;
       gap: var(--space-xs);
       margin-top: var(--space-xl);
     }
 
+    /* Out of the flow, so showing the button after hydration moves nothing. Its box reaches past the viewer's right
+       edge by the button's padding and the icon's own blank margin (3 of its 24 units), which puts the drawn stroke
+       on that edge; the title stops short of the box. */
+    .share-edge {
+      position: absolute;
+      top: calc((1.35 * var(--font-size-title) - var(--control-size)) / 2);
+      right: calc((var(--icon-size) - var(--control-size)) / 2 - var(--icon-size) * 3 / 24);
+    }
+
     .deck-title {
+      max-width: min(46rem, calc(100% - var(--control-size)));
       margin: 0;
       font-size: var(--font-size-title);
       font-weight: 500;
