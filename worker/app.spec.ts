@@ -43,7 +43,10 @@ function createEnv(files: Record<string, FakeObject> = {}) {
   const DB = {
     prepare(sql: string) {
       queries.push(sql);
-      return { run: () => Promise.resolve({ results: ROWS }) };
+      return {
+        run: () => Promise.resolve({ results: ROWS }),
+        bind: () => ({ run: () => Promise.resolve({}) }),
+      };
     },
   } as unknown as D1Database;
   // R2 answers the conditional and range options itself; the fake reads `If-None-Match` and `Range` to mimic it.
@@ -612,18 +615,23 @@ describe('worker admin routes', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(['/admin', '/admin/', '/admin/api/decks', '/admin/api/cache/purge', '/admin/anything'])(
-    'answers %s with 403 and no rendering when there is no token',
-    async (path) => {
-      const { env, queries } = createEnv();
-      const { render, calls } = createRender();
-      const response = await createWorker(render).fetch(admin(path), env, ctx);
-      expect(response.status).toBe(403);
-      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
-      expect(calls).toEqual([]);
-      expect(queries).toEqual([]);
-    },
-  );
+  it.each([
+    '/admin',
+    '/admin/',
+    '/admin/decks/mh6w7ey1',
+    '/admin/api/decks',
+    `/admin/api/decks/${FIXTURE_DECKS[0].id}`,
+    '/admin/api/cache/purge',
+    '/admin/anything',
+  ])('answers %s with 403 and no rendering when there is no token', async (path) => {
+    const { env, queries } = createEnv();
+    const { render, calls } = createRender();
+    const response = await createWorker(render).fetch(admin(path), env, ctx);
+    expect(response.status).toBe(403);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(calls).toEqual([]);
+    expect(queries).toEqual([]);
+  });
 
   it.each([
     ['a token for another application', { aud: ['other'] }],
@@ -689,6 +697,39 @@ describe('worker admin routes', () => {
     },
   );
 
+  it('renders the edit page for a known urlId and valid token, without caching and with noindex', async () => {
+    const { env } = createEnv();
+    const { render, calls } = createRender();
+    const response = await createWorker(render).fetch(
+      admin('/admin/decks/mh6w7ey1', { 'Cf-Access-Jwt-Assertion': await token() }),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('rendered /admin/decks/mh6w7ey1');
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
+    expect(response.headers.get('ETag')).toBeNull();
+    expect(response.headers.get('Server-Timing')).toBeNull();
+    expect(calls).toEqual([
+      { url: 'https://deck.example/admin/decks/mh6w7ey1', method: 'GET', decks: 1 },
+    ]);
+  });
+
+  it('answers 404 for an unknown urlId under /admin/decks, never stored', async () => {
+    const { env } = createEnv();
+    const { render, calls } = createRender();
+    const response = await createWorker(render).fetch(
+      admin('/admin/decks/zzzzzzzz', { 'Cf-Access-Jwt-Assertion': await token() }),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(404);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(response.headers.get('Cache-Tag')).toBeNull();
+    expect(calls).toEqual([{ url: 'https://deck.example/404', method: 'GET', decks: 1 }]);
+  });
+
   it('answers 404 for another path under /admin, never stored', async () => {
     const { env } = createEnv();
     const response = await createWorker(createRender().render).fetch(
@@ -699,6 +740,61 @@ describe('worker admin routes', () => {
     expect(response.status).toBe(404);
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(response.headers.get('Cache-Tag')).toBeNull();
+  });
+
+  it('hands a valid PUT to the update API and purges the decks tag', async () => {
+    const { env } = createEnv();
+    const purge = vi.fn(() => Promise.resolve({ success: true, errors: [] }));
+    const response = await createWorker(createRender().render).fetch(
+      request(`/admin/api/decks/${FIXTURE_DECKS[0].id}`, {
+        method: 'PUT',
+        headers: {
+          'Cf-Access-Jwt-Assertion': await token(),
+          Origin: 'https://deck.example',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: 'Updated title',
+          publishedDate: '2026-09-12',
+          description: '',
+          links: [],
+        }),
+      }),
+      env,
+      { ...ctx, cache: { purge, invalidate: purge } },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      id: FIXTURE_DECKS[0].id,
+      path: DECK_PATH,
+      cachePurged: true,
+    });
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(response.headers.get('Server-Timing')).toBeNull();
+    expect(purge.mock.calls).toEqual([[{ tags: ['decks'] }]]);
+  });
+
+  it('answers 404 when updating an unknown deck id', async () => {
+    const { env } = createEnv();
+    const response = await createWorker(createRender().render).fetch(
+      request('/admin/api/decks/01M28FQ3C0TXES7SP9ZZZZZZZZ', {
+        method: 'PUT',
+        headers: {
+          'Cf-Access-Jwt-Assertion': await token(),
+          Origin: 'https://deck.example',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: 'Updated title',
+          publishedDate: '2026-09-12',
+          description: '',
+          links: [],
+        }),
+      }),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(404);
   });
 
   it('hands a valid POST to the registration API', async () => {

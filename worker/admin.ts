@@ -5,6 +5,7 @@ import {
   getDeckUrlId,
   validateDecks,
   type Deck,
+  type DeckLink,
   type DeckSource,
 } from '../src/data/deck';
 import {
@@ -17,8 +18,11 @@ import {
   pdfFileName,
   pdfSizeError,
   publishedAtOfDate,
+  validateEditFields,
   validateEntryFields,
   DECK_SOURCE_KINDS,
+  type DeckEditField,
+  type DeckEditFields,
   type DeckEntryField,
   type DeckSourceKind,
 } from '../src/data/deck-entry';
@@ -43,6 +47,7 @@ type Fetcher = (url: string | URL, init?: RequestInit) => Promise<Response>;
 
 // The fields of a request are a few hundred bytes next to the files.
 const MAX_REQUEST_BYTES = MAX_PDF_BYTES + MAX_THUMBNAIL_BYTES + 64 * 1024;
+const MAX_EDIT_REQUEST_BYTES = 64 * 1024;
 const OUTBOUND_TIMEOUT_MS = 10_000;
 
 /** A failure the form can show: the field it belongs to, and why. */
@@ -56,8 +61,6 @@ class EntryError extends Error {
   }
 }
 
-type FieldErrors = { field: DeckEntryField; message: string }[];
-
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -65,8 +68,21 @@ function json(body: unknown, status: number): Response {
   });
 }
 
-function failure(errors: FieldErrors, status: number): Response {
+function failure(errors: readonly { field: string; message: string }[], status: number): Response {
   return json({ errors }, status);
+}
+
+async function purgeAndRespond(
+  deck: Deck,
+  status: number,
+  purgeCache: CachePurger,
+): Promise<Response> {
+  // The deck is saved whatever the purge reports; the form tells the owner when the public pages may still show the old list.
+  const purge = await purgeCache([DECKS_CACHE_TAG]);
+  if (!purge.success) {
+    console.error('Purging the cached pages after saving a deck failed', purge.errors);
+  }
+  return json({ id: deck.id, path: getDeckPath(deck), cachePurged: purge.success }, status);
 }
 
 /** Reads the whole body, or `null` once it exceeds `maxBytes`, without reading the rest. */
@@ -300,12 +316,138 @@ export async function registerDeck(
     console.error('Registering a deck failed', error);
     return failure([{ field: 'form', message: 'The deck could not be saved. Try again.' }], 500);
   }
-  // The deck is saved whatever the purge reports; the form tells the owner when the public pages may still show the old list.
-  const purge = await deps.purgeCache([DECKS_CACHE_TAG]);
-  if (!purge.success) {
-    console.error('Purging the cached pages after a registration failed', purge.errors);
+  return purgeAndRespond(saved, 201, deps.purgeCache);
+}
+
+/** Updates a deck's editable metadata (`title`, `publishedDate`, `description`, `links`) from a JSON PUT request. */
+export async function updateDeck(
+  request: Request,
+  env: Pick<AdminEnv, 'DB'>,
+  origin: string,
+  id: string,
+  deps: Pick<AdminDeps, 'purgeCache'>,
+): Promise<Response> {
+  if (request.method !== 'PUT') {
+    return new Response(null, { status: 405, headers: { ...SECURITY_HEADERS, Allow: 'PUT' } });
   }
-  return json({ id: saved.id, path: getDeckPath(saved), cachePurged: purge.success }, 201);
+  if (request.headers.get('Origin') !== origin) {
+    return new Response(null, { status: 403, headers: SECURITY_HEADERS });
+  }
+  const contentType = request.headers.get('Content-Type') ?? '';
+  if (!contentType.toLowerCase().startsWith('application/json')) {
+    return failure([{ field: 'form', message: 'Send the update as JSON.' }], 400);
+  }
+  const lengthHeader = request.headers.get('Content-Length');
+  if (lengthHeader !== null) {
+    const length = Number(lengthHeader);
+    if (!Number.isFinite(length) || length > MAX_EDIT_REQUEST_BYTES) {
+      return failure([{ field: 'form', message: 'The request is too large.' }], 413);
+    }
+  }
+  const body = await readBytes(request.body, MAX_EDIT_REQUEST_BYTES);
+  if (body === null) {
+    return failure([{ field: 'form', message: 'The request is too large.' }], 413);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    return failure([{ field: 'form', message: 'The request body must be valid JSON.' }], 400);
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return failure([{ field: 'form', message: 'Send a JSON object.' }], 400);
+  }
+  const raw = parsed as {
+    title?: unknown;
+    publishedDate?: unknown;
+    description?: unknown;
+    links?: unknown;
+  };
+
+  const decks = await loadDecks(env.DB);
+  const existing = decks.find((entry) => entry.id === id);
+  if (!existing) {
+    return failure([{ field: 'form', message: 'Deck not found.' }], 404);
+  }
+
+  if (
+    raw.description !== undefined &&
+    raw.description !== null &&
+    typeof raw.description !== 'string'
+  ) {
+    return failure([{ field: 'description', message: 'Description must be text.' }], 400);
+  }
+  if (raw.links !== undefined && raw.links !== null && !Array.isArray(raw.links)) {
+    return failure([{ field: 'links', message: 'Links must be a list.' }], 400);
+  }
+  const rawLinks: unknown[] = Array.isArray(raw.links) ? raw.links : [];
+  const links: DeckLink[] = [];
+  for (const [index, item] of rawLinks.entries()) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+      return failure(
+        [
+          {
+            field: `links.${index}.title` as DeckEditField,
+            message: 'Each link must have a title and URL.',
+          },
+        ],
+        400,
+      );
+    }
+    const entry = item as { title?: unknown; url?: unknown };
+    links.push({
+      title: typeof entry.title === 'string' ? entry.title.trim() : '',
+      url: typeof entry.url === 'string' ? entry.url.trim() : '',
+    });
+  }
+
+  const fields: DeckEditFields = {
+    title: typeof raw.title === 'string' ? raw.title.trim() : '',
+    publishedDate: typeof raw.publishedDate === 'string' ? raw.publishedDate : '',
+    description: typeof raw.description === 'string' ? raw.description.trim() : '',
+    links,
+  };
+  const errors = validateEditFields(fields);
+  if (errors.length > 0) {
+    return failure(errors, 400);
+  }
+
+  const publishedAt = publishedAtOfDate(fields.publishedDate);
+  if (publishedAt === null) {
+    throw new Error('A validated date has a published time.');
+  }
+  const updated: Deck = {
+    id: existing.id,
+    slug: existing.slug,
+    title: fields.title,
+    publishedAt,
+    source: existing.source,
+    ...(fields.description.length > 0 ? { description: fields.description } : {}),
+    ...(fields.links.length > 0 ? { links: [...fields.links] } : {}),
+  };
+  const invalid = validateDecks(decks.map((entry) => (entry.id === id ? updated : entry)));
+  if (invalid.length > 0) {
+    return failure([{ field: 'form', message: invalid.join(' ') }], 400);
+  }
+
+  try {
+    await env.DB.prepare(
+      'UPDATE decks SET title = ?, published_at = ?, description = ?, links = ? WHERE id = ?',
+    )
+      .bind(
+        updated.title,
+        updated.publishedAt,
+        updated.description ?? null,
+        updated.links ? JSON.stringify(updated.links) : null,
+        updated.id,
+      )
+      .run();
+  } catch (error) {
+    console.error('Updating a deck failed', error);
+    return failure([{ field: 'form', message: 'The deck could not be saved. Try again.' }], 500);
+  }
+
+  return purgeAndRespond(updated, 200, deps.purgeCache);
 }
 
 /** Purges every cached response built from the decks, for a change made outside the form, such as a row removed in D1. */

@@ -38,12 +38,13 @@ describe('site events', () => {
     ]);
   });
 
-  it('does not report the registration screen', async () => {
+  it('does not report the admin screens', async () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([{ path: '**', component: Page }]), providePageViewEvents()],
     });
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/admin');
+    await router.navigateByUrl('/admin/decks/mh6w7ey1');
     expect(sendBeacon).not.toHaveBeenCalled();
   });
 });

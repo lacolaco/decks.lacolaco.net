@@ -37,8 +37,8 @@ export function providePageViewEvents(): EnvironmentProviders {
       }
       // A navigation that changes only the query or the fragment stays on the same page.
       const path = event.urlAfterRedirects.split(/[?#]/)[0];
-      // The registration screen is the owner's, not a visit to report.
-      if (path === ADMIN_PATH) {
+      // The admin screens are the owner's, not visits to report.
+      if (path === ADMIN_PATH || path.startsWith(`${ADMIN_PATH}/`)) {
         return;
       }
       if (path !== reported) {

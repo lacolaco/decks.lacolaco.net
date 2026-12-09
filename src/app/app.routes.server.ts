@@ -12,6 +12,10 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Server,
   },
   {
+    path: 'admin/decks/:urlId',
+    renderMode: RenderMode.Server,
+  },
+  {
     path: '404',
     renderMode: RenderMode.Server,
   },

@@ -289,4 +289,24 @@ describe('app routes not found', () => {
     expect(robots()).toEqual([]);
     expect((fixture.nativeElement as HTMLElement).querySelector('.deck-card')).not.toBeNull();
   });
+
+  it('routes /admin/decks/:urlId to Edit deck for a known urlId and 404 for an unknown urlId', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), { provide: DECKS, useValue: FIXTURE_DECKS }],
+    });
+    const router = TestBed.inject(Router);
+    const doc = TestBed.inject(DOCUMENT);
+    const fixture = TestBed.createComponent(App);
+
+    await router.navigateByUrl('/admin/decks/mh6w7ey1');
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('h1')?.textContent.trim()).toBe('Edit deck');
+    expect(doc.title).toBe('Edit deck');
+
+    await router.navigateByUrl('/admin/decks/zzzzzzzz');
+    await fixture.whenStable();
+    expect(element.querySelector('h1')?.textContent).toBe('Page not found');
+    expect(doc.title).toBe('Page not found');
+  });
 });

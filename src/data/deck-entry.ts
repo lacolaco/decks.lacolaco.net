@@ -1,11 +1,27 @@
-import { getDeckUrlId, isValidPublishedAt, isValidSlug, type Deck, type DeckSource } from './deck';
+import {
+  getDeckUrlId,
+  isValidPublishedAt,
+  isValidSlug,
+  type Deck,
+  type DeckLink,
+  type DeckSource,
+} from './deck';
 
 /** Where the registration screen lives, the API it submits to, and the API that purges the cached pages. All sit behind Cloudflare Access. */
 export const ADMIN_PATH = '/admin';
+export const ADMIN_DECKS_PATH = '/admin/decks';
 export const ADMIN_DECKS_API_PATH = '/admin/api/decks';
 export const ADMIN_CACHE_PURGE_API_PATH = '/admin/api/cache/purge';
 /** Answers `{ signedIn }` from behind Cloudflare Access, so a page asks it whether the visitor is signed in. */
 export const ADMIN_SESSION_API_PATH = '/admin/api/session';
+
+export function getAdminDeckEditPath(deckOrId: Pick<Deck, 'id'> | string): string {
+  return `${ADMIN_DECKS_PATH}/${getDeckUrlId(deckOrId)}`;
+}
+
+export function adminDeckApiPath(id: string): string {
+  return `${ADMIN_DECKS_API_PATH}/${id}`;
+}
 
 export const DECK_SOURCE_KINDS = ['google-slides', 'pdf'] as const;
 export type DeckSourceKind = (typeof DECK_SOURCE_KINDS)[number];
@@ -20,6 +36,29 @@ export interface DeckEntryFields {
   publishedDate: string;
   kind: DeckSourceKind;
   slidesUrl: string;
+}
+
+/** The fields of the deck edit form, and the names the update API reports an error under. */
+export type DeckEditField =
+  | 'title'
+  | 'publishedDate'
+  | 'description'
+  | 'links'
+  | `links.${number}.title`
+  | `links.${number}.url`
+  | 'form';
+
+export interface DeckEditFields {
+  title: string;
+  /** `YYYY-MM-DD`, a day in Japan Standard Time. */
+  publishedDate: string;
+  description: string;
+  links: readonly DeckLink[];
+}
+
+export interface DeckEditError {
+  field: DeckEditField;
+  message: string;
 }
 
 export const MAX_TITLE_LENGTH = 200;
@@ -135,6 +174,48 @@ export function validateEntryFields(
   for (const [field, message] of checks) {
     if (message !== undefined) {
       errors[field] = message;
+    }
+  }
+  return errors;
+}
+
+export function linkTitleError(title: string): string | undefined {
+  return title.trim().length === 0 ? 'Enter a link title.' : undefined;
+}
+
+export function linkUrlError(url: string): string | undefined {
+  const trimmed = url.trim();
+  if (trimmed.length === 0) {
+    return 'Enter a URL.';
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return 'Enter an https:// URL such as https://example.com.';
+  }
+  return parsed.protocol === 'https:' ? undefined : 'Use an https:// URL.';
+}
+
+/** Every invalid field of an edit form submission, in field order. */
+export function validateEditFields(fields: DeckEditFields): DeckEditError[] {
+  const errors: DeckEditError[] = [];
+  const title = titleError(fields.title);
+  if (title !== undefined) {
+    errors.push({ field: 'title', message: title });
+  }
+  const date = publishedDateError(fields.publishedDate);
+  if (date !== undefined) {
+    errors.push({ field: 'publishedDate', message: date });
+  }
+  for (const [index, link] of fields.links.entries()) {
+    const lTitle = linkTitleError(link.title);
+    if (lTitle !== undefined) {
+      errors.push({ field: `links.${index}.title`, message: lTitle });
+    }
+    const lUrl = linkUrlError(link.url);
+    if (lUrl !== undefined) {
+      errors.push({ field: `links.${index}.url`, message: lUrl });
     }
   }
   return errors;

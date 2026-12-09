@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { isValidUlid, validateDecks, type Deck } from './deck';
 import {
+  adminDeckApiPath,
   generateUlid,
   generateUniqueUlid,
+  getAdminDeckEditPath,
   isPdf,
   isPng,
+  linkTitleError,
+  linkUrlError,
   parseGoogleSlidesUrl,
   pdfFileName,
   pdfSizeError,
   publishedAtOfDate,
+  validateEditFields,
   validateEntryFields,
   MAX_PDF_BYTES,
 } from './deck-entry';
@@ -131,5 +136,46 @@ describe('ULID', () => {
     const deck: Deck = { ...FIXTURE_DECKS[0], id: '01M28FQ3C0ZZZZZZZZZZZZZZZZ' };
     const id = generateUniqueUlid(Date.parse('2026-09-12T00:00:00+09:00'), [deck]);
     expect(validateDecks([deck, { ...deck, id }])).toEqual([]);
+  });
+});
+
+describe('admin paths and edit validation', () => {
+  it('builds the edit page and API paths for a deck', () => {
+    expect(getAdminDeckEditPath(FIXTURE_DECKS[0])).toBe('/admin/decks/mh6w7ey1');
+    expect(adminDeckApiPath(FIXTURE_DECKS[0].id)).toBe(`/admin/api/decks/${FIXTURE_DECKS[0].id}`);
+  });
+
+  it('validates link titles and https URLs', () => {
+    expect(linkTitleError('Repository')).toBeUndefined();
+    expect(linkTitleError('   ')).toBeDefined();
+
+    expect(linkUrlError('https://example.com/a')).toBeUndefined();
+    expect(linkUrlError('')).toBeDefined();
+    expect(linkUrlError('http://example.com/a')).toBeDefined();
+    expect(linkUrlError('not a url')).toBeDefined();
+  });
+
+  it('reports every invalid field when editing a deck', () => {
+    expect(
+      validateEditFields({
+        title: 'Valid title',
+        publishedDate: '2026-09-12',
+        description: '',
+        links: [],
+      }),
+    ).toEqual([]);
+
+    const errors = validateEditFields({
+      title: ' ',
+      publishedDate: '2026-02-30',
+      description: '',
+      links: [{ title: ' ', url: 'http://example.com/' }],
+    });
+    expect(errors.map((e) => e.field)).toEqual([
+      'title',
+      'publishedDate',
+      'links.0.title',
+      'links.0.url',
+    ]);
   });
 });

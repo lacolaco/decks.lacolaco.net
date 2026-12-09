@@ -3,11 +3,12 @@ import {
   ADMIN_CACHE_PURGE_API_PATH,
   ADMIN_SESSION_API_PATH,
   ADMIN_DECKS_API_PATH,
+  ADMIN_DECKS_PATH,
   ADMIN_PATH,
 } from '../src/data/deck-entry';
 import { SITE_EVENTS_PATH, parseSiteEvent } from '../src/data/site-event';
 import { verifyAccessToken } from './access';
-import { purgeDecksCache, registerDeck, type AdminDeps } from './admin';
+import { purgeDecksCache, registerDeck, updateDeck, type AdminDeps } from './admin';
 import { applyCachePolicy, cacheClassOf, isAdminPath, runtimeCachePurger } from './cache-policy';
 import { loadDecks } from './decks';
 import { buildFeedXml } from './feed';
@@ -129,6 +130,20 @@ function xml(request: Request, body: string): Response {
   });
 }
 
+function isAdminPagePath(pathname: string, decks: readonly Deck[]): boolean {
+  if (pathname === ADMIN_PATH) {
+    return true;
+  }
+  const prefix = `${ADMIN_DECKS_PATH}/`;
+  if (!pathname.startsWith(prefix)) {
+    return false;
+  }
+  const urlId = pathname.slice(prefix.length);
+  return (
+    urlId.length > 0 && !urlId.includes('/') && decks.some((deck) => getDeckUrlId(deck) === urlId)
+  );
+}
+
 /** The admin screen and its API. Cloudflare Access is the first gate; the token it adds to the request is checked again here. */
 async function handleAdmin(
   request: Request,
@@ -152,13 +167,23 @@ async function handleAdmin(
   if (url.pathname === ADMIN_DECKS_API_PATH) {
     return registerDeck(request, env, url.origin, deps);
   }
+  if (url.pathname.startsWith(`${ADMIN_DECKS_API_PATH}/`)) {
+    const id = url.pathname.slice(ADMIN_DECKS_API_PATH.length + 1);
+    if (id && !id.includes('/')) {
+      return updateDeck(request, env, url.origin, id, deps);
+    }
+  }
   if (url.pathname === ADMIN_CACHE_PURGE_API_PATH) {
     return purgeDecksCache(request, url.origin, deps.purgeCache);
   }
-  if (url.pathname === ADMIN_PATH && (request.method === 'GET' || request.method === 'HEAD')) {
+  const decks = await loadDecks(env.DB);
+  if (
+    isAdminPagePath(url.pathname, decks) &&
+    (request.method === 'GET' || request.method === 'HEAD')
+  ) {
     const page = await renderPage(
       request.method === 'HEAD' ? new Request(request, { method: 'GET' }) : request,
-      { decks: await loadDecks(env.DB) },
+      { decks },
     );
     if (page) {
       // The admin page is never cached, so it carries no validator and is never answered with 304.
@@ -171,7 +196,7 @@ async function handleAdmin(
       return response;
     }
   }
-  return notFound(request, renderPage, await loadDecks(env.DB));
+  return notFound(request, renderPage, decks);
 }
 
 /** What the Worker reaches outside the request; tests replace it. */
