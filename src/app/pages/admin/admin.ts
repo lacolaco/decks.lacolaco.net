@@ -1,8 +1,8 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormField, form, submit, validate, type FieldTree } from '@angular/forms/signals';
-import { Meta } from '@angular/platform-browser';
 import {
+  ADMIN_PATH,
   DECK_SOURCE_KINDS,
   pdfSizeError,
   publishedDateError,
@@ -15,6 +15,7 @@ import {
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { DECK_REGISTRAR, type EntryFieldError, type RegisterRequest } from './admin-api';
+import { applyAdminNoindex, errorOf, invalid } from './form-helpers';
 import { PDF_THUMBNAILER } from './pdf-thumbnail';
 
 interface DeckFormModel {
@@ -33,10 +34,6 @@ const SOURCE_LABELS: Record<DeckSourceKind, string> = {
   'google-slides': 'Google Slides URL',
 };
 
-/** A validator's message as the error of the field, or no error. */
-const invalid = (message: string | undefined) =>
-  message === undefined ? undefined : { kind: 'invalid', message };
-
 function isPdfFile(file: File): boolean {
   return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
 }
@@ -49,6 +46,7 @@ function isPdfFile(file: File): boolean {
       <deck-site-header />
       <main class="main">
         <div class="container narrow">
+          <a class="back-link" [href]="adminPath">← Decks</a>
           <h1 class="heading">Add a deck</h1>
           <div class="notice" role="status">
             @if (created(); as deck) {
@@ -180,123 +178,7 @@ function isPdfFile(file: File): boolean {
       <deck-site-footer />
     </div>
   `,
-  styles: `
-    .main {
-      flex: 1;
-      padding-block: var(--page-padding-block);
-    }
-
-    /* Starts at the same left edge as every other page; only the line length is held back. */
-    .narrow > * {
-      max-width: 40rem;
-    }
-
-    .heading {
-      margin: 0 0 var(--space-xl);
-      font-size: var(--font-size-title);
-      font-weight: var(--font-weight-strong);
-      line-height: 1.35;
-    }
-
-    .notice {
-      margin-bottom: var(--space-md);
-      overflow-wrap: anywhere;
-    }
-
-    .notice:empty {
-      display: none;
-    }
-
-    .notice-detail {
-      margin: var(--space-2xs) 0 0;
-    }
-
-    .form {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-lg);
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-xs);
-      min-width: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-
-    .label {
-      padding: 0;
-      font-size: var(--font-size-sm);
-      font-weight: var(--font-weight-strong);
-    }
-
-    .input {
-      width: 100%;
-      min-height: 44px;
-      padding: var(--space-xs) var(--space-sm);
-      font: inherit;
-      font-size: var(--font-size-field);
-      color: var(--text);
-      background-color: var(--surface);
-      border: 1px solid var(--border-control);
-      border-radius: var(--radius-md);
-    }
-
-    .input[aria-invalid='true'] {
-      border-color: var(--error);
-    }
-
-    .hint,
-    .error {
-      margin: 0;
-      font-size: var(--font-size-xs);
-    }
-
-    .hint {
-      color: var(--text-muted);
-    }
-
-    .error {
-      color: var(--error);
-    }
-
-    .choices {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-xs) var(--space-xl);
-    }
-
-    .choice {
-      accent-color: var(--text);
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-xs);
-      min-height: 32px;
-    }
-
-    .input.file {
-      padding-block: 9px;
-    }
-
-    /* The page's one action: filled with ink, unlike the borderless icon controls. */
-    .submit {
-      align-self: flex-start;
-      min-height: 44px;
-      margin-top: var(--space-xs);
-      padding-inline: var(--space-xl);
-      font: inherit;
-      font-weight: var(--font-weight-strong);
-      background-color: var(--text);
-      color: var(--bg);
-    }
-
-    .submit:hover:not(:disabled) {
-      background-color: var(--text-muted);
-    }
-  `,
+  styleUrl: './admin-form.css',
 })
 export class Admin {
   private readonly registrar = inject(DECK_REGISTRAR);
@@ -304,6 +186,9 @@ export class Admin {
   private readonly origin = inject(DOCUMENT).location.origin;
   private readonly pdfInput = viewChild<ElementRef<HTMLInputElement>>('pdfInput');
 
+  // A full load, so the list shows the deck this screen just added.
+  protected readonly adminPath = ADMIN_PATH;
+  protected readonly errorOf = errorOf;
   protected readonly sourceKinds = DECK_SOURCE_KINDS;
   protected readonly sourceLabels = SOURCE_LABELS;
   protected readonly model = signal<DeckFormModel>(this.emptyModel());
@@ -330,20 +215,7 @@ export class Admin {
   protected readonly formError = signal<string | null>(null);
 
   constructor() {
-    const meta = inject(Meta);
-    // The screen is not for search engines: the Worker also sends `X-Robots-Tag`.
-    meta.updateTag({ name: 'robots', content: 'noindex' }, 'name="robots"');
-    inject(DestroyRef).onDestroy(() => {
-      meta.removeTag('name="robots"');
-    });
-  }
-
-  /** The message to show next to a field: its first error, once the field was touched or a submit was tried. */
-  protected errorOf<T>(field: FieldTree<T>): string | null {
-    const state = field();
-    return state.touched() && state.invalid()
-      ? (state.errors()[0].message ?? 'Invalid value.')
-      : null;
+    applyAdminNoindex();
   }
 
   protected onPdfChange(event: Event): void {

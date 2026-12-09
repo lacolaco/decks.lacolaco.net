@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FIXTURE_DECKS } from '../src/data/deck.fixture';
 import { MAX_PDF_BYTES } from '../src/data/deck-entry';
-import { purgeDecksCache, registerDeck, type AdminDeps, type AdminEnv } from './admin';
+import { purgeDecksCache, registerDeck, updateDeck, type AdminDeps, type AdminEnv } from './admin';
 import type { CachePurger } from './cache-policy';
 import type { DeckRow } from './decks';
 
@@ -22,15 +22,23 @@ const ROWS: DeckRow[] = [
   },
 ];
 
-function createEnv({ failInsert = false } = {}) {
+function createEnv({ failInsert = false, failUpdate = false } = {}) {
   const inserts: unknown[][] = [];
+  const updates: { sql: string; values: unknown[] }[] = [];
   const puts: { key: string; size: number; contentType: string | undefined }[] = [];
   const deletes: string[] = [];
   const DB = {
-    prepare: () => ({
+    prepare: (sql: string) => ({
       run: () => Promise.resolve({ results: ROWS }),
       bind: (...values: unknown[]) => ({
         run: () => {
+          if (sql.startsWith('UPDATE')) {
+            if (failUpdate) {
+              return Promise.reject(new Error('D1 is down'));
+            }
+            updates.push({ sql, values });
+            return Promise.resolve({});
+          }
           if (failInsert) {
             return Promise.reject(new Error('D1 is down'));
           }
@@ -54,7 +62,7 @@ function createEnv({ failInsert = false } = {}) {
       return Promise.resolve();
     },
   } as unknown as R2Bucket;
-  return { env: { DB, FILES } satisfies AdminEnv, inserts, puts, deletes };
+  return { env: { DB, FILES } satisfies AdminEnv, inserts, updates, puts, deletes };
 }
 
 const slidesForm = (overrides: Record<string, string> = {}) => {
@@ -475,5 +483,225 @@ describe('purgeDecksCache', () => {
     const response = await purgeDecksCache(purgeRequest(init), ORIGIN, purgeCache);
     expect(response.status).toBe(status);
     expect(purgeCache).not.toHaveBeenCalled();
+  });
+});
+
+describe('updateDeck', () => {
+  const validPayload = (overrides: Record<string, unknown> = {}) => ({
+    title: ' Updated title ',
+    slug: 'renamed-deck',
+    publishedDate: '2026-10-01',
+    description: ' Line one\nLine two ',
+    links: [{ title: ' Repository ', url: ' https://github.com/lacolaco ' }],
+    ...overrides,
+  });
+
+  const put = (
+    body: BodyInit,
+    {
+      id = EXISTING.id,
+      method = 'PUT',
+      headers = {},
+    }: { id?: string; method?: string; headers?: Record<string, string> } = {},
+  ) =>
+    new Request(`${ORIGIN}/admin/api/decks/${id}`, {
+      method,
+      body,
+      headers: { Origin: ORIGIN, 'Content-Type': 'application/json', ...headers },
+    });
+
+  it('answers 405 for methods other than PUT', async () => {
+    const { env, updates } = createEnv();
+    const purgeCache = purger();
+    const response = await updateDeck(
+      new Request(`${ORIGIN}/admin/api/decks/${EXISTING.id}`, {
+        method: 'POST',
+        headers: { Origin: ORIGIN },
+      }),
+      env,
+      ORIGIN,
+      EXISTING.id,
+      { purgeCache },
+    );
+    expect(response.status).toBe(405);
+    expect(response.headers.get('Allow')).toBe('PUT');
+    expect(updates).toEqual([]);
+    expect(purgeCache).not.toHaveBeenCalled();
+  });
+
+  it('answers 403 for a request from another origin or without an origin', async () => {
+    const { env, updates } = createEnv();
+    const purgeCache = purger();
+    for (const headers of [{ Origin: 'https://evil.example' }, {}] as Record<string, string>[]) {
+      const response = await updateDeck(
+        new Request(`${ORIGIN}/admin/api/decks/${EXISTING.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', ...headers },
+          body: JSON.stringify(validPayload()),
+        }),
+        env,
+        ORIGIN,
+        EXISTING.id,
+        { purgeCache },
+      );
+      expect(response.status).toBe(403);
+    }
+    expect(updates).toEqual([]);
+    expect(purgeCache).not.toHaveBeenCalled();
+  });
+
+  it('refuses a non-JSON body or invalid JSON', async () => {
+    const { env } = createEnv();
+    const purgeCache = purger();
+    const nonJson = await updateDeck(
+      put('title=x', { headers: { 'Content-Type': 'text/plain' } }),
+      env,
+      ORIGIN,
+      EXISTING.id,
+      { purgeCache },
+    );
+    expect(nonJson.status).toBe(400);
+
+    const malformed = await updateDeck(put('{not-json'), env, ORIGIN, EXISTING.id, { purgeCache });
+    expect(malformed.status).toBe(400);
+    expect(purgeCache).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for an unknown deck id without updating or purging', async () => {
+    const { env, updates } = createEnv();
+    const purgeCache = purger();
+    const response = await updateDeck(
+      put(JSON.stringify(validPayload()), { id: '01M28FQ3C0TXES7SP9ZZZZZZZZ' }),
+      env,
+      ORIGIN,
+      '01M28FQ3C0TXES7SP9ZZZZZZZZ',
+      { purgeCache },
+    );
+    expect(response.status).toBe(404);
+    expect(updates).toEqual([]);
+    expect(purgeCache).not.toHaveBeenCalled();
+  });
+
+  it('reports validation errors for title, date and links (https only, no empty strings) and updates nothing', async () => {
+    const { env, updates } = createEnv();
+    const purgeCache = purger();
+    const response = await updateDeck(
+      put(
+        JSON.stringify(
+          validPayload({
+            title: ' ',
+            slug: 'Bad Slug',
+            publishedDate: '2026-02-30',
+            links: [
+              { title: ' ', url: 'http://example.com/' },
+              { title: 'OK', url: 'not-a-url' },
+            ],
+          }),
+        ),
+      ),
+      env,
+      ORIGIN,
+      EXISTING.id,
+      { purgeCache },
+    );
+    expect(response.status).toBe(400);
+    const errors = await errorsOf(response);
+    expect(errors.map((error) => error.field)).toEqual([
+      'title',
+      'slug',
+      'publishedDate',
+      'links.0.title',
+      'links.0.url',
+      'links.1.url',
+    ]);
+    expect(updates).toEqual([]);
+    expect(purgeCache).not.toHaveBeenCalled();
+  });
+
+  it('updates D1 with trimmed values and JSON links, keeps immutable fields, and purges the decks tag', async () => {
+    const { env, updates } = createEnv();
+    const purgeCache = purger();
+    const response = await updateDeck(
+      put(JSON.stringify(validPayload())),
+      env,
+      ORIGIN,
+      EXISTING.id,
+      { purgeCache },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      id: EXISTING.id,
+      path: '/renamed-deck-mh6w7ey1',
+      cachePurged: true,
+    });
+    expect(updates).toEqual([
+      {
+        sql: 'UPDATE decks SET slug = ?, title = ?, published_at = ?, description = ?, links = ? WHERE id = ?',
+        values: [
+          'renamed-deck',
+          'Updated title',
+          '2026-10-01T00:00:00+09:00',
+          'Line one\nLine two',
+          JSON.stringify([{ title: 'Repository', url: 'https://github.com/lacolaco' }]),
+          EXISTING.id,
+        ],
+      },
+    ]);
+    expect(purgeCache.mock.calls).toEqual([[['decks']]]);
+  });
+
+  it('stores NULL when description and links are empty', async () => {
+    const { env, updates } = createEnv();
+    const purgeCache = purger();
+    const response = await updateDeck(
+      put(JSON.stringify(validPayload({ description: '  \n ', links: [] }))),
+      env,
+      ORIGIN,
+      EXISTING.id,
+      { purgeCache },
+    );
+    expect(response.status).toBe(200);
+    expect(updates[0].values).toEqual([
+      'renamed-deck',
+      'Updated title',
+      '2026-10-01T00:00:00+09:00',
+      null,
+      null,
+      EXISTING.id,
+    ]);
+  });
+
+  it('reports cachePurged false when the purge fails after saving', async () => {
+    const { env, updates } = createEnv();
+    const errors = [{ code: 1015, message: 'rate limited' }];
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const response = await updateDeck(
+      put(JSON.stringify(validPayload())),
+      env,
+      ORIGIN,
+      EXISTING.id,
+      { purgeCache: purger({ success: false, errors }) },
+    );
+    expect(response.status).toBe(200);
+    expect(updates).toHaveLength(1);
+    expect(await response.json()).toMatchObject({ cachePurged: false });
+    expect(logged).toHaveBeenCalledWith(expect.any(String), errors);
+    logged.mockRestore();
+  });
+
+  it('answers 500 and does not purge when D1 update fails', async () => {
+    const { env } = createEnv({ failUpdate: true });
+    const purgeCache = purger();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const response = await updateDeck(
+      put(JSON.stringify(validPayload())),
+      env,
+      ORIGIN,
+      EXISTING.id,
+      { purgeCache },
+    );
+    expect(response.status).toBe(500);
+    expect(purgeCache).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 });

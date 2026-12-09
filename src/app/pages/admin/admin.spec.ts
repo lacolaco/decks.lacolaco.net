@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { type Deck } from '../../../data/deck';
+import { FIXTURE_DECKS } from '../../../data/deck.fixture';
+import { DECKS } from '../../decks';
 import { Admin } from './admin';
 import {
   DECK_REGISTRAR,
@@ -13,6 +16,7 @@ const THUMBNAIL = new Blob(['png'], { type: 'image/png' });
 
 function setup(
   result: RegisterResult = { ok: true, path: '/new-deck-abcd1234', cachePurged: true },
+  decks: readonly Deck[] = FIXTURE_DECKS,
 ) {
   const requests: RegisterRequest[] = [];
   const registrar: DeckRegistrar = (request) => {
@@ -23,6 +27,7 @@ function setup(
     imports: [Admin],
     providers: [
       provideRouter([]),
+      { provide: DECKS, useValue: decks },
       { provide: DECK_REGISTRAR, useValue: registrar },
       { provide: PDF_THUMBNAILER, useValue: () => Promise.resolve(THUMBNAIL) },
     ],

@@ -6,6 +6,7 @@ import {
   deckStructuredData,
   getDeckCanonicalUrl,
   getDeckRouteSegment,
+  getDeckUrlId,
   SITE_NAME,
   SITE_ORIGIN,
   type Deck,
@@ -108,6 +109,9 @@ const resolveNotFoundCanonical: ResolveFn<void> = () => {
 const isKnownDeck: CanMatchFn = (_route, segments) =>
   inject(DECKS).some((entry) => getDeckRouteSegment(entry) === segments[0]?.path);
 
+const isKnownAdminDeck: CanMatchFn = (_route, segments) =>
+  segments.length === 3 && inject(DECKS).some((entry) => getDeckUrlId(entry) === segments[2].path);
+
 const notFoundRoute: Route = {
   title: 'Page not found',
   resolve: {
@@ -143,12 +147,25 @@ export const routes: Routes = [
     },
     loadComponent: () => import('./pages/deck-detail/deck-detail').then((m) => m.DeckDetail),
   },
-  // The registration screen. The Worker serves it only behind Cloudflare Access; no page links to it.
+  // The admin screens: the deck list, registration and editing. The Worker serves them only behind Cloudflare Access.
   {
     path: 'admin',
+    title: 'Decks',
+    resolve: notFoundRoute.resolve,
+    loadComponent: () => import('./pages/admin/admin-deck-list').then((m) => m.AdminDeckList),
+  },
+  {
+    path: 'admin/decks/new',
     title: 'Add a deck',
     resolve: notFoundRoute.resolve,
     loadComponent: () => import('./pages/admin/admin').then((m) => m.Admin),
+  },
+  {
+    path: 'admin/decks/:urlId',
+    canMatch: [isKnownAdminDeck],
+    title: 'Edit deck',
+    resolve: notFoundRoute.resolve,
+    loadComponent: () => import('./pages/admin/admin-edit').then((m) => m.AdminEdit),
   },
   // `404` is what the Worker renders for unknown paths; `**` is the client-side router's catch-all.
   { path: '404', ...notFoundRoute },

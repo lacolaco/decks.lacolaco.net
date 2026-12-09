@@ -1265,7 +1265,7 @@ const journeys = {
       for (const response of [without, withoutApi, withoutPurge]) {
         check(
           `${response.path} does not answer a visitor without a session`,
-          [302, 403].includes(response.status) && !/Add a deck/.test(response.body ?? ''),
+          [302, 403].includes(response.status) && !/Add (a )?deck/.test(response.body ?? ''),
           { status: response.status, location: response.location },
         );
       }
@@ -1320,9 +1320,17 @@ const journeys = {
       cacheControl: page.cacheControl,
     });
     check(
-      '/admin has the form with a label for the title',
-      /<form\b/.test(page.body ?? '') && /<label[^>]+for="title"/.test(page.body ?? ''),
+      '/admin lists the decks with a link to the registration page',
+      /href="\/admin\/decks\/new"/.test(page.body ?? ''),
       {},
+    );
+    const registration = await get(base, '/admin/decks/new', 'GET', { headers: withToken(token) });
+    check(
+      '/admin/decks/new has the form with a label for the title',
+      registration.status === 200 &&
+        /<form\b/.test(registration.body ?? '') &&
+        /<label[^>]+for="title"/.test(registration.body ?? ''),
+      { status: registration.status },
     );
     const other = await get(base, '/admin/other', 'GET', { headers: withToken(token) });
     check('another path under /admin answers 404 with a valid token', other.status === 404, {
