@@ -1,6 +1,6 @@
 # Brand
 
-The site is called `lacolaco://decks` wherever a name shows, and carries the owner's icon in the tab, bookmarks and home-screen shortcut. The hostname `deck.lacolaco.net` stays in URLs.
+The site is called `lacolaco://decks` wherever a name shows, and carries the owner's icon in the tab, bookmarks and home-screen shortcut. The hostname `decks.lacolaco.net` stays in URLs.
 
 ## Sub-features
 

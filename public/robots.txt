@@ -14,4 +14,4 @@ User-agent: Bytespider
 User-agent: meta-externalagent
 Disallow: /
 
-Sitemap: https://deck.lacolaco.net/sitemap.xml
+Sitemap: https://decks.lacolaco.net/sitemap.xml

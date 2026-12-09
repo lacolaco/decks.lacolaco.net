@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Launches, checks, drives and stops a deck.lacolaco.net instance for verification.
+// Launches, checks, drives and stops a decks.lacolaco.net instance for verification.
 // `launch` serves the build with a local D1 and R2 (see assets.mjs).
 // Usage: node .claude/skills/verify-deck/control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <id>]
 import { Blob } from 'node:buffer';
@@ -214,7 +214,7 @@ async function launch() {
       `An instance from this checkout already runs at ${state.url} (pid ${state.pid}). Run \`stop\` first.`,
     );
   }
-  if (!existsSync(join(root, 'dist/deck.lacolaco.net/browser/index.csr.html'))) {
+  if (!existsSync(join(root, 'dist/decks.lacolaco.net/browser/index.csr.html'))) {
     throw new Error(
       'No build output: run `pnpm install --frozen-lockfile && pnpm run build` first.',
     );
@@ -611,7 +611,7 @@ const journeys = {
   },
   // Search engines discover every page via robots.txt, sitemap.xml and canonical link elements.
   async seo(base, check) {
-    const origin = 'https://deck.lacolaco.net';
+    const origin = 'https://decks.lacolaco.net';
     const home = await get(base, '/');
     const homeCanonicals = canonicalLinks(home.body ?? '');
     check('list page responds 200', home.status === 200, { status: home.status });
@@ -744,7 +744,7 @@ const journeys = {
   },
   // Subscribers read /feed.xml: an Atom feed whose entries mirror the list page's cards, in order.
   async feed(base, check) {
-    const origin = 'https://deck.lacolaco.net';
+    const origin = 'https://decks.lacolaco.net';
     const alternate = (html) =>
       [...html.matchAll(/<link\b([^>]*)>/gi)].some(
         ([, attrs]) =>
@@ -786,7 +786,7 @@ const journeys = {
     );
     check(
       'the feed links to itself',
-      /<link\b[^>]*\brel="self"[^>]*\bhref="https:\/\/deck\.lacolaco\.net\/feed\.xml"/.test(head),
+      /<link\b[^>]*\brel="self"[^>]*\bhref="https:\/\/decks\.lacolaco\.net\/feed\.xml"/.test(head),
       {},
     );
     const feedUpdated = head.match(/<updated>([^<]*)<\/updated>/)?.[1];
@@ -972,7 +972,7 @@ const journeys = {
   },
   // Pasting a URL into a social network or chat shows a card: the Open Graph and Twitter tags of every page.
   async social(base, check) {
-    const origin = 'https://deck.lacolaco.net';
+    const origin = 'https://decks.lacolaco.net';
     const fetchBytes = async (path) => {
       const response = await fetch(base + path, { redirect: 'manual' });
       return { response, bytes: Buffer.from(await response.arrayBuffer()) };
@@ -1447,7 +1447,7 @@ const journeys = {
         registered.push({ title: pdfTitle, path: pdf.json.path, kind: 'pdf' });
       }
 
-      const absolute = (path) => `https://deck.lacolaco.net${path}`;
+      const absolute = (path) => `https://decks.lacolaco.net${path}`;
       const fetched = {
         list: await get(base, '/'),
         sitemap: await get(base, '/sitemap.xml'),

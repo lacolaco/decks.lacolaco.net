@@ -10,7 +10,7 @@
 
 ## How to get to it (user POV)
 
-- Add `https://deck.lacolaco.net/feed.xml` (or the page URL) to a feed reader.
+- Add `https://decks.lacolaco.net/feed.xml` (or the page URL) to a feed reader.
 
 ## Driving it with control.mjs
 
@@ -18,5 +18,5 @@
 
 ## Gotchas
 
-- Entry links carry the canonical origin `https://deck.lacolaco.net`; the journey maps it to `--base`.
+- Entry links carry the canonical origin `https://decks.lacolaco.net`; the journey maps it to `--base`.
 - The checks are regex-level, as in the other journeys: a feed with a different layout of the same elements can fail them without being invalid.
