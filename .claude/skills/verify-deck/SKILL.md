@@ -67,6 +67,14 @@ node .claude/skills/verify-deck/browser-theme.mjs --base https://decks.lacolaco.
 
 Exit 0 only when every check passed; evidence goes to `.verify/evidence/<stamp>-browser-theme.json`.
 
+Share button (stubbed `navigator.share`, glyph alignment to the viewer edge, unchanged layout, click payload, keys; needs Google Chrome; local instances only):
+
+```sh
+node .claude/skills/verify-deck/browser-share.mjs
+```
+
+Exit 0 only when every check passed; evidence goes to `.verify/evidence/<stamp>-browser-share.json`.
+
 Motion (thumbnail and viewer morph in both directions, scroll restoration, press feedback, menu animation, reduced motion; needs Google Chrome; local instances only, a visit stores `page_view` events):
 
 ```sh
@@ -126,3 +134,4 @@ C stop    # kills only the process groups `launch` started (preview, test issuer
 - `browser-theme.mjs`: the browser check of the `theme` feature (playwright-core, Chrome channel).
 - `browser-styles.mjs`: the style-equivalence snapshot and comparison above.
 - `browser-motion.mjs`: the browser check of the `motion` feature.
+- `browser-share.mjs`: the browser check of the `share` feature.
