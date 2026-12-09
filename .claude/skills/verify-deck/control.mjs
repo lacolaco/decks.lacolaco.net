@@ -323,7 +323,10 @@ const journeys = {
     check('list has deck cards', links.length > 0, { count: links.length });
     const thumbnails = [
       ...new Set(
-        [...(home.body ?? '').matchAll(/<img[^>]+src="([^"]+)"/g)].map((match) => match[1]),
+        // Only the cards' images: the header also holds an image (the profile icon).
+        [...(home.body ?? '').matchAll(/<img[^>]+class="thumbnail-image"[^>]+src="([^"]+)"/g)].map(
+          (match) => match[1],
+        ),
       ),
     ];
     check('every card has a thumbnail', thumbnails.length === links.length, {
