@@ -11,6 +11,8 @@ import {
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { SITE_NAME } from '../../data/deck';
+import { ADMIN_PATH } from '../../data/deck-entry';
+import { AdminSession } from './admin-session';
 import { ThemeService, type ThemeSetting } from './theme';
 
 const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
@@ -39,8 +41,27 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
         <div class="header-actions">
           <!-- A page puts its own actions first, such as the list page's search. -->
           <ng-content />
+          <!-- Icons: Lucide (ISC), https://lucide.dev -->
+          @if (adminSession.signedIn()) {
+            <a class="control header-action" [href]="adminPath" aria-label="Admin">
+              <svg
+                aria-hidden="true"
+                class="action-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+                />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </a>
+          }
           <a class="control header-action" href="/feed.xml" aria-label="Feed">
-            <!-- Icons: Lucide (ISC), https://lucide.dev -->
             <svg
               aria-hidden="true"
               class="action-icon"
@@ -323,6 +344,8 @@ export class SiteHeader {
   private readonly injector = inject(Injector);
   protected readonly siteName = SITE_NAME;
   protected readonly theme = inject(ThemeService);
+  protected readonly adminSession = inject(AdminSession);
+  protected readonly adminPath = ADMIN_PATH;
   protected readonly themeOptions = THEME_OPTIONS;
   protected readonly themeOpen = signal(false);
   private readonly themeMenu = viewChild.required<ElementRef<HTMLElement>>('themeMenu');

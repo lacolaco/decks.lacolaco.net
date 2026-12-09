@@ -113,3 +113,40 @@ describe('SiteHeader profile link', () => {
     expect(last?.querySelector('img')?.getAttribute('alt')).toBe('Profile');
   });
 });
+
+describe('SiteHeader admin link', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function render(answer: { ok: boolean; json?: () => Promise<unknown> }) {
+    const fetchSpy = vi.fn(() => Promise.resolve(answer));
+    vi.stubGlobal('fetch', fetchSpy);
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(SiteHeader);
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[aria-label="Admin"]');
+    return { fetchSpy, link };
+  }
+
+  it('links to the admin screen when the session check passes', async () => {
+    const { fetchSpy, link } = await render({
+      ok: true,
+      json: () => Promise.resolve({ signedIn: true }),
+    });
+    expect(fetchSpy).toHaveBeenCalledWith('/admin/api/session', { redirect: 'manual' });
+    expect(link?.getAttribute('href')).toBe('/admin');
+  });
+
+  it('shows no admin link when the Worker finds no valid token', async () => {
+    const { link } = await render({ ok: true, json: () => Promise.resolve({ signedIn: false }) });
+    expect(link).toBeNull();
+  });
+
+  it('shows no admin link when Access answers with its login redirect', async () => {
+    const { link } = await render({ ok: false });
+    expect(link).toBeNull();
+  });
+});

@@ -668,6 +668,27 @@ describe('worker admin routes', () => {
     expect(calls).toEqual([{ url: 'https://deck.example/admin', method: 'GET', decks: 1 }]);
   });
 
+  it.each([
+    ['a valid token', true],
+    ['no token', false],
+  ])(
+    'answers the session check for %s without refusing it, never stored',
+    async (label, signedIn) => {
+      const { env, queries } = createEnv();
+      const headers: Record<string, string> =
+        label === 'no token' ? {} : { 'Cf-Access-Jwt-Assertion': await token() };
+      const response = await createWorker(createRender().render).fetch(
+        admin('/admin/api/session', headers),
+        env,
+        ctx,
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ signedIn });
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+      expect(queries).toEqual([]);
+    },
+  );
+
   it('answers 404 for another path under /admin, never stored', async () => {
     const { env } = createEnv();
     const response = await createWorker(createRender().render).fetch(
