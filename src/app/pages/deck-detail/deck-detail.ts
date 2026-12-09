@@ -115,12 +115,13 @@ import { ShareButton } from './share-button';
       margin-top: var(--space-xl);
     }
 
-    /* Out of the flow, so showing the button after hydration moves nothing. Its box reaches 8px past the viewer's
-       right edge, which puts the glyph on that edge; the title stops short of the box. */
+    /* Out of the flow, so showing the button after hydration moves nothing. Its box reaches past the viewer's right
+       edge by the button's padding and the icon's own blank margin (3 of its 24 units), which puts the drawn stroke
+       on that edge; the title stops short of the box. */
     .share-edge {
       position: absolute;
       top: calc((1.35 * var(--font-size-title) - var(--control-size)) / 2);
-      right: -8px;
+      right: calc((var(--icon-size) - var(--control-size)) / 2 - var(--icon-size) * 3 / 24);
     }
 
     .deck-title {

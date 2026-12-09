@@ -4,7 +4,7 @@ A visitor of a deck page in a browser with the Web Share API sees an icon-only S
 
 ## State
 
-`ShareButton` (`src/app/pages/deck-detail/share-button.ts`, `deck-share-button`) has one signal, `supported`: false on the server and until the first browser render, then `typeof navigator.share === 'function'`. The host is out of the flow (`position: absolute` in `.deck-header`), so showing the button after hydration moves nothing. Its glyph's right edge is the viewer's right edge, and at 640px or less (full-bleed viewer) the page content's right edge.
+`ShareButton` (`src/app/pages/deck-detail/share-button.ts`, `deck-share-button`) has one signal, `supported`: false on the server and until the first browser render, then `typeof navigator.share === 'function'`. The host is out of the flow (`position: absolute` in `.deck-header`), so showing the button after hydration moves nothing. The right edge of the icon's drawn stroke (not of its SVG box, which keeps a 2.5px blank margin) is the viewer's right edge, and at 640px or less (full-bleed viewer) the page content's right edge.
 
 ## Sub-features
 

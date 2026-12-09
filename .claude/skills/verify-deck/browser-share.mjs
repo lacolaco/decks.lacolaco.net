@@ -136,7 +136,20 @@ try {
       check(`${where}: the share button exists`, (await button.count()) === 1, {});
 
       const edge = await page.evaluate(() => ({
-        glyph: document.querySelector('deck-share-button svg').getBoundingClientRect().right,
+        // The right edge of the drawn stroke, not of the SVG box: the icon keeps a blank margin inside its box.
+        glyph: (() => {
+          const svg = document.querySelector('deck-share-button svg');
+          const box = svg.getBoundingClientRect();
+          const scale = box.width / svg.viewBox.baseVal.width;
+          const half = parseFloat(window.getComputedStyle(svg).strokeWidth) / 2;
+          const right = Math.max(
+            ...[...svg.querySelectorAll('path')].map((path) => {
+              const bounds = path.getBBox();
+              return bounds.x + bounds.width;
+            }),
+          );
+          return box.left + (right + half) * scale;
+        })(),
         viewer: document.querySelector('.viewer-frame').getBoundingClientRect().right,
         headerGlyph: document.querySelector('deck-site-header .action-icon:last-of-type')
           ? [...document.querySelectorAll('deck-site-header .header-actions .action-icon')]
@@ -148,7 +161,7 @@ try {
       // Desktop: the viewer's right edge; at 640px or less the viewer is full-bleed, so the page content's right edge.
       const expected = width <= 640 ? content : edge.viewer;
       check(
-        `${where}: the glyph's right edge is on the ${width <= 640 ? 'content' : 'viewer'} edge within 1px`,
+        `${where}: the icon's drawn right edge is on the ${width <= 640 ? 'content' : 'viewer'} edge within 1px`,
         Math.abs(edge.glyph - expected) <= 1,
         { ...edge, content, expected },
       );
