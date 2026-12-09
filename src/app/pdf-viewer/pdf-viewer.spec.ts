@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { SiteEvents } from '../../shared/site-events';
 import { PDF_LOADER, PdfDocumentHandle, PdfViewer } from './pdf-viewer';
 
 function createFakePdfDocument(pages: { width: number; height: number }[]): {
@@ -38,7 +37,7 @@ function createFakePdfDocument(pages: { width: number; height: number }[]): {
 
 describe('PdfViewer', () => {
   it('renders page 1, navigates via buttons and arrow keys, and disables boundaries', async () => {
-    const track = vi.fn();
+    const downloads = vi.fn();
     const fake = createFakePdfDocument([
       { width: 756, height: 567 },
       { width: 756, height: 567 },
@@ -47,15 +46,13 @@ describe('PdfViewer', () => {
 
     await TestBed.configureTestingModule({
       imports: [PdfViewer],
-      providers: [
-        { provide: PDF_LOADER, useValue: () => Promise.resolve(fake.doc) },
-        { provide: SiteEvents, useValue: { track } },
-      ],
+      providers: [{ provide: PDF_LOADER, useValue: () => Promise.resolve(fake.doc) }],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(PdfViewer);
     fixture.componentRef.setInput('pdfUrl', '/pdf/sample.pdf');
     fixture.componentRef.setInput('title', 'Sample Deck');
+    fixture.componentInstance.pdfDownload.subscribe(downloads);
     await fixture.whenStable();
     await new Promise((resolve) => setTimeout(resolve, 0));
     await fixture.whenStable();
@@ -84,7 +81,7 @@ describe('PdfViewer', () => {
       event.preventDefault();
     });
     (download as HTMLElement).click();
-    expect(track).toHaveBeenCalledWith('pdf_download');
+    expect(downloads).toHaveBeenCalledOnce();
 
     expect(indicator.textContent.trim()).toBe('1 / 3');
     expect(prevBtn.disabled).toBe(true);

@@ -66,6 +66,12 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Every movement stops under `prefers-reduced-motion: reduce`. Page navigation uses the router's view transitions; a deck's thumbnail and viewer share `view-transition-name: deck-media` (`src/app/shared/deck-transition.ts`).
 - A change that must not alter the look is proven with `.claude/skills/verify-deck/browser-styles.mjs` (see the `verify-deck` skill).
 
+## PDF Viewer Boundary
+
+- The PDF viewer in `src/app/pdf-viewer/` is kept ready to move into its own package. The app imports it only through `src/app/pdf-viewer/index.ts`, and the viewer imports nothing from the app; ESLint (`no-restricted-imports`) enforces both.
+- Site concerns stay in the host: the viewer emits `pdfDownload`, and the deck page records the site event.
+- The host provides the design tokens the viewer's styles read, the global `.control` class, and the pdfjs worker at `/pdfjs/pdf.worker.min.mjs` (copied by `angular.json`). A different host replaces the worker path through `PDF_LOADER`.
+
 ## Pre-PR Verification
 
 - Run `pnpm run check` before opening a PR; it runs linting, type-checking, and formatting checks.
