@@ -327,7 +327,8 @@ const journeys = {
         (home.body ?? '')
           .match(/<img\b[^>]*>/g)
           ?.filter((tag) => /\bclass="[^"]*\bthumbnail-image\b/.test(tag))
-          .map((tag) => tag.match(/\bsrc="([^"]+)"/)?.[1]),
+          .map((tag) => tag.match(/\bsrc="([^"]+)"/)?.[1])
+          .filter(Boolean),
       ),
     ];
     check('every card has a thumbnail', thumbnails.length === links.length, {
