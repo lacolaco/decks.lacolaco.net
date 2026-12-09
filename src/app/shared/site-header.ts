@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { SITE_NAME } from '../../data/deck';
 import { ThemeService, type ThemeSetting } from './theme';
@@ -26,7 +27,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     // A click or focus inside the cross-origin slide iframe reaches the document as neither.
     '(window:blur)': 'themeOpen.set(false)',
   },
-  imports: [RouterLink],
+  imports: [NgOptimizedImage, RouterLink],
   template: `
     <header class="site-header">
       <div class="container header-row" [class.page-action-expanded]="pageActionExpanded()">
@@ -153,6 +154,21 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
               </ul>
             }
           </div>
+          <a
+            class="control header-action profile-link"
+            href="https://lacolaco.net"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="profile"
+          >
+            <img
+              class="profile-icon"
+              ngSrc="/icon-profile.png"
+              width="24"
+              height="24"
+              alt="Profile"
+            />
+          </a>
         </div>
       </div>
     </header>
@@ -208,6 +224,16 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
       flex-shrink: 0;
       width: var(--icon-size);
       height: var(--icon-size);
+    }
+
+    /* The image is wider than an icon glyph; the margin keeps its right edge on the page edge. */
+    .profile-link {
+      margin-right: 2px;
+    }
+
+    .profile-icon {
+      border: 1px solid var(--border-control);
+      border-radius: 50%;
     }
 
     @media (max-width: 640px) {
