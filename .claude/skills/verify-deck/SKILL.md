@@ -76,6 +76,15 @@ node .claude/skills/verify-deck/browser-share.mjs --shots <dir>   # also saves t
 
 Exit 0 only when every check passed; evidence goes to `.verify/evidence/<stamp>-browser-share.json`.
 
+Accessibility (axe-core on the list, a Google Slides deck, a PDF deck and the not-found page at 1280px light and 375px dark; on deck pages also with the theme menu and the share menu open, with and without `navigator.share`; needs Google Chrome; site events are blocked, so it stores nothing):
+
+```sh
+node .claude/skills/verify-deck/browser-axe.mjs                  # the instance from `launch`
+node .claude/skills/verify-deck/browser-axe.mjs --base https://decks.lacolaco.net
+```
+
+Exit 0 only when no run has a violation; evidence goes to `.verify/evidence/<stamp>-browser-axe.json`. The Google Slides iframe's own content is not audited.
+
 Motion (thumbnail and viewer morph in both directions, scroll restoration, press feedback, menu animation, reduced motion; needs Google Chrome; local instances only, a visit stores `page_view` events):
 
 ```sh
@@ -113,7 +122,7 @@ Recipes per feature are in `features/`. Read `features/README.md` first.
 
 - `C http` writes one JSON file per journey to `.verify/evidence/` with every check, its observed status, headers and result, and prints the path. Exit code is 0 only when every check passed.
 - Browser proof: an accessibility snapshot and a screenshot before the action and after it, saved under `.verify/evidence/` with the feature ID in the file name, plus the console messages. If the browser tool refuses to write a screenshot there (the checkout is outside its workspace roots), save it to a path the tool accepts and move the file into `.verify/evidence/`.
-- Standards: drive real URLs and real controls, never component methods. Record the action and the resulting state. A redirect proof includes the status and the `Location` header, not only the final page. A PDF proof shows the page indicator changing, not only a rendered canvas.
+- Standards: drive real URLs and real controls, never component methods. A stub stands only where the browser or another service takes over (`navigator.share`, the four share services, the Google Slides embed in `browser-motion.mjs`); name every stub in the proof and report what it left unproven (the OS share sheet, a browser other than Chrome). A side effect is proven where it lands (the `Location` header, the stored event, the D1 row and R2 object after an admin registration), not by the screen alone. Record the action and the resulting state. A redirect proof includes the status and the `Location` header, not only the final page. A PDF proof shows the page indicator changing, not only a rendered canvas.
 
 ## Cleanup
 
@@ -136,3 +145,6 @@ C stop    # kills only the process groups `launch` started (preview, test issuer
 - `browser-styles.mjs`: the style-equivalence snapshot and comparison above.
 - `browser-motion.mjs`: the browser check of the `motion` feature.
 - `browser-share.mjs`: the browser check of the `share` feature.
+- `browser-axe.mjs`: the axe-core run above (`axe-core` is a dev dependency).
+
+Every script above except `admin-fixtures.mjs` (imported data) is executable and can also be run as `.claude/skills/verify-deck/<name>.mjs`.
