@@ -4,6 +4,8 @@ import { getDeckUrlId, isValidPublishedAt, isValidSlug, type Deck, type DeckSour
 export const ADMIN_PATH = '/admin';
 export const ADMIN_DECKS_API_PATH = '/admin/api/decks';
 export const ADMIN_CACHE_PURGE_API_PATH = '/admin/api/cache/purge';
+/** Answers `{ signedIn }` from behind Cloudflare Access, so a page asks it whether the visitor is signed in. */
+export const ADMIN_SESSION_API_PATH = '/admin/api/session';
 
 export const DECK_SOURCE_KINDS = ['google-slides', 'pdf'] as const;
 export type DeckSourceKind = (typeof DECK_SOURCE_KINDS)[number];

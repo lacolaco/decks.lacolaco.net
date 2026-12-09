@@ -1,6 +1,7 @@
 import { getDeckPath, getDeckUrlId, type Deck, type DeckRequestContext } from '../src/data/deck';
 import {
   ADMIN_CACHE_PURGE_API_PATH,
+  ADMIN_SESSION_API_PATH,
   ADMIN_DECKS_API_PATH,
   ADMIN_PATH,
 } from '../src/data/deck-entry';
@@ -137,7 +138,15 @@ async function handleAdmin(
   deps: AdminDeps,
 ): Promise<Response> {
   const token = request.headers.get('Cf-Access-Jwt-Assertion');
-  if (!(await verifyAccessToken(token, { issuer: env.ACCESS_ISSUER, audience: env.ACCESS_AUD }))) {
+  const signedIn = await verifyAccessToken(token, {
+    issuer: env.ACCESS_ISSUER,
+    audience: env.ACCESS_AUD,
+  });
+  // The answer is the check itself; a 403 here would surface as a console error on every public page.
+  if (url.pathname === ADMIN_SESSION_API_PATH && request.method === 'GET') {
+    return Response.json({ signedIn }, { headers: SECURITY_HEADERS });
+  }
+  if (!signedIn) {
     return new Response('Forbidden', { status: 403, headers: SECURITY_HEADERS });
   }
   if (url.pathname === ADMIN_DECKS_API_PATH) {
