@@ -4,7 +4,8 @@ import { type Deck, formatDeckDate, getDeckRouteSegment } from '../../../data/de
 import { FIXTURE_DECKS } from '../../../data/deck.fixture';
 import { DECKS } from '../../decks';
 import { DeckDetail } from './deck-detail';
-import { PDF_LOADER, type PdfDocumentHandle } from './pdf-viewer';
+import { PDF_LOADER, type PdfDocumentHandle } from '../../pdf-viewer';
+import { SiteEvents } from '../../shared/site-events';
 
 function findRequiredDeck(predicate: (deck: Deck) => boolean): Deck {
   const deck = FIXTURE_DECKS.find(predicate);
@@ -15,7 +16,10 @@ function findRequiredDeck(predicate: (deck: Deck) => boolean): Deck {
 }
 
 describe('DeckDetail', () => {
+  const track = vi.fn();
+
   beforeEach(async () => {
+    track.mockClear();
     const fakeDoc: PdfDocumentHandle = {
       numPages: 1,
       getPage: () =>
@@ -32,6 +36,7 @@ describe('DeckDetail', () => {
         provideRouter([]),
         { provide: DECKS, useValue: FIXTURE_DECKS },
         { provide: PDF_LOADER, useValue: () => Promise.resolve(fakeDoc) },
+        { provide: SiteEvents, useValue: { track } },
       ],
     }).compileComponents();
   });
@@ -92,6 +97,26 @@ describe('DeckDetail', () => {
     expect(element.querySelector('h1')?.textContent.trim()).toBe(deck.title);
     expect(element.querySelector('iframe')).toBeNull();
     expect(element.querySelector('deck-pdf-viewer')).toBeTruthy();
+  });
+
+  it('records a pdf_download event when the PDF is downloaded', async () => {
+    const deck = findRequiredDeck((entry) => entry.source.kind === 'pdf');
+    const fixture = TestBed.createComponent(DeckDetail);
+    fixture.componentRef.setInput('deckSlugId', getDeckRouteSegment(deck));
+    await fixture.whenStable();
+
+    const download = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a[aria-label="Download PDF"]',
+    );
+    if (!download) {
+      throw new Error('Expected the Download PDF link');
+    }
+    download.addEventListener('click', (event) => {
+      event.preventDefault();
+    });
+    download.click();
+
+    expect(track).toHaveBeenCalledWith('pdf_download');
   });
 
   describe('description and links', () => {

@@ -9,7 +9,8 @@ import {
 import { DECKS } from '../../decks';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
-import { PdfViewer } from './pdf-viewer';
+import { PdfViewer } from '../../pdf-viewer';
+import { SiteEvents } from '../../shared/site-events';
 import { ShareButton } from './share-button';
 
 @Component({
@@ -33,7 +34,11 @@ import { ShareButton } from './share-button';
                     ></iframe>
                   </div>
                 } @else if (pdfUrl(); as url) {
-                  <deck-pdf-viewer [pdfUrl]="url" [title]="current.title" />
+                  <deck-pdf-viewer
+                    [pdfUrl]="url"
+                    [title]="current.title"
+                    (pdfDownload)="siteEvents.track('pdf_download')"
+                  />
                 }
               </div>
               <header class="deck-header">
@@ -195,6 +200,7 @@ import { ShareButton } from './share-button';
 export class DeckDetail {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly decks = inject(DECKS);
+  protected readonly siteEvents = inject(SiteEvents);
 
   readonly deckSlugId = input.required<string>();
 

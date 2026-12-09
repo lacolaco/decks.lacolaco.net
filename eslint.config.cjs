@@ -66,6 +66,40 @@ module.exports = defineConfig([
     },
   },
   {
+    files: ['src/app/pdf-viewer/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^\\.\\./',
+              message:
+                'The PDF viewer stays extractable: it imports nothing from the app and takes what it needs through inputs, outputs and injection tokens.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/app/pdf-viewer/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '/pdf-viewer/',
+              message: 'Import the PDF viewer from its public API, `src/app/pdf-viewer/index.ts`.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {
