@@ -43,7 +43,7 @@ interface EditFormModel {
       <deck-site-header />
       <main class="main">
         <div class="container narrow">
-          <a class="back-link" [routerLink]="adminPath">← Back to admin</a>
+          <a class="back-link" [routerLink]="adminPath">← Decks</a>
           <h1 class="heading">Edit deck</h1>
           @if (deck()) {
             <div class="notice" role="status">

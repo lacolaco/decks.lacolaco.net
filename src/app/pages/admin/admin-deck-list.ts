@@ -1,0 +1,84 @@
+import { NgOptimizedImage } from '@angular/common';
+import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import {
+  formatDeckDate,
+  getDeckPath,
+  getDeckThumbnailPath,
+  sortDecksNewestFirst,
+} from '../../../data/deck';
+import { ADMIN_NEW_DECK_PATH, getAdminDeckEditPath } from '../../../data/deck-entry';
+import { SiteFooter } from '../../shared/site-footer';
+import { SiteHeader } from '../../shared/site-header';
+import { AdminDecks } from './admin-decks';
+import { applyAdminNoindex } from './form-helpers';
+
+/** The admin home: every registered deck, with the way to add one and to edit each. */
+@Component({
+  selector: 'deck-admin-deck-list',
+  imports: [NgOptimizedImage, RouterLink, SiteFooter, SiteHeader],
+  template: `
+    <div class="page-shell">
+      <deck-site-header />
+      <main class="main">
+        <div class="container">
+          <div class="toolbar">
+            <h1 class="heading">Decks</h1>
+            <a class="add-button" [href]="newDeckPath">Add deck</a>
+          </div>
+          @if (decks().length === 0) {
+            <p class="empty">No decks yet.</p>
+          } @else {
+            <ul class="deck-rows">
+              @for (deck of decks(); track deck.id) {
+                <li class="deck-row">
+                  <img
+                    class="deck-thumb"
+                    [ngSrc]="deck.thumbnail"
+                    alt=""
+                    width="128"
+                    height="72"
+                    loading="lazy"
+                  />
+                  <div class="deck-meta">
+                    <a class="deck-title" [routerLink]="deck.editPath">{{ deck.title }}</a>
+                    <time class="deck-date" [attr.datetime]="deck.publishedDate">{{
+                      deck.publishedDate
+                    }}</time>
+                  </div>
+                  <div class="deck-actions">
+                    <a class="row-action" [routerLink]="deck.editPath">Edit</a>
+                    <a class="row-action" [href]="deck.publicPath" target="_blank" rel="noopener"
+                      >View</a
+                    >
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </main>
+      <deck-site-footer />
+    </div>
+  `,
+  styleUrl: './admin-deck-list.css',
+})
+export class AdminDeckList {
+  private readonly adminDecks = inject(AdminDecks);
+
+  protected readonly newDeckPath = ADMIN_NEW_DECK_PATH;
+  protected readonly decks = computed(() =>
+    sortDecksNewestFirst(this.adminDecks.decks()).map((deck) => ({
+      id: deck.id,
+      title: deck.title,
+      publishedDate: formatDeckDate(deck.publishedAt),
+      thumbnail: getDeckThumbnailPath(deck),
+      editPath: getAdminDeckEditPath(deck),
+      publicPath: getDeckPath(deck),
+    })),
+  );
+
+  constructor() {
+    applyAdminNoindex();
+  }
+}

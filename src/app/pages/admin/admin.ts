@@ -1,11 +1,9 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormField, form, submit, validate, type FieldTree } from '@angular/forms/signals';
-import { RouterLink } from '@angular/router';
-import { formatDeckDate, sortDecksNewestFirst } from '../../../data/deck';
 import {
+  ADMIN_PATH,
   DECK_SOURCE_KINDS,
-  getAdminDeckEditPath,
   pdfSizeError,
   publishedDateError,
   slidesUrlError,
@@ -17,7 +15,6 @@ import {
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { DECK_REGISTRAR, type EntryFieldError, type RegisterRequest } from './admin-api';
-import { AdminDecks } from './admin-decks';
 import { applyAdminNoindex, errorOf, invalid } from './form-helpers';
 import { PDF_THUMBNAILER } from './pdf-thumbnail';
 
@@ -43,12 +40,13 @@ function isPdfFile(file: File): boolean {
 
 @Component({
   selector: 'deck-admin',
-  imports: [FormField, RouterLink, SiteFooter, SiteHeader],
+  imports: [FormField, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
       <deck-site-header />
       <main class="main">
         <div class="container narrow">
+          <a class="back-link" [href]="adminPath">← Decks</a>
           <h1 class="heading">Add a deck</h1>
           <div class="notice" role="status">
             @if (created(); as deck) {
@@ -176,25 +174,6 @@ function isPdfFile(file: File): boolean {
             </button>
           </form>
 
-          <section class="decks-section" aria-labelledby="decks-heading">
-            <h2 id="decks-heading" class="section-heading">Decks</h2>
-            @if (decks().length === 0) {
-              <p class="empty">No decks yet.</p>
-            } @else {
-              <ul class="deck-list">
-                @for (deck of decks(); track deck.id) {
-                  <li class="deck-item">
-                    <a class="deck-link" [routerLink]="deck.editPath">
-                      <span class="deck-item-title">{{ deck.title }}</span>
-                      <time class="deck-item-date" [attr.datetime]="deck.publishedDate">
-                        {{ deck.publishedDate }}
-                      </time>
-                    </a>
-                  </li>
-                }
-              </ul>
-            }
-          </section>
         </div>
       </main>
       <deck-site-footer />
@@ -205,21 +184,14 @@ function isPdfFile(file: File): boolean {
 export class Admin {
   private readonly registrar = inject(DECK_REGISTRAR);
   private readonly thumbnailer = inject(PDF_THUMBNAILER);
-  private readonly adminDecks = inject(AdminDecks);
   private readonly origin = inject(DOCUMENT).location.origin;
   private readonly pdfInput = viewChild<ElementRef<HTMLInputElement>>('pdfInput');
 
+  // A full load, so the list shows the deck this screen just added.
+  protected readonly adminPath = ADMIN_PATH;
   protected readonly errorOf = errorOf;
   protected readonly sourceKinds = DECK_SOURCE_KINDS;
   protected readonly sourceLabels = SOURCE_LABELS;
-  protected readonly decks = computed(() =>
-    sortDecksNewestFirst(this.adminDecks.decks()).map((deck) => ({
-      id: deck.id,
-      title: deck.title,
-      publishedDate: formatDeckDate(deck.publishedAt),
-      editPath: getAdminDeckEditPath(deck),
-    })),
-  );
   protected readonly model = signal<DeckFormModel>(this.emptyModel());
   protected readonly form = form(this.model, (path) => {
     validate(path.title, ({ value }) => invalid(titleError(value())));

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fills the real /admin form in Chrome the way the owner does, for a PDF deck, at 375px and desktop width, and checks
+// Fills the real /admin/decks/new form in Chrome the way the owner does, for a PDF deck, at 375px and desktop width, and checks
 // the validation messages, the result link, the registered deck and the console. Local instances only: it signs in with
 // a token from the test Access issuer that `launch` starts, and it removes the decks it adds.
 // Usage: node .claude/skills/verify-deck/browser-admin.mjs [--shots <dir>]
@@ -82,7 +82,7 @@ try {
         }
       };
 
-      await page.goto(`${base}/admin`, { waitUntil: 'load' });
+      await page.goto(`${base}/admin/decks/new`, { waitUntil: 'load' });
       const submit = page.getByRole('button', { name: 'Add deck' });
       // The prerendered form ignores input until the app bootstraps: wait for the submit handler by submitting empty.
       let titleError = page.locator('#title-error');

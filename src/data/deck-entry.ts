@@ -7,9 +7,11 @@ import {
   type DeckSource,
 } from './deck';
 
-/** Where the registration screen lives, the API it submits to, and the API that purges the cached pages. All sit behind Cloudflare Access. */
+/** Where the admin deck list lives, the API it submits to, and the API that purges the cached pages. All sit behind Cloudflare Access. */
 export const ADMIN_PATH = '/admin';
 export const ADMIN_DECKS_PATH = '/admin/decks';
+/** The registration screen; the deck list at `ADMIN_PATH` links to it. */
+export const ADMIN_NEW_DECK_PATH = '/admin/decks/new';
 export const ADMIN_DECKS_API_PATH = '/admin/api/decks';
 export const ADMIN_CACHE_PURGE_API_PATH = '/admin/api/cache/purge';
 /** Answers `{ signedIn }` from behind Cloudflare Access, so a page asks it whether the visitor is signed in. */

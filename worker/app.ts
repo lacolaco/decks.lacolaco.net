@@ -4,6 +4,7 @@ import {
   ADMIN_SESSION_API_PATH,
   ADMIN_DECKS_API_PATH,
   ADMIN_DECKS_PATH,
+  ADMIN_NEW_DECK_PATH,
   ADMIN_PATH,
 } from '../src/data/deck-entry';
 import { SITE_EVENTS_PATH, parseSiteEvent } from '../src/data/site-event';
@@ -131,7 +132,7 @@ function xml(request: Request, body: string): Response {
 }
 
 function isAdminPagePath(pathname: string, decks: readonly Deck[]): boolean {
-  if (pathname === ADMIN_PATH) {
+  if (pathname === ADMIN_PATH || pathname === ADMIN_NEW_DECK_PATH) {
     return true;
   }
   const prefix = `${ADMIN_DECKS_PATH}/`;

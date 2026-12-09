@@ -147,9 +147,15 @@ export const routes: Routes = [
     },
     loadComponent: () => import('./pages/deck-detail/deck-detail').then((m) => m.DeckDetail),
   },
-  // The registration and edit screens. The Worker serves them only behind Cloudflare Access; no page links to them.
+  // The admin screens: the deck list, registration and editing. The Worker serves them only behind Cloudflare Access.
   {
     path: 'admin',
+    title: 'Decks',
+    resolve: notFoundRoute.resolve,
+    loadComponent: () => import('./pages/admin/admin-deck-list').then((m) => m.AdminDeckList),
+  },
+  {
+    path: 'admin/decks/new',
     title: 'Add a deck',
     resolve: notFoundRoute.resolve,
     loadComponent: () => import('./pages/admin/admin').then((m) => m.Admin),

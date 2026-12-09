@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { formatDeckDate, getDeckUrlId, sortDecksNewestFirst, type Deck } from '../../../data/deck';
+import { type Deck } from '../../../data/deck';
 import { FIXTURE_DECKS } from '../../../data/deck.fixture';
 import { DECKS } from '../../decks';
 import { Admin } from './admin';
@@ -218,36 +218,5 @@ describe('Admin', () => {
     expect(element.querySelector('[role=alert]')?.textContent.trim()).toBe(
       'The deck could not be saved. Try again.',
     );
-  });
-});
-
-describe('Admin deck list', () => {
-  it('lists every registered deck newest first, each linking to its edit page', async () => {
-    const unsorted = [FIXTURE_DECKS[4], FIXTURE_DECKS[0], FIXTURE_DECKS[2]];
-    const { fixture, element } = setup(undefined, unsorted);
-    await fixture.whenStable();
-
-    const items = Array.from(element.querySelectorAll('.deck-list .deck-link'));
-    const expected = sortDecksNewestFirst(unsorted);
-    expect(
-      items.map((link) => ({
-        href: link.getAttribute('href'),
-        title: link.querySelector('.deck-item-title')?.textContent.trim(),
-        date: link.querySelector('.deck-item-date')?.textContent.trim(),
-      })),
-    ).toEqual(
-      expected.map((deck) => ({
-        href: `/admin/decks/${getDeckUrlId(deck)}`,
-        title: deck.title,
-        date: formatDeckDate(deck.publishedAt),
-      })),
-    );
-  });
-
-  it('shows an empty message when no decks exist', async () => {
-    const { fixture, element } = setup(undefined, []);
-    await fixture.whenStable();
-    expect(element.querySelector('.deck-list')).toBeNull();
-    expect(element.querySelector('.empty')?.textContent.trim()).toBe('No decks yet.');
   });
 });

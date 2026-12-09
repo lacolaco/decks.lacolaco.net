@@ -697,6 +697,21 @@ describe('worker admin routes', () => {
     },
   );
 
+  it('renders the registration page for a valid token', async () => {
+    const { env } = createEnv();
+    const { render, calls } = createRender();
+    const response = await createWorker(render).fetch(
+      admin('/admin/decks/new', { 'Cf-Access-Jwt-Assertion': await token() }),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(calls).toEqual([
+      { url: 'https://deck.example/admin/decks/new', method: 'GET', decks: 1 },
+    ]);
+  });
+
   it('renders the edit page for a known urlId and valid token, without caching and with noindex', async () => {
     const { env } = createEnv();
     const { render, calls } = createRender();
