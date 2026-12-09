@@ -120,6 +120,29 @@ describe('PdfViewer', () => {
     expect(indicator.textContent.trim()).toBe('2 / 3');
     expect(nextBtn.disabled).toBe(false);
 
+    const nextZone = stage.querySelector('.stage-zone-next');
+    const previousZone = stage.querySelector('.stage-zone-previous');
+    if (!(nextZone instanceof HTMLButtonElement) || !(previousZone instanceof HTMLButtonElement)) {
+      throw new Error('Expected click zones on the slide');
+    }
+
+    nextZone.click();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+
+    expect(indicator.textContent.trim()).toBe('3 / 3');
+    expect(nextZone.disabled).toBe(true);
+
+    previousZone.click();
+    previousZone.click();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+
+    expect(indicator.textContent.trim()).toBe('1 / 3');
+    expect(previousZone.disabled).toBe(true);
+
     fixture.destroy();
     expect(fake.destroyed()).toBe(true);
   });

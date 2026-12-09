@@ -106,6 +106,23 @@ function isEditableTarget(target: EventTarget | null): boolean {
         } @else if (status() === 'error') {
           <p class="pdf-status" role="alert">Failed to load PDF slides.</p>
         }
+        <!-- Pointer shortcuts for the toolbar buttons, which keyboard and assistive technology users already have. -->
+        <button
+          type="button"
+          class="stage-zone stage-zone-previous"
+          tabindex="-1"
+          aria-hidden="true"
+          [disabled]="!previousEnabled()"
+          (click)="previousPage()"
+        ></button>
+        <button
+          type="button"
+          class="stage-zone stage-zone-next"
+          tabindex="-1"
+          aria-hidden="true"
+          [disabled]="!nextEnabled()"
+          (click)="nextPage()"
+        ></button>
       </div>
 
       <div class="pdf-controls" role="toolbar" [attr.aria-label]="toolbarAriaLabel()">
@@ -197,6 +214,29 @@ function isEditableTarget(target: EventTarget | null): boolean {
       width: 100%;
       height: 100%;
       object-fit: contain;
+    }
+
+    .stage-zone {
+      position: absolute;
+      inset-block: 0;
+      width: 50%;
+      padding: 0;
+      border: 0;
+      background: none;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .stage-zone:disabled {
+      cursor: default;
+    }
+
+    .stage-zone-previous {
+      left: 0;
+    }
+
+    .stage-zone-next {
+      right: 0;
     }
 
     .pdf-status {
