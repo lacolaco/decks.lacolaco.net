@@ -3,7 +3,7 @@ import type { DeckRequestContext } from './data/deck';
 
 const engine = new AngularAppEngine({
   // `*.lacolaco.workers.dev` hosts serve the branch previews.
-  allowedHosts: ['localhost', 'deck.lacolaco.net', '*.lacolaco.workers.dev'],
+  allowedHosts: ['localhost', 'decks.lacolaco.net', '*.lacolaco.workers.dev'],
 });
 
 /**

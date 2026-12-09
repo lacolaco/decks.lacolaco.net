@@ -1,6 +1,6 @@
-# deck.lacolaco.net
+# decks.lacolaco.net
 
-Source of <https://deck.lacolaco.net>, the list of lacolaco's slide decks. Each deck has its own page that shows a Google Slides embed or a PDF viewer.
+Source of <https://decks.lacolaco.net>, the list of lacolaco's slide decks. Each deck has its own page that shows a Google Slides embed or a PDF viewer.
 
 The site is an Angular application rendered per request on a Cloudflare Worker (`worker/`). The decks live in a Cloudflare D1 database and the PDFs and thumbnails in a Cloudflare R2 bucket, so adding a deck needs neither a build nor a deploy. The Worker serves the built JS, CSS and icons from static assets and answers every other request itself.
 
@@ -53,9 +53,9 @@ The build bundles the Angular application for the browser and the server, then t
 
 ## Adding a deck
 
-Open `https://deck.lacolaco.net/admin` and fill the form: title, slug, published date, and either a Google Slides URL or a PDF file. The site shows the new deck on the next request; the result of the form links to it.
+Open `https://decks.lacolaco.net/admin` and fill the form: title, slug, published date, and either a Google Slides URL or a PDF file. The site shows the new deck on the next request; the result of the form links to it.
 
-- Cloudflare Access protects `/admin` and every path under it (application `deck.lacolaco.net admin`). The Worker also verifies the `Cf-Access-Jwt-Assertion` token itself (RS256 signature, `aud`, `iss`, `exp`; `worker/access.ts`) and answers 403 without a valid one. The team domain and the audience tag are the `ACCESS_ISSUER` and `ACCESS_AUD` variables in `cloudflare.config.ts`.
+- Cloudflare Access protects `/admin` and every path under it (application `decks.lacolaco.net admin`). The Worker also verifies the `Cf-Access-Jwt-Assertion` token itself (RS256 signature, `aud`, `iss`, `exp`; `worker/access.ts`) and answers 403 without a valid one. The team domain and the audience tag are the `ACCESS_ISSUER` and `ACCESS_AUD` variables in `cloudflare.config.ts`.
 - A Google Slides deck: the Worker fetches the thumbnail from the embed page and stores it as `thumbnails/<url_id>.png`.
 - A PDF deck: the browser renders page 1 to a PNG and uploads it with the PDF (up to 20 MiB); the Worker stores them as `pdf/<slug>-<url_id>.pdf` and `pdf/<slug>-<url_id>.png`. The stored names never come from the uploaded file name.
 - The Worker validates every field again, refuses a request from another origin, and deletes the stored files if the D1 insert fails.
@@ -75,5 +75,5 @@ Every other pushed branch gets a preview at `https://<branch>-deck-lacolaco-net.
 node .claude/skills/verify-deck/control.mjs launch
 node .claude/skills/verify-deck/control.mjs http
 node .claude/skills/verify-deck/control.mjs stop
-node .claude/skills/verify-deck/control.mjs http --base https://deck.lacolaco.net
+node .claude/skills/verify-deck/control.mjs http --base https://decks.lacolaco.net
 ```

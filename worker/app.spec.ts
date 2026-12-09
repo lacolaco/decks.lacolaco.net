@@ -287,7 +287,7 @@ describe('worker sitemap and feed', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('application/xml');
     expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate');
-    expect(await response.text()).toContain(`https://deck.lacolaco.net${DECK_PATH}`);
+    expect(await response.text()).toContain(`https://decks.lacolaco.net${DECK_PATH}`);
   });
 });
 

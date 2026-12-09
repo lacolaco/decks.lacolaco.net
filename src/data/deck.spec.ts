@@ -36,11 +36,11 @@ describe('deck helpers', () => {
   });
 
   it('derives route segment, path, canonical url, pdf url, and thumbnail path', () => {
-    expect(SITE_ORIGIN).toBe('https://deck.lacolaco.net');
+    expect(SITE_ORIGIN).toBe('https://decks.lacolaco.net');
     expect(getDeckRouteSegment(VALID_DECK)).toBe('why-write-tests-7fv1rpbe');
     expect(getDeckPath(VALID_DECK)).toBe('/why-write-tests-7fv1rpbe');
     expect(getDeckCanonicalUrl(VALID_DECK)).toBe(
-      'https://deck.lacolaco.net/why-write-tests-7fv1rpbe',
+      'https://decks.lacolaco.net/why-write-tests-7fv1rpbe',
     );
     expect(getDeckThumbnailPath(VALID_DECK)).toBe('/thumbnails/7fv1rpbe.png');
     expect(getDeckPdfUrl(VALID_DECK.source)).toBeNull();

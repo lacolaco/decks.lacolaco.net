@@ -23,7 +23,7 @@ export interface DeckRequestContext {
   decks: readonly Deck[];
 }
 
-export const SITE_ORIGIN = 'https://deck.lacolaco.net';
+export const SITE_ORIGIN = 'https://decks.lacolaco.net';
 export const SITE_NAME = 'lacolaco://decks';
 export const AUTHOR = { name: 'lacolaco', url: 'https://lacolaco.net' } as const;
 

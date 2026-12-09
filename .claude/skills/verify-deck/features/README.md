@@ -1,10 +1,10 @@
-# deck.lacolaco.net verification map
+# decks.lacolaco.net verification map
 
 The maintained source for verifying what a visitor can do. Read this, then the matching feature file. `C` is the shell function defined in `SKILL.md`.
 
 ## Baseline preconditions
 
-- A local instance from `C launch`, or the live site through `--base https://deck.lacolaco.net`.
+- A local instance from `C launch`, or the live site through `--base https://decks.lacolaco.net`.
 - `C doctor` reports `"healthy": true`.
 - Decks come from the local D1 and R2 that `C launch` seeds (`migrations/` and `.cache/r2/`; see `SKILL.md`). To add a deck to a running local instance, insert a row with `pnpm exec cf d1 raw --local --persist-to .cloudflare/state ...` and put its files with `cf r2 objects put --local`; no rebuild or restart.
 

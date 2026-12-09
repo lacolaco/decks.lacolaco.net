@@ -7,7 +7,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "deck.lacolaco.net": {
+    "decks.lacolaco.net": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -69,10 +69,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "deck.lacolaco.net:build:production"
+              "buildTarget": "decks.lacolaco.net:build:production"
             },
             "development": {
-              "buildTarget": "deck.lacolaco.net:build:development"
+              "buildTarget": "decks.lacolaco.net:build:development"
             }
           },
           "defaultConfiguration": "development"

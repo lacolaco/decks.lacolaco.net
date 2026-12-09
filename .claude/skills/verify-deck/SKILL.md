@@ -1,9 +1,9 @@
 ---
 name: verify-deck
-description: Drive deck.lacolaco.net (the slide-collection web site, Angular SSR on Cloudflare Workers with D1 and R2) the way a visitor does and capture proof. Use after changing pages, deck data, the Worker redirect, or build scripts, and after a deploy to check the live site.
+description: Drive decks.lacolaco.net (the slide-collection web site, Angular SSR on Cloudflare Workers with D1 and R2) the way a visitor does and capture proof. Use after changing pages, deck data, the Worker redirect, or build scripts, and after a deploy to check the live site.
 ---
 
-# Verify deck.lacolaco.net
+# Verify decks.lacolaco.net
 
 The surface is a public web site: a list of decks, one page per deck (Google Slides embed or PDF viewer), and a Worker that redirects other spellings of a deck URL. There is no login and no stored state.
 
@@ -26,14 +26,14 @@ C launch              # seeds a local D1 and R2, then starts `vite preview` deta
 - The port is whatever Vite picked (4173, or the next free one). Read it from the output; `C` remembers it in `.verify/instance.json`.
 - `/admin` on `url` answers 403, as it does without Cloudflare Access. `adminUrl` is the same instance behind `admin-proxy.mjs`, which adds a token from the test issuer to every request: the screen opens and registers decks there in any browser. Whenever a person is to look at the local `/admin`, give them `adminUrl` (`C doctor` prints it again); never report that it needs a sign-in.
 - One instance per checkout. Use a second worktree for a second instance.
-- The live site needs no launch: pass `--base https://deck.lacolaco.net` to `doctor` and `http`.
+- The live site needs no launch: pass `--base https://decks.lacolaco.net` to `doctor` and `http`.
 - `https://deck-lacolaco-net.lacolaco.workers.dev` sits behind Cloudflare Access and answers 302 to a login; do not verify there.
 
 ## Doctor
 
 ```sh
 C doctor                                   # the instance this checkout launched
-C doctor --base https://deck.lacolaco.net  # the live site
+C doctor --base https://decks.lacolaco.net  # the live site
 ```
 
 Read-only. Exit 0 and `"healthy": true` mean: the process this checkout started is alive (local only), the list answers 200 with the site title, and it has deck cards. Run it first whenever a drive step looks wrong. A local instance serves a copy of the build output taken when `launch` ran: after a rebuild or any change under `dist/`, run `stop` and `launch` again. An unreachable target reports `"healthy": false` with the fetch error.
@@ -45,7 +45,7 @@ HTTP journeys (list, redirects, PDF files, SEO, cache and security headers, feed
 ```sh
 C http                       # all journeys
 C http --feature redirect    # one of: list, redirect, pdf, seo, cache, security, feed, brand, footer, social, notfound, theme, events, admin
-C http --base https://deck.lacolaco.net
+C http --base https://decks.lacolaco.net
 ```
 
 Scripted browser journey (search box; Playwright `playwright-core` driving the Chrome channel, installed Google Chrome required):
@@ -53,7 +53,7 @@ Scripted browser journey (search box; Playwright `playwright-core` driving the C
 ```sh
 node .claude/skills/verify-deck/browser-search.mjs                 # the instance from `launch`
 node .claude/skills/verify-deck/browser-search.mjs --width 375 --shots <dir>
-node .claude/skills/verify-deck/browser-search.mjs --base https://deck.lacolaco.net
+node .claude/skills/verify-deck/browser-search.mjs --base https://decks.lacolaco.net
 ```
 
 It types queries, asserts the visible cards, the announced count and the empty-result message, clears the box, and fails on any console error, warning or CSP violation. Evidence JSON goes to `.verify/evidence/` like `http`; `--shots` also saves full-page screenshots. Exit code is 0 only when every check passed.
@@ -62,7 +62,7 @@ Theme in a real browser (dark/light emulation, first paint, toggle, storage, con
 
 ```sh
 node .claude/skills/verify-deck/browser-theme.mjs                  # the instance from `launch`
-node .claude/skills/verify-deck/browser-theme.mjs --base https://deck.lacolaco.net
+node .claude/skills/verify-deck/browser-theme.mjs --base https://decks.lacolaco.net
 ```
 
 Exit 0 only when every check passed; evidence goes to `.verify/evidence/<stamp>-browser-theme.json`.

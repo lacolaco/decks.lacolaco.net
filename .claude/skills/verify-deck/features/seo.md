@@ -4,12 +4,12 @@ Every page exposes its canonical URL, `/sitemap.xml` lists the root and every de
 
 ## Sub-features
 
-- `seo-canonical` the list page (`/`) and each deck page (`/<slug>-<id>`) have exactly one `<link rel="canonical">` pointing to `https://deck.lacolaco.net/...`, and client-side navigation updates it in place without duplicates.
+- `seo-canonical` the list page (`/`) and each deck page (`/<slug>-<id>`) have exactly one `<link rel="canonical">` pointing to `https://decks.lacolaco.net/...`, and client-side navigation updates it in place without duplicates.
 - `seo-title` the list page `<title>` is `lacolaco://decks`, and each deck page `<title>` equals that deck's card title on the list page, with no site name or separator.
 - `seo-description` the list page has exactly one `<meta name="description">` with `lacolacoの発表資料置き場`; every deck page has exactly one, from `deckDescription` (`src/data/deck.ts`): the deck's own `description` with whitespace collapsed, or `<title> — lacolacoの発表資料 (<YYYY-MM-DD>)` for a deck without one. Client-side navigation updates the one tag in place.
 - `seo-jsonld` every deck page has exactly one `<script type="application/ld+json">` in `<head>`: a schema.org `PresentationDigitalDocument` with `name` (the card title), `datePublished` (the deck's ISO `publishedAt`), `author` (`Person` `lacolaco`, `https://lacolaco.net`), `url` (the canonical link), `image` (equal to `og:image`) and `description` only when the deck has its own. The list page and the not-found page have none. The block is data, so the CSP needs no hash for it.
 - `seo-sitemap` `/sitemap.xml` responds 200 with a sitemaps.org `<urlset>` containing the root URL and every deck's canonical URL.
-- `seo-robots` `/robots.txt` responds 200 with `User-agent: *`, `Content-Signal: search=yes, ai-input=yes, ai-train=no`, `Allow: /`, a `Disallow: /` group for AI training crawlers, and `Sitemap: https://deck.lacolaco.net/sitemap.xml`.
+- `seo-robots` `/robots.txt` responds 200 with `User-agent: *`, `Content-Signal: search=yes, ai-input=yes, ai-train=no`, `Allow: /`, a `Disallow: /` group for AI training crawlers, and `Sitemap: https://decks.lacolaco.net/sitemap.xml`.
 
 ## How to get to it (user POV)
 
