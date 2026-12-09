@@ -6,6 +6,7 @@ import {
   getDeckPdfUrl,
   getDeckRouteSegment,
 } from '../../../data/deck';
+import { renderDescription } from '../../../data/deck-description';
 import { DECKS } from '../../decks';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
@@ -48,8 +49,8 @@ import { ShareButton } from './share-button';
                   {{ publishedDate() }}
                 </time>
               </header>
-              @if (current.description; as description) {
-                <p class="deck-description">{{ description }}</p>
+              @if (descriptionHtml(); as description) {
+                <div class="deck-description" [innerHTML]="description"></div>
               }
               @if (current.links; as links) {
                 <section class="deck-links" aria-labelledby="deck-links-heading">
@@ -153,9 +154,25 @@ import { ShareButton } from './share-button';
 
     .deck-description {
       margin: var(--space-lg) 0 0;
-      white-space: pre-line;
       overflow-wrap: anywhere;
       line-height: 1.8;
+    }
+
+    .deck-description > :first-child {
+      margin-top: 0;
+    }
+
+    .deck-description > :last-child {
+      margin-bottom: 0;
+    }
+
+    .deck-description :is(ul, ol) {
+      padding-left: 1.5em;
+    }
+
+    .deck-description code {
+      font-family: ui-monospace, monospace;
+      font-size: 0.9em;
     }
 
     .deck-links {
@@ -207,6 +224,11 @@ export class DeckDetail {
   protected readonly deck = computed(() =>
     this.decks.find((entry) => getDeckRouteSegment(entry) === this.deckSlugId()),
   );
+
+  protected readonly descriptionHtml = computed(() => {
+    const description = this.deck()?.description;
+    return description ? renderDescription(description) : null;
+  });
 
   protected readonly publishedDate = computed(() => {
     const current = this.deck();

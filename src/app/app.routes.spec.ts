@@ -117,7 +117,7 @@ describe('app routes meta description', () => {
     expect(descriptions(doc)).toEqual(['lacolacoの発表資料置き場']);
 
     await router.navigateByUrl(getDeckPath(described));
-    expect(descriptions(doc)).toEqual(['Line one line "two" <b> & more']);
+    expect(descriptions(doc)).toEqual(['Line one line "two" & more']);
 
     await router.navigateByUrl(getDeckPath(plain));
     expect(descriptions(doc)).toEqual([deckDescription(plain)]);

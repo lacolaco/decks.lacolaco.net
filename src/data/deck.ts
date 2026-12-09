@@ -1,3 +1,5 @@
+import { descriptionText } from './deck-description';
+
 export type DeckSource =
   | { kind: 'google-slides'; presentationId: string; resourceKey?: string }
   | { kind: 'google-slides-published'; publishedId: string }
@@ -88,7 +90,7 @@ const collapseWhitespace = (text: string): string => text.replace(/\s+/g, ' ').t
 
 /** The deck's own description, or one generated from its title and publish date. */
 export function deckDescription(deck: Deck): string {
-  const own = deck.description ? collapseWhitespace(deck.description) : '';
+  const own = deck.description ? descriptionText(deck.description) : '';
   return (
     own ||
     `${collapseWhitespace(deck.title)} — ${AUTHOR.name}の発表資料 (${formatDeckDate(deck.publishedAt)})`
@@ -105,7 +107,7 @@ export function deckStructuredData(deck: Deck): Record<string, unknown> {
     author: { '@type': 'Person', name: AUTHOR.name, url: AUTHOR.url },
     url: getDeckCanonicalUrl(deck),
     image: `${SITE_ORIGIN}${getDeckThumbnailPath(deck)}`,
-    ...(deck.description ? { description: collapseWhitespace(deck.description) } : {}),
+    ...(deck.description ? { description: descriptionText(deck.description) } : {}),
   };
 }
 
