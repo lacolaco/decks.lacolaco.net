@@ -247,7 +247,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
     .page-indicator {
       min-width: 5.5rem;
       padding-inline: var(--space-sm);
-      font-family: var(--font-mono);
+      font-family: var(--font-sans);
       font-size: var(--font-size-sm);
     }
 

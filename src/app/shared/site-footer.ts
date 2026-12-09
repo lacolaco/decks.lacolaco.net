@@ -13,7 +13,7 @@ import { AUTHOR } from '../../data/deck';
   styles: `
     .site-footer {
       margin-top: var(--space-xl);
-      font-family: var(--font-mono);
+      font-family: var(--font-sans);
       font-size: var(--font-size-xs);
       color: var(--text-muted);
     }

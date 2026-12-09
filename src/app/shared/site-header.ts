@@ -158,19 +158,6 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     </header>
   `,
   styles: `
-    /* Stays on screen over a long list, so the search and the way home are always one tap away. */
-    :host {
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      display: block;
-    }
-
-    .site-header {
-      background-color: var(--bg);
-      border-bottom: 1px solid var(--border);
-    }
-
     .header-row {
       /* Positioned for a projected action that covers the row, such as the search field on a narrow screen. */
       position: relative;
@@ -183,11 +170,11 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
 
     .site-title {
       margin: 0;
-      font-family: var(--font-mono);
+      font-family: var(--font-site-name);
       font-size: var(--font-size-base);
-      font-weight: var(--font-weight-strong);
-      letter-spacing: -0.02em;
-      line-height: 1;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.4;
       white-space: nowrap;
     }
 

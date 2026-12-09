@@ -23,6 +23,7 @@ const CONTENT_SECURITY_POLICY = [
   // Prerendered HTML has inline <style> blocks and style attributes, and Angular adds component styles at runtime.
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self'",
+  "font-src 'self'",
   "connect-src 'self' https://cloudflareinsights.com",
   "manifest-src 'self'",
   "worker-src 'self'",

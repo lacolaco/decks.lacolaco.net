@@ -116,7 +116,7 @@ import { PdfViewer } from './pdf-viewer';
     .deck-title {
       margin: 0;
       font-size: var(--font-size-title);
-      font-weight: var(--font-weight-strong);
+      font-weight: 500;
       line-height: 1.35;
       letter-spacing: -0.01em;
       font-feature-settings: 'palt';
@@ -126,7 +126,7 @@ import { PdfViewer } from './pdf-viewer';
     }
 
     .deck-date {
-      font-family: var(--font-mono);
+      font-family: var(--font-sans);
       font-size: var(--font-size-sm);
       color: var(--text-muted);
     }

@@ -84,14 +84,10 @@ interface DeckCardView {
       padding-block: var(--page-padding-block);
     }
 
-    /* The page's one line of prose, set as its heading so the eye starts there and drops into the grid. */
     .site-description {
-      margin: 0 0 var(--space-xl);
-      font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem);
-      font-weight: var(--font-weight-strong);
-      line-height: 1.3;
-      letter-spacing: -0.01em;
-      font-feature-settings: 'palt';
+      margin: 0 0 var(--space-md);
+      font-size: var(--font-size-sm);
+      color: var(--text-muted);
     }
 
     /* Heard, not seen: the query in the header's search field already shows what the list is filtered by. */
@@ -170,7 +166,7 @@ interface DeckCardView {
     .card-title {
       margin: 0;
       font-size: var(--font-size-base);
-      font-weight: var(--font-weight-strong);
+      font-weight: 700;
       line-height: 1.5;
       /* Proportional kana and punctuation, so a Japanese title sets as tightly as the Latin words in it. */
       font-feature-settings: 'palt';
@@ -180,7 +176,7 @@ interface DeckCardView {
     }
 
     .card-date {
-      font-family: var(--font-mono);
+      font-family: var(--font-sans);
       font-size: var(--font-size-xs);
       line-height: 1.4;
       color: var(--text-muted);
