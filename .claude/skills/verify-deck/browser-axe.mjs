@@ -84,12 +84,19 @@ async function openMenu(page, menuName) {
 }
 
 const list = await open(views[0], '/', true);
-const slidesPath = await list.page.locator('a.deck-card').first().getAttribute('href');
+// A Google Slides deck is a card without a PDF thumbnail; the first card may be a PDF deck.
+const slidesPath = await list.page
+  .locator('a.deck-card:not(:has(img[src^="/pdf/"]))')
+  .first()
+  .getAttribute('href');
 const pdfPath = await list.page
   .locator('a.deck-card:has(img[src^="/pdf/"])')
   .first()
   .getAttribute('href');
 await list.context.close();
+if (!slidesPath || !pdfPath) {
+  throw new Error(`The list needs a Google Slides deck and a PDF deck: ${slidesPath}, ${pdfPath}`);
+}
 
 for (const view of views) {
   for (const path of ['/', '/no-such-deck-for-axe']) {
