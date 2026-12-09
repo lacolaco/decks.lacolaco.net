@@ -489,6 +489,7 @@ describe('purgeDecksCache', () => {
 describe('updateDeck', () => {
   const validPayload = (overrides: Record<string, unknown> = {}) => ({
     title: ' Updated title ',
+    slug: 'renamed-deck',
     publishedDate: '2026-10-01',
     description: ' Line one\nLine two ',
     links: [{ title: ' Repository ', url: ' https://github.com/lacolaco ' }],
@@ -589,6 +590,7 @@ describe('updateDeck', () => {
         JSON.stringify(
           validPayload({
             title: ' ',
+            slug: 'Bad Slug',
             publishedDate: '2026-02-30',
             links: [
               { title: ' ', url: 'http://example.com/' },
@@ -606,6 +608,7 @@ describe('updateDeck', () => {
     const errors = await errorsOf(response);
     expect(errors.map((error) => error.field)).toEqual([
       'title',
+      'slug',
       'publishedDate',
       'links.0.title',
       'links.0.url',
@@ -628,13 +631,14 @@ describe('updateDeck', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       id: EXISTING.id,
-      path: '/why-write-tests-mh6w7ey1',
+      path: '/renamed-deck-mh6w7ey1',
       cachePurged: true,
     });
     expect(updates).toEqual([
       {
-        sql: 'UPDATE decks SET title = ?, published_at = ?, description = ?, links = ? WHERE id = ?',
+        sql: 'UPDATE decks SET slug = ?, title = ?, published_at = ?, description = ?, links = ? WHERE id = ?',
         values: [
+          'renamed-deck',
           'Updated title',
           '2026-10-01T00:00:00+09:00',
           'Line one\nLine two',
@@ -658,6 +662,7 @@ describe('updateDeck', () => {
     );
     expect(response.status).toBe(200);
     expect(updates[0].values).toEqual([
+      'renamed-deck',
       'Updated title',
       '2026-10-01T00:00:00+09:00',
       null,

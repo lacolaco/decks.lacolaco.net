@@ -43,6 +43,7 @@ export interface DeckEntryFields {
 /** The fields of the deck edit form, and the names the update API reports an error under. */
 export type DeckEditField =
   | 'title'
+  | 'slug'
   | 'publishedDate'
   | 'description'
   | 'links'
@@ -52,6 +53,8 @@ export type DeckEditField =
 
 export interface DeckEditFields {
   title: string;
+  /** Changing it changes the public URL; the old one redirects by its url id. */
+  slug: string;
   /** `YYYY-MM-DD`, a day in Japan Standard Time. */
   publishedDate: string;
   description: string;
@@ -205,6 +208,10 @@ export function validateEditFields(fields: DeckEditFields): DeckEditError[] {
   const title = titleError(fields.title);
   if (title !== undefined) {
     errors.push({ field: 'title', message: title });
+  }
+  const slug = slugError(fields.slug);
+  if (slug !== undefined) {
+    errors.push({ field: 'slug', message: slug });
   }
   const date = publishedDateError(fields.publishedDate);
   if (date !== undefined) {

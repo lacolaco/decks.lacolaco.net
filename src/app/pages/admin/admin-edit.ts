@@ -18,6 +18,7 @@ import {
   linkUrlError,
   publishedAtOfDate,
   publishedDateError,
+  slugError,
   titleError,
   type DeckEditField,
   type DeckEditFields,
@@ -30,6 +31,7 @@ import { applyAdminNoindex, errorOf, invalid } from './form-helpers';
 
 interface EditFormModel {
   title: string;
+  slug: string;
   publishedDate: string;
   description: string;
   links: DeckLink[];
@@ -72,6 +74,29 @@ interface EditFormModel {
                 />
                 @if (titleMessage) {
                   <p class="error" id="title-error">{{ titleMessage }}</p>
+                }
+              </div>
+
+              @let slugMessage = errorOf(form.slug);
+              <div class="field">
+                <label class="label" for="slug">Slug</label>
+                <input
+                  id="slug"
+                  class="input"
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  [formField]="form.slug"
+                  [attr.aria-invalid]="slugMessage ? 'true' : null"
+                  [attr.aria-describedby]="slugMessage ? 'slug-hint slug-error' : 'slug-hint'"
+                />
+                <p class="hint" id="slug-hint">
+                  Lowercase letters, digits and hyphens. It starts the deck's URL; the old URL
+                  redirects to the new one.
+                </p>
+                @if (slugMessage) {
+                  <p class="error" id="slug-error">{{ slugMessage }}</p>
                 }
               </div>
 
@@ -207,6 +232,7 @@ export class AdminEdit {
   protected readonly model = linkedSignal(() => this.modelOf(this.deck()));
   protected readonly form = form(this.model, (path) => {
     validate(path.title, ({ value }) => invalid(titleError(value())));
+    validate(path.slug, ({ value }) => invalid(slugError(value())));
     validate(path.publishedDate, ({ value }) => invalid(publishedDateError(value())));
     applyEach(path.links, (linkPath) => {
       validate(linkPath.title, ({ value }) => invalid(linkTitleError(value())));
@@ -246,10 +272,11 @@ export class AdminEdit {
 
   private modelOf(deck: Deck | undefined): EditFormModel {
     if (!deck) {
-      return { title: '', publishedDate: '', description: '', links: [] };
+      return { title: '', slug: '', publishedDate: '', description: '', links: [] };
     }
     return {
       title: deck.title,
+      slug: deck.slug,
       publishedDate: formatDeckDate(deck.publishedAt),
       description: deck.description ?? '',
       links: (deck.links ?? []).map((link) => ({ ...link })),
@@ -265,6 +292,7 @@ export class AdminEdit {
     const raw = this.model();
     const fields: DeckEditFields = {
       title: raw.title.trim(),
+      slug: raw.slug,
       publishedDate: raw.publishedDate,
       description: raw.description.trim(),
       links: raw.links.map((link) => ({
@@ -283,7 +311,7 @@ export class AdminEdit {
       const publishedAt = publishedAtOfDate(fields.publishedDate) ?? current.publishedAt;
       const updated: Deck = {
         id: current.id,
-        slug: current.slug,
+        slug: fields.slug,
         title: fields.title,
         publishedAt,
         source: current.source,
@@ -309,6 +337,8 @@ export class AdminEdit {
     switch (field) {
       case 'title':
         return this.form.title;
+      case 'slug':
+        return this.form.slug;
       case 'publishedDate':
         return this.form.publishedDate;
       case 'description':
@@ -335,6 +365,7 @@ export class AdminEdit {
     }
     const first = [
       this.form.title,
+      this.form.slug,
       this.form.publishedDate,
       this.form.description,
       ...linkFields,

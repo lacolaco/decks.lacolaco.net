@@ -770,6 +770,7 @@ describe('worker admin routes', () => {
         },
         body: JSON.stringify({
           title: 'Updated title',
+          slug: 'why-write-tests',
           publishedDate: '2026-09-12',
           description: '',
           links: [],

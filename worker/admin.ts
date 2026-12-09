@@ -319,7 +319,7 @@ export async function registerDeck(
   return purgeAndRespond(saved, 201, deps.purgeCache);
 }
 
-/** Updates a deck's editable metadata (`title`, `publishedDate`, `description`, `links`) from a JSON PUT request. */
+/** Updates a deck's editable metadata (`title`, `slug`, `publishedDate`, `description`, `links`) from a JSON PUT request. */
 export async function updateDeck(
   request: Request,
   env: Pick<AdminEnv, 'DB'>,
@@ -359,6 +359,7 @@ export async function updateDeck(
   }
   const raw = parsed as {
     title?: unknown;
+    slug?: unknown;
     publishedDate?: unknown;
     description?: unknown;
     links?: unknown;
@@ -403,6 +404,7 @@ export async function updateDeck(
 
   const fields: DeckEditFields = {
     title: typeof raw.title === 'string' ? raw.title.trim() : '',
+    slug: typeof raw.slug === 'string' ? raw.slug : '',
     publishedDate: typeof raw.publishedDate === 'string' ? raw.publishedDate : '',
     description: typeof raw.description === 'string' ? raw.description.trim() : '',
     links,
@@ -418,7 +420,7 @@ export async function updateDeck(
   }
   const updated: Deck = {
     id: existing.id,
-    slug: existing.slug,
+    slug: fields.slug,
     title: fields.title,
     publishedAt,
     source: existing.source,
@@ -432,9 +434,10 @@ export async function updateDeck(
 
   try {
     await env.DB.prepare(
-      'UPDATE decks SET title = ?, published_at = ?, description = ?, links = ? WHERE id = ?',
+      'UPDATE decks SET slug = ?, title = ?, published_at = ?, description = ?, links = ? WHERE id = ?',
     )
       .bind(
+        updated.slug,
         updated.title,
         updated.publishedAt,
         updated.description ?? null,

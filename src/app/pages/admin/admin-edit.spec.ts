@@ -60,7 +60,7 @@ async function submit(fixture: ComponentFixture<AdminEdit>): Promise<void> {
 }
 
 describe('AdminEdit', () => {
-  it('loads the deck metadata and renders neither slug nor source inputs', async () => {
+  it('loads the deck metadata, slug included, and renders no source inputs', async () => {
     const { fixture, element } = setup();
     await fixture.whenStable();
 
@@ -73,7 +73,7 @@ describe('AdminEdit', () => {
     expect(inputOf(element, 'link-url-0').value).toBe('https://github.com/lacolaco/example');
     expect(inputOf(element, 'link-title-1').value).toBe('Notes');
     expect(inputOf(element, 'link-url-1').value).toBe('https://lacolaco.net/notes');
-    expect(element.querySelector('#slug')).toBeNull();
+    expect(inputOf(element, 'slug').value).toBe(DECK_WITH_METADATA.slug);
     expect(element.querySelector('#slides-url')).toBeNull();
     expect(element.querySelector('#pdf')).toBeNull();
     expect(element.querySelector('input[type="radio"]')).toBeNull();
@@ -84,6 +84,7 @@ describe('AdminEdit', () => {
     await fixture.whenStable();
 
     type(element, 'title', ' Updated title ');
+    type(element, 'slug', 'renamed-deck');
     type(element, 'published-date', '2026-10-01');
     type(element, 'description', ' Updated description ');
     type(element, 'link-title-0', ' Repo ');
@@ -96,6 +97,7 @@ describe('AdminEdit', () => {
         id: DECK_WITH_METADATA.id,
         fields: {
           title: 'Updated title',
+          slug: 'renamed-deck',
           publishedDate: '2026-10-01',
           description: 'Updated description',
           links: [
@@ -112,6 +114,7 @@ describe('AdminEdit', () => {
     expect(status?.textContent).not.toContain('cache');
     expect(TestBed.inject(AdminDecks).byUrlId(getDeckUrlId(DECK_WITH_METADATA))).toMatchObject({
       title: 'Updated title',
+      slug: 'renamed-deck',
       publishedAt: '2026-10-01T00:00:00+09:00',
       description: 'Updated description',
     });
@@ -165,6 +168,7 @@ describe('AdminEdit', () => {
         id: plainDeck.id,
         fields: {
           title: plainDeck.title,
+          slug: plainDeck.slug,
           publishedDate: formatDeckDate(plainDeck.publishedAt),
           description: '',
           links: [{ title: 'Second', url: 'https://example.com/2' }],

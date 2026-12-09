@@ -159,6 +159,7 @@ describe('admin paths and edit validation', () => {
     expect(
       validateEditFields({
         title: 'Valid title',
+        slug: 'valid-slug',
         publishedDate: '2026-09-12',
         description: '',
         links: [],
@@ -167,12 +168,14 @@ describe('admin paths and edit validation', () => {
 
     const errors = validateEditFields({
       title: ' ',
+      slug: 'Bad Slug',
       publishedDate: '2026-02-30',
       description: '',
       links: [{ title: ' ', url: 'http://example.com/' }],
     });
     expect(errors.map((e) => e.field)).toEqual([
       'title',
+      'slug',
       'publishedDate',
       'links.0.title',
       'links.0.url',
