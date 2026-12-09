@@ -26,5 +26,5 @@ A visitor sees small movements that answer an action: a deck's thumbnail grows i
 
 - Do not run it against the live site: every visit stores `page_view` events.
 - The name must be on exactly one element per snapshot. Two cards with `deck-media` at once make the browser skip the whole transition.
-- The Google Slides embed logs warnings of its own origin; the script counts only messages of the site's origin.
+- The Google Slides embed logs warnings of its own origin; the script counts only messages of the site's origin. A published embed also throws uncaught errors (`Unexpected token '>'`, seen 2026-12-09) that reach `pageerror` with no source, so the script serves `docs.google.com` blank; the morph moves the viewer's frame, not the embed's content.
 - A PDF page that is still loading is captured as it is; the morph then ends on the viewer's placeholder.
