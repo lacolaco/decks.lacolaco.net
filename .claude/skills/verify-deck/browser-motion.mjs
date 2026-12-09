@@ -34,6 +34,11 @@ async function open(reducedMotion) {
     viewport: { width: 1280, height: 900 },
     reducedMotion,
   });
+  // The published Google Slides embed throws its own uncaught errors, which reach `pageerror` without a source.
+  // The morph moves the viewer's frame, not the embed's content, so the embed is served blank.
+  await context.route(/^https:\/\/docs\.google\.com\//, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '' }),
+  );
   const page = await context.newPage();
   const problems = [];
   page.on('console', (message) => {
