@@ -132,9 +132,15 @@ describe('DeckDetail', () => {
       ],
     };
     const plain: Deck = { ...base, id: '01M28FQ3C071G50PVT7FV1RPBF', slug: 'fixture-plain' };
+    const linked: Deck = {
+      ...base,
+      id: '01M28FQ3C071G50PVT7FV1RPBG',
+      slug: 'fixture-linked',
+      description: 'See [the docs](https://angular.dev) and **this**.',
+    };
 
     beforeEach(() => {
-      TestBed.overrideProvider(DECKS, { useValue: [...FIXTURE_DECKS, described, plain] });
+      TestBed.overrideProvider(DECKS, { useValue: [...FIXTURE_DECKS, described, plain, linked] });
     });
 
     async function render(deck: Deck): Promise<HTMLElement> {
@@ -144,15 +150,23 @@ describe('DeckDetail', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
-    it('shows the description as plain text with line breaks preserved', async () => {
+    it('renders the description as Markdown without raw HTML', async () => {
       const element = await render(described);
       const description = element.querySelector('.deck-description');
       if (!description) {
         throw new Error('Expected a description element');
       }
-      expect(description.textContent).toBe('First line\nSecond <b>line</b>');
+      expect(description.querySelector('br')).not.toBeNull();
+      expect(description.textContent.trim()).toBe('First lineSecond line');
       expect(description.querySelector('b')).toBeNull();
-      expect(getComputedStyle(description).whiteSpace).toBe('pre-line');
+    });
+
+    it('renders links in the description', async () => {
+      const element = await render(linked);
+      const link = element.querySelector<HTMLAnchorElement>('.deck-description a');
+      expect(link?.getAttribute('href')).toBe('https://angular.dev');
+      expect(link?.textContent).toBe('the docs');
+      expect(element.querySelector('.deck-description strong')?.textContent).toBe('this');
     });
 
     it('lists the links in a named section', async () => {

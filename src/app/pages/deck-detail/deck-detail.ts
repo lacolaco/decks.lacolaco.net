@@ -11,11 +11,12 @@ import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { PdfViewer } from '../../pdf-viewer';
 import { SiteEvents } from '../../shared/site-events';
+import { DeckDescription } from './deck-description';
 import { ShareButton } from './share-button';
 
 @Component({
   selector: 'deck-detail',
-  imports: [SiteFooter, SiteHeader, PdfViewer, ShareButton],
+  imports: [SiteFooter, SiteHeader, PdfViewer, ShareButton, DeckDescription],
   template: `
     <div class="page-shell">
       <deck-site-header />
@@ -49,7 +50,7 @@ import { ShareButton } from './share-button';
                 </time>
               </header>
               @if (current.description; as description) {
-                <p class="deck-description">{{ description }}</p>
+                <deck-description class="deck-description" [source]="description" />
               }
               @if (current.links; as links) {
                 <section class="deck-links" aria-labelledby="deck-links-heading">
@@ -153,7 +154,6 @@ import { ShareButton } from './share-button';
 
     .deck-description {
       margin: var(--space-lg) 0 0;
-      white-space: pre-line;
       overflow-wrap: anywhere;
       line-height: 1.8;
     }

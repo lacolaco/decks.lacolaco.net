@@ -50,6 +50,6 @@ describe('socialTags', () => {
     const tags = socialTags({ kind: 'deck', deck });
     expect(tags['og:title']).toBe('A "quoted" <b> & more');
     expect(tags['og:image:alt']).toBe('A "quoted" <b> & more — Slide 1');
-    expect(tags['og:description']).toBe('Line one line "two" <b> & more');
+    expect(tags['og:description']).toBe('Line one line "two" & more');
   });
 });

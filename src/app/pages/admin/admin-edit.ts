@@ -133,8 +133,14 @@ interface EditFormModel {
                   rows="4"
                   [formField]="form.description"
                   [attr.aria-invalid]="descriptionMessage ? 'true' : null"
-                  [attr.aria-describedby]="descriptionMessage ? 'description-error' : null"
+                  [attr.aria-describedby]="
+                    descriptionMessage ? 'description-hint description-error' : 'description-hint'
+                  "
                 ></textarea>
+                <p class="hint" id="description-hint">
+                  Markdown: paragraphs, line breaks, emphasis, links, lists and inline code. Raw
+                  HTML and images are not shown.
+                </p>
                 @if (descriptionMessage) {
                   <p class="error" id="description-error">{{ descriptionMessage }}</p>
                 }
