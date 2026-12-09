@@ -88,9 +88,12 @@ export function formatDeckDate(publishedAt: string): string {
 
 const collapseWhitespace = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
+const ownDescription = (deck: Deck): string =>
+  deck.description ? descriptionText(deck.description) : '';
+
 /** The deck's own description, or one generated from its title and publish date. */
 export function deckDescription(deck: Deck): string {
-  const own = deck.description ? descriptionText(deck.description) : '';
+  const own = ownDescription(deck);
   return (
     own ||
     `${collapseWhitespace(deck.title)} — ${AUTHOR.name}の発表資料 (${formatDeckDate(deck.publishedAt)})`
@@ -99,6 +102,7 @@ export function deckDescription(deck: Deck): string {
 
 /** The schema.org `PresentationDigitalDocument` of a deck page. */
 export function deckStructuredData(deck: Deck): Record<string, unknown> {
+  const description = ownDescription(deck);
   return {
     '@context': 'https://schema.org',
     '@type': 'PresentationDigitalDocument',
@@ -107,7 +111,7 @@ export function deckStructuredData(deck: Deck): Record<string, unknown> {
     author: { '@type': 'Person', name: AUTHOR.name, url: AUTHOR.url },
     url: getDeckCanonicalUrl(deck),
     image: `${SITE_ORIGIN}${getDeckThumbnailPath(deck)}`,
-    ...(deck.description ? { description: descriptionText(deck.description) } : {}),
+    ...(description ? { description } : {}),
   };
 }
 

@@ -23,7 +23,33 @@ describe('renderDescription', () => {
   });
 });
 
+describe('renderDescription links', () => {
+  it.each(['javascript:alert(1)', 'data:text/html,x', 'vbscript:alert(1)', 'JaVaScRiPt:alert(1)'])(
+    'keeps only the text of a %s link',
+    (href) => {
+      const html = renderDescription(`[x](${href})`);
+      expect(html).not.toContain('<a');
+      expect(html).toContain('x');
+    },
+  );
+
+  it('keeps https, mailto and site-relative links', () => {
+    const html = renderDescription('[a](https://a.test) [b](mailto:b@a.test) [c](/c)');
+    expect(html).toContain('href="https://a.test"');
+    expect(html).toContain('href="mailto:b@a.test"');
+    expect(html).toContain('href="/c"');
+  });
+});
+
 describe('descriptionText', () => {
+  it('separates nested list items', () => {
+    expect(descriptionText('- item 1\n  - nested 1\n- item 2')).toBe('item 1 nested 1 item 2');
+  });
+
+  it('is empty for a description of only an image', () => {
+    expect(descriptionText('![alt](https://x.test/a.png)')).toBe('');
+  });
+
   it('flattens Markdown to one line of text', () => {
     expect(
       descriptionText(

@@ -245,4 +245,9 @@ describe('deckStructuredData', () => {
     expect(data['description']).toBe('Own');
     expect(data['image']).toBe(`${SITE_ORIGIN}/pdf/talk.png`);
   });
+
+  it('leaves out a description with no text once the Markdown is removed', () => {
+    const data = deckStructuredData({ ...VALID_DECK, description: '![alt](https://x.test/a.png)' });
+    expect(data).not.toHaveProperty('description');
+  });
 });

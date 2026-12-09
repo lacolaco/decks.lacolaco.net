@@ -7,6 +7,10 @@ const markdown = new Marked({
   renderer: {
     html: () => '',
     image: () => '',
+    link({ href, tokens }) {
+      // Only web and mail links survive; any other scheme (javascript:, data:, vbscript:) keeps its text alone.
+      return /^(https?:|mailto:|\/|#)/i.test(href) ? false : this.parser.parseInline(tokens);
+    },
   },
 });
 
@@ -18,6 +22,7 @@ export function renderDescription(source: string): string {
 const tokenText = (token: Token): string => {
   if (token.type === 'html' || token.type === 'image') return '';
   if (token.type === 'list') return (token as Tokens.List).items.map(tokenText).join(' ');
+  if (token.type === 'list_item') return (token as Tokens.ListItem).tokens.map(tokenText).join(' ');
   if ('tokens' in token && Array.isArray(token.tokens)) {
     return token.tokens.map(tokenText).join('');
   }

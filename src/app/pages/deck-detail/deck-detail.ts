@@ -6,17 +6,17 @@ import {
   getDeckPdfUrl,
   getDeckRouteSegment,
 } from '../../../data/deck';
-import { renderDescription } from '../../../data/deck-description';
 import { DECKS } from '../../decks';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { PdfViewer } from '../../pdf-viewer';
 import { SiteEvents } from '../../shared/site-events';
+import { DeckDescription } from './deck-description';
 import { ShareButton } from './share-button';
 
 @Component({
   selector: 'deck-detail',
-  imports: [SiteFooter, SiteHeader, PdfViewer, ShareButton],
+  imports: [SiteFooter, SiteHeader, PdfViewer, ShareButton, DeckDescription],
   template: `
     <div class="page-shell">
       <deck-site-header />
@@ -49,8 +49,8 @@ import { ShareButton } from './share-button';
                   {{ publishedDate() }}
                 </time>
               </header>
-              @if (descriptionHtml(); as description) {
-                <div class="deck-description" [innerHTML]="description"></div>
+              @if (current.description; as description) {
+                <deck-description class="deck-description" [source]="description" />
               }
               @if (current.links; as links) {
                 <section class="deck-links" aria-labelledby="deck-links-heading">
@@ -158,23 +158,6 @@ import { ShareButton } from './share-button';
       line-height: 1.8;
     }
 
-    .deck-description > :first-child {
-      margin-top: 0;
-    }
-
-    .deck-description > :last-child {
-      margin-bottom: 0;
-    }
-
-    .deck-description :is(ul, ol) {
-      padding-left: 1.5em;
-    }
-
-    .deck-description code {
-      font-family: ui-monospace, monospace;
-      font-size: 0.9em;
-    }
-
     .deck-links {
       margin-top: var(--space-xl);
       padding-top: var(--space-lg);
@@ -224,11 +207,6 @@ export class DeckDetail {
   protected readonly deck = computed(() =>
     this.decks.find((entry) => getDeckRouteSegment(entry) === this.deckSlugId()),
   );
-
-  protected readonly descriptionHtml = computed(() => {
-    const description = this.deck()?.description;
-    return description ? renderDescription(description) : null;
-  });
 
   protected readonly publishedDate = computed(() => {
     const current = this.deck();
