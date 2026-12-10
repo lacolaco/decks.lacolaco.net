@@ -31,6 +31,7 @@ tester.run('no-hardcoded-values', rule, {
     ".a { color: /* \\ ' */ var(--text); }",
     // Ratios on a `var()` are not constant arithmetic; `aspect-ratio` is not a formula.
     '.a { width: calc((100dvh - var(--viewer-reserve)) * 16 / 9); aspect-ratio: 16 / 9; }',
+    '.a { --w: 44%; --o: calc(var(--control-size) / 2); right: calc(-1 * var(--o)); }',
     '@property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }',
     // The token definitions themselves.
     { code: ':root { --x: #fff; --y: 1rem; }', filename: TOKEN_FILE },
@@ -53,8 +54,11 @@ tester.run('no-hardcoded-values', rule, {
     // Custom property values and `var()` fallbacks.
     { code: '.a { --local: #ff0000; color: var(--local); }', errors: [{ messageId: 'colour' }] },
     { code: '.a { --c: light-dark(#fff, #000); }', errors: [{ messageId: 'colour' }] },
-    { code: '.a { --f: drop-shadow(0 2px 4px var(--text)); }', errors: [{ messageId: 'shadow' }] },
-    { code: '.a { --pad: 1rem; }', errors: [{ messageId: 'token' }] },
+    {
+      code: '.a { --f: drop-shadow(0 2px 4px var(--text)); }',
+      errors: [{ messageId: 'literal' }, { messageId: 'shadow' }],
+    },
+    { code: '.a { --pad: 1rem; }', errors: [{ messageId: 'literal' }, { messageId: 'token' }] },
     { code: '.a { color: var(--missing, red); }', errors: [{ messageId: 'colour' }] },
     { code: '.a { padding: var(--missing, 1rem); }', errors: [{ messageId: 'token' }] },
     { code: '.a { --shadow-raised: none; }', errors: [{ messageId: 'redefine' }] },
@@ -170,7 +174,7 @@ tester.run('no-hardcoded-values', rule, {
     },
     {
       code: '.a { height: calc(var(--header-height, 0px) + var(--page-padding) + 4rem); }',
-      errors: 1,
+      errors: 2,
     },
     { code: '.a { height: calc(4rem + var(--page-padding) + var(--header-height)); }', errors: 1 },
     { code: '.a { font-size: clamp(1.375rem, calc(1.1rem + 1.1vw), 2rem); }', errors: 1 },
@@ -185,7 +189,7 @@ tester.run('no-hardcoded-values', rule, {
       errors: 2,
     },
     // Formulas inside custom properties and fallbacks are evaluated without a source location.
-    { code: '.a { --pad: calc(0.4rem + 0.6rem); --w: min(36px, 50px); }', errors: 2 },
+    { code: '.a { --pad: calc(0.4rem + 0.6rem); --w: min(36px, 50px); }', errors: 4 },
     {
       code: '.a { padding: var(--missing, calc(0.4rem + 0.6rem)); width: var(--missing, max(30px, 6px * 6)); }',
       errors: 2,
@@ -242,13 +246,27 @@ tester.run('no-hardcoded-values', rule, {
     { code: '.a { font-weight: calc(var(--x) * 0 + 600); }', errors: 1 },
     // A fixed part equal to a token, or two literals with a unit in one product.
     { code: '.a { padding: calc(var(--x) + 10px + 1 * (6px + 1vw) - 1vw); }', errors: 1 },
-    { code: '.a { padding: calc(var(--n) * 32px / 2px * 1px); }', errors: 2 },
+    { code: '.a { padding: calc(var(--n) * 32px / 2px * 1px); }', errors: 4 },
     // Composite formulas behind `1 * (...)`.
     { code: '.a { font-size: clamp(1.375rem, 1 * (1.1rem + 1.1vw), 2rem); }', errors: 1 },
     {
       code: '.a { height: calc(var(--header-height) + 1 * (var(--page-padding) + 4rem)); }',
       errors: 1,
     },
+    // Only sums of scaled values and bounds around them; nothing to evaluate beyond that.
+    { code: '.a { padding: calc(7px + mod(9px, 10px + 1vw)); }', errors: 1 },
+    { code: '.a { padding: calc(10px + max(6px + 1vw, 1vw) - 1vw); }', errors: 1 },
+    { code: '.a { padding: calc(10px + abs(6px + 1vw) - 1vw); }', errors: 1 },
+    { code: '.a { padding: calc(10px + 6px * pow(var(--x, 5), 0)); }', errors: 2 },
+    { code: '.a { padding: calc(7px + 9px * (var(--k) + 1) / (var(--k) + 1)); }', errors: 2 },
+    { code: '.a { padding: calc(10px + var(--missing, 6px)); }', errors: 1 },
+    { code: '.a { padding: calc(var(--x) * 1vw); }', errors: 1 },
+    // A literal length held in a custom property could add up to a token where it is used.
+    { code: '.b { --a: 10px; --b: 6px; padding: calc(var(--a) + var(--b)); }', errors: 2 },
+    { code: '.b { --a: calc(10px + 1vw); }', errors: 1 },
+    // `min(c, max(a, x))` is `clamp(a, x, c)`.
+    { code: '.a { font-size: min(2rem, max(1.375rem, 1.1rem + 1.1vw)); }', errors: 1 },
+    { code: '.a { padding-block: min(2.25rem, max(1.25rem, 3vw)); }', errors: 1 },
     // `max(a, min(b, c))` is `clamp(a, b, c)`.
     { code: '.a { font-size: max(1.375rem, min(1.1rem + 1.1vw, 2rem)); }', errors: 1 },
     { code: '.a { padding-block: max(1.25rem, min(3vw, 2.25rem)); }', errors: 1 },

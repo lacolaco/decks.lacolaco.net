@@ -354,6 +354,30 @@ function opaque(/** @type {string} */ key, /** @type {Range} */ r, /** @type {st
   return factor(name);
 }
 
+/**
+ * The key of a formula held between two constant bounds: `max(a, min(x, c))` and `min(c, max(a, x))` are both
+ * `clamp(a, x, c)` when `a <= c`. `null` for any other `min()` or `max()`.
+ */
+function bounded(/** @type {'min' | 'max'} */ name, /** @type {Poly[]} */ list) {
+  if (list.length !== 2) return null;
+  const bound = list.find((p) => amountOf(p) !== null);
+  const other = list.find((p) => p !== bound);
+  if (!bound || !other) return null;
+  const [only] = other.values();
+  const inner =
+    other.size === 1 && only.coef === 1 && only.factors.size === 1
+      ? EXTREMA.get([...only.factors.keys()][0])
+      : undefined;
+  if (!inner || inner.name === name || inner.args.length !== 2) return null;
+  const innerBound = inner.args.find((p) => amountOf(p) !== null);
+  const x = inner.args.find((p) => p !== innerBound);
+  if (!innerBound || !x) return null;
+  const [lo, hi] = name === 'max' ? [bound, innerBound] : [innerBound, bound];
+  const [a, c] = [amountOf(lo), amountOf(hi)];
+  if (!a || !c || a.unit !== c.unit || a.number > c.number) return null;
+  return `clamp(${polyKey(lo)},${polyKey(x)},${polyKey(hi)})`;
+}
+
 /** `min()` or `max()` of formulas: nested ones of the same name flatten, duplicates go, and order does not count. */
 function extremum(/** @type {'min' | 'max'} */ name, /** @type {Poly[]} */ args) {
   /** @type {Map<string, Poly>} */
@@ -379,89 +403,17 @@ function extremum(/** @type {'min' | 'max'} */ name, /** @type {Poly[]} */ args)
     pick(...ranges.map((x) => x[0])),
     pick(...ranges.map((x) => x[1])),
   ]);
-  const key = `${name}(${[...flat.keys()].sort().join(',')})`;
-  const result = opaque(key, r, unitOf(list));
+  const result = opaque(
+    bounded(name, list) ?? `${name}(${[...flat.keys()].sort().join(',')})`,
+    r,
+    unitOf(list),
+  );
   const [only] = result.values();
   if (result.size === 1 && only.factors.size === 1 && !isConstant(result)) {
     EXTREMA.set([...only.factors.keys()][0], { name, args: list });
   }
   return result;
 }
-
-const monotone = (/** @type {(x: number) => number} */ f, /** @type {Range} */ r) =>
-  /** @type {Range} */ ([Math.min(f(r[0]), f(r[1])), Math.max(f(r[0]), f(r[1]))]);
-
-/** The range of a math function over formulas that are not all constant. */
-function rangeOf(
-  /** @type {string} */ name,
-  /** @type {string} */ strategy,
-  /** @type {Poly[]} */ args,
-) {
-  const [x] = args.map(range);
-  const second = args[1] ? amountOf(args[1]) : null;
-  const least = (/** @type {Range} */ r) =>
-    r[0] <= 0 && r[1] >= 0 ? 0 : Math.min(Math.abs(r[0]), Math.abs(r[1]));
-  const most = (/** @type {Range} */ r) => Math.max(Math.abs(r[0]), Math.abs(r[1]));
-  switch (name) {
-    case 'abs':
-      return /** @type {Range} */ ([least(x), most(x)]);
-    case 'sign':
-      return monotone(Math.sign, x);
-    case 'round': {
-      const step = args.length > 1 ? second : { number: 1, unit: '' };
-      const round = ROUNDING[strategy];
-      return step && step.number && round
-        ? monotone((v) => round(v / step.number) * step.number, x)
-        : ANY;
-    }
-    case 'sqrt':
-    case 'exp':
-    case 'asin':
-    case 'acos':
-    case 'atan':
-      return monotone(Math[name], x);
-    case 'log': {
-      const base = args.length > 1 ? second?.number : Math.E;
-      return base ? monotone((v) => Math.log(v) / Math.log(base), x) : ANY;
-    }
-    case 'pow': {
-      const e = second?.number;
-      if (e === undefined) return ANY;
-      if (x[0] >= 0 || Number.isInteger(e)) {
-        const ends = monotone((v) => v ** e, x);
-        return Number.isInteger(e) && e % 2 === 0 && x[0] < 0 && x[1] > 0 ? [0, ends[1]] : ends;
-      }
-      return ANY;
-    }
-    case 'hypot':
-      return /** @type {Range} */ ([
-        Math.hypot(...args.map((a) => least(range(a)))),
-        Math.hypot(...args.map((a) => most(range(a)))),
-      ]);
-    case 'mod':
-    case 'rem': {
-      const s = second?.number;
-      if (!s) return ANY;
-      const bound = Math.abs(s);
-      return name === 'mod' ? (s > 0 ? [0, bound] : [-bound, 0]) : [-bound, bound];
-    }
-    case 'sin':
-    case 'cos':
-      return /** @type {Range} */ ([-1, 1]);
-    case 'atan2':
-      return /** @type {Range} */ ([-Math.PI, Math.PI]);
-  }
-  return ANY;
-}
-
-/** The unit a math function's result has, given the unit of its operands. */
-const resultUnit = (/** @type {string} */ name, /** @type {string} */ unit) =>
-  ['asin', 'acos', 'atan', 'atan2'].includes(name)
-    ? 'rad'
-    : ['min', 'max', 'clamp', 'abs', 'round', 'mod', 'rem', 'hypot'].includes(name)
-      ? unit
-      : '';
-
 /**
  * A math function (`calc()`, `clamp()`, `round()`, `pow()` and the rest) as a polynomial in the variables it reads.
  * @returns {Poly}
@@ -490,18 +442,11 @@ function formula(/** @type {any} */ fn) {
       : opaque(generate(fn), ANY, '');
   }
   const amounts = polys.map(amountOf);
-  if (amounts.every((a) => a !== null)) {
-    const result = apply(name, strategy, /** @type {Amount[]} */ (amounts));
-    return result ? fromAmount(result) : opaque(generate(fn), ANY, '');
-  }
-  // `mod(x, s)` is `x` itself while `x` stays within one step.
-  if (name === 'mod' || name === 'rem') {
-    const [lo, hi] = range(polys[0]);
-    const s = amountOf(polys[1])?.number;
-    if (s && s > 0 && lo >= 0 && hi < s) return polys[0];
-  }
-  const key = `${name}(${strategy === 'nearest' ? '' : `${strategy},`}${polys.map(polyKey).join(',')})`;
-  return opaque(key, rangeOf(name, strategy, polys), resultUnit(name, unitOf(polys)));
+  const result = amounts.every((a) => a !== null)
+    ? apply(name, strategy, /** @type {Amount[]} */ (amounts))
+    : null;
+  // The other math functions are not allowed outside the tokens (see `checkGrammar`); only their constants count.
+  return result ? fromAmount(result) : opaque(generate(fn), ANY, '');
 }
 
 /** `+ - * /` over the operands of one argument, with the usual precedence; `null` when it does not parse. */
@@ -758,6 +703,10 @@ module.exports = {
       escape: 'Write CSS names without escapes so the design-token checks can read them.',
       redefine:
         '`{{ name }}` is a design token; define tokens only in `:root` of `src/styles.css`.',
+      grammar:
+        'Write formulas with `calc()`, `min()`, `max()` and `clamp()`, adding terms and scaling them by plain numbers, so the design-token checks can read them: `{{ value }}`.',
+      literal:
+        'Write `{{ value }}` in the property that uses it, or add a design token to `:root` of `src/styles.css`.',
     },
     schema: [],
   },
@@ -881,6 +830,84 @@ module.exports = {
       }
     }
 
+    /** Formulas inside one already checked by `checkGrammar`. */
+    const nested = new WeakSet();
+
+    /**
+     * Reports what a formula may not use outside the tokens: math functions other than `calc()`, `min()`, `max()` and
+     * `clamp()`; `min()`, `max()` and `clamp()` as operands of arithmetic; a divisor other than a plain number; a
+     * product of two values that are not plain numbers; a `var()` fallback. What remains is a sum of terms, each a
+     * value scaled by plain numbers, and bounds around such sums, whose value the token checks evaluate exactly.
+     */
+    function checkGrammar(/** @type {any} */ fn, /** @type {any} */ at) {
+      if (nested.has(fn)) return;
+      walk(fn, (/** @type {any} */ n) => {
+        if (n !== fn) nested.add(n);
+      });
+      const seen = new WeakSet();
+      const report = (/** @type {any} */ x) => {
+        // An operation tree is reported at its first operand.
+        let n = x;
+        while (n?.op) n = n.left;
+        if (!n || seen.has(n)) return;
+        seen.add(n);
+        context.report({ loc: n.loc ?? at, messageId: 'grammar', data: { value: textOf(n) } });
+      };
+      const isNumber = (/** @type {any} */ n) => n?.type === 'Number';
+      const isBound = (/** @type {any} */ n) =>
+        n?.type === 'Function' && ['min', 'max', 'clamp'].includes(n.name.toLowerCase());
+
+      /** A css-tree node in a formula: a math function, a `var()`, or a literal. */
+      function leaf(/** @type {any} */ n) {
+        if (n?.type !== 'Function') return;
+        const name = n.name.toLowerCase();
+        if (name === 'var') {
+          if (kids(n).some((/** @type {any} */ k) => k.type === 'Raw' || k.type === 'Operator')) {
+            report(n);
+          }
+          return;
+        }
+        if (!['calc', 'min', 'max', 'clamp'].includes(name)) {
+          if (MATH_FUNCTIONS.has(name)) report(n);
+          return;
+        }
+        const items = kids(n).filter((/** @type {any} */ k) => k.type !== 'WhiteSpace');
+        /** @type {any[][]} */
+        const args = [[]];
+        for (const item of items) {
+          if (item.type === 'Operator' && item.value.trim() === ',') args.push([]);
+          else args.at(-1)?.push(item);
+        }
+        for (const arg of args) tree(operations(arg));
+      }
+
+      /** An operation tree from `operations()`, or a leaf of it. */
+      function tree(/** @type {any} */ n) {
+        if (!n?.op) return leaf(n);
+        /** @type {{ op: string, node: any }[]} */
+        const operands = [];
+        const product = '*/'.includes(n.op);
+        (function flatten(/** @type {any} */ x, /** @type {string} */ op) {
+          if (x?.op && '*/'.includes(x.op) === product) {
+            flatten(x.left, op);
+            flatten(x.right, x.op);
+          } else {
+            operands.push({ op, node: x });
+          }
+        })(n, product ? '*' : '+');
+        for (const o of operands) {
+          if (isBound(o.node) || (o.op === '/' && !isNumber(o.node))) report(o.node);
+        }
+        if (product && operands.filter((o) => !isNumber(o.node)).length > 1) {
+          report(operands.find((o) => !isNumber(o.node))?.node);
+        }
+        for (const o of operands) tree(o.node);
+      }
+
+      if (fn.type === 'Function') leaf(fn);
+      else tree(operations(kids(fn).filter((/** @type {any} */ k) => k.type !== 'WhiteSpace')));
+    }
+
     /**
      * Reports a formula whose value reads no variable (`calc(48px / 3px * 1px)`, `clamp(6px, 1vw, 6px)`), then one
      * whose fixed part equals a token (`100% + 10px + 6px`). Returns `walk.skip` for a constant formula.
@@ -899,10 +926,14 @@ module.exports = {
       if (leaves.length > 0 && leaves.every((n) => reported.has(n))) return walk.skip;
       const value = formula(node);
       if (isConstant(value)) {
+        walk(node, (/** @type {any} */ n) => {
+          nested.add(n);
+        });
         for (const n of leaves) reported.add(n);
         context.report({ loc: at, messageId: 'fold', data: { value: textOf(node) } });
         return walk.skip;
       }
+      checkGrammar(node, at);
       reportFoldable(node, at);
       if (leaves.some((n) => reported.has(n))) return undefined;
       const literals = new Set(
@@ -1047,6 +1078,24 @@ module.exports = {
           if (tokenNames.has(node.property)) {
             context.report({ loc: node.loc, messageId: 'redefine', data: { name: node.property } });
             return;
+          }
+          // A literal length or time held apart from where it is used could add up to a token there.
+          const local = node.value.type === 'Raw' ? parseRaw(node.value.value) : node.value;
+          /** @type {any} */
+          let literal = null;
+          if (local) {
+            walk(local, (/** @type {any} */ n) => {
+              if (n.type === 'Dimension' && Number(n.value) !== 0 && measure(1, n.unit)?.unit) {
+                literal ??= n;
+              }
+            });
+          }
+          if (literal) {
+            context.report({
+              loc: node.loc,
+              messageId: 'literal',
+              data: { value: generate(literal) },
+            });
           }
         }
         // Custom property names are case-sensitive: `var(--Shadow-Raised)` is not the `--shadow-raised` token.

@@ -17,7 +17,7 @@ module.exports = {
       Program() {
         const { sourceCode } = context;
         // Comments count too: telling a comment from an attribute value needs a full HTML parse.
-        for (const match of sourceCode.text.matchAll(/<style[\s>/]/gi)) {
+        for (const match of sourceCode.text.matchAll(/<([\w-]+:)?style[\s>/]/gi)) {
           context.report({
             loc: sourceCode.getLocFromIndex(match.index),
             messageId: 'style',

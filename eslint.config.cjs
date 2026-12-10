@@ -6,6 +6,7 @@ const angular = require('angular-eslint');
 const css = require('@eslint/css').default;
 const noHardcodedValues = require('./scripts/eslint/no-hardcoded-values.cjs');
 const noStyleElement = require('./scripts/eslint/no-style-element.cjs');
+const noAngularAlias = require('./scripts/eslint/no-angular-alias.cjs');
 
 const STYLE_OUTSIDE_CSS =
   "Write styles in the component's CSS file, where design tokens are enforced.";
@@ -47,6 +48,8 @@ const STYLE_APIS = [
   'setHTML',
   'parseHTML',
 ].join('|');
+/** DOM methods whose arguments the selectors check. */
+const DOM_METHODS = '(setAttribute|setAttributeNS|createElement|createElementNS)';
 /** Elements that paint or animate without a stylesheet: SVG filters and SMIL animations. */
 const PAINT_ELEMENTS = '(^|:)(filter|fe[a-z]+|animate[a-z]*|set)$';
 
@@ -75,7 +78,9 @@ module.exports = defineConfig([
     files: ['src/**/*.ts'],
     extends: [angular.configs.tsRecommended],
     processor: angular.processInlineTemplates,
+    plugins: { decks: { rules: { 'no-angular-alias': noAngularAlias } } },
     rules: {
+      'decks/no-angular-alias': 'error',
       '@angular-eslint/directive-selector': [
         'error',
         {
@@ -121,18 +126,31 @@ module.exports = defineConfig([
           message: 'Write styles in a CSS file referenced by styleUrl.',
         },
         {
+          // `import()` and `require()` reach the modules `no-restricted-imports` checks.
+          selector:
+            "ImportExpression[source.type!='Literal'], ImportExpression[source.value=/^@angular\\/forms$/], CallExpression[callee.name='require']",
+          message: 'Use Signal Forms from `@angular/forms/signals`, imported statically.',
+        },
+        {
           selector: "Decorator[expression.callee.name='NgModule']",
           message: 'Use standalone components, directives and pipes instead of an NgModule.',
         },
         {
-          selector: "Property[key.name='styleUrl'] > Literal[value=/^(?!\\.\\.?\\/)/]",
-          message: 'Use a path relative to the component file, starting with `./` or `../`.',
+          // A CSS file beside the component, inside `src/` where the design-token lint runs.
+          selector:
+            "Decorator Property:matches([key.name='styleUrl'], [key.value='styleUrl']):not([value.value=/^\\.\\/[\\w.-]+\\.css$/])",
+          message: 'Reference a CSS file beside the component, such as `./name.css`.',
+        },
+        {
+          selector: "Decorator Property:matches([key.name='styleUrls'], [key.value='styleUrls'])",
+          message: 'Use one `styleUrl` with a CSS file beside the component.',
         },
         // Styles outside the CSS files would escape their design-token lint. Component metadata is a literal object
         // with plain keys, so the selectors below see every key.
         ...[
           'Decorator > CallExpression[callee.name=/^(Component|Directive)$/] > *.arguments:not(ObjectExpression)',
-          'Decorator > CallExpression > ObjectExpression > :matches(SpreadElement, Property[computed=true])',
+          "Decorator > CallExpression > ObjectExpression > :matches(SpreadElement, Property[computed=true], Property[key.type!='Identifier'])",
+          "Decorator > :not(CallExpression[callee.type='Identifier'])",
           "Decorator Property:matches([key.name='host'], [key.value='host'])[value.type!='ObjectExpression']",
           "Decorator Property:matches([key.name='host'], [key.value='host']) > ObjectExpression > :matches(SpreadElement, Property[computed=true])",
           // Host metadata may only listen to events and set classes, ARIA, role, tabindex and data attributes.
@@ -141,14 +159,12 @@ module.exports = defineConfig([
           "Decorator Property:matches([key.name='template'], [key.value='template']) > TemplateLiteral[expressions.length>0]",
           // Component and Directive under their own names, so the selectors above find every decorator.
           'ImportDeclaration[source.value=/^@angular\\//] > ImportNamespaceSpecifier',
-          "ImportSpecifier[imported.name='Component'][local.name!='Component']",
-          "ImportSpecifier[imported.name='Directive'][local.name!='Directive']",
-          'ExportSpecifier[local.name=/^(Component|Directive)$/]',
-          'VariableDeclarator[init.name=/^(Component|Directive)$/]',
           // Styles set from script: only `<element>.style.aspectRatio`, a slide's own shape, which no token holds.
           "Identifier[name='style']:not(MemberExpression[property.name='aspectRatio'] > MemberExpression.object > Identifier.property)",
           ':matches(Literal[value=/^style$|stylesheet/i], TemplateElement[value.raw=/^style$|stylesheet/i])',
-          `Identifier[name=/^(${STYLE_APIS})$/], Literal[value=/^(${STYLE_APIS})$/]`,
+          `Identifier[name=/^(${STYLE_APIS})$/], Literal[value=/^(${STYLE_APIS})$/i]`,
+          // DOM methods checked by their arguments below are called directly, never through `.call()` or a copy.
+          `MemberExpression[property.name=/^${DOM_METHODS}$/]:not(CallExpression > MemberExpression.callee), Literal[value=/^${DOM_METHODS}$/]`,
           `CallExpression[callee.property.name='setAttribute']:matches([arguments.0.type!='Literal'], [arguments.0.value=/^(${COLOUR_ATTRIBUTES})$/i])`,
           `CallExpression[callee.property.name='setAttributeNS']:matches([arguments.1.type!='Literal'], [arguments.1.value=/^(${COLOUR_ATTRIBUTES})$/i])`,
           `CallExpression[callee.property.name='createElement']:matches([arguments.0.type!='Literal'], [arguments.0.value=/${PAINT_ELEMENTS}/i])`,
