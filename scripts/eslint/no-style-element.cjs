@@ -34,7 +34,10 @@ module.exports = {
         }
         for (const match of sourceCode.text.matchAll(/<link\b([^>]*)>/gi)) {
           const rel = /\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(match[1]);
-          const tokens = (rel?.[1] ?? rel?.[2] ?? rel?.[3] ?? '').split(/\s+/).filter(Boolean);
+          const tokens = (rel?.[1] ?? rel?.[2] ?? rel?.[3] ?? '')
+            .toLowerCase()
+            .split(/\s+/)
+            .filter(Boolean);
           if (tokens.every((token) => LINK_RELS.has(token))) continue;
           context.report({
             loc: sourceCode.getLocFromIndex(match.index),

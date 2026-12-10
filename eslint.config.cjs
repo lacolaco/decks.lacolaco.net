@@ -7,6 +7,7 @@ const css = require('@eslint/css').default;
 const noHardcodedValues = require('./scripts/eslint/no-hardcoded-values.cjs');
 const noStyleElement = require('./scripts/eslint/no-style-element.cjs');
 const noAngularAlias = require('./scripts/eslint/no-angular-alias.cjs');
+const noInterpolatedDataUrl = require('./scripts/eslint/no-interpolated-data-url.cjs');
 
 const STYLE_OUTSIDE_CSS =
   "Write styles in the component's CSS file, where design tokens are enforced.";
@@ -114,7 +115,7 @@ const TS_RESTRICTED_SYNTAX = [
   {
     // `import()` and `require()` reach the modules `no-restricted-imports` checks.
     selector:
-      "ImportExpression[source.type!='Literal'], ImportExpression[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], ImportDeclaration[source.value=/^@angular\\/forms\\/(?!signals$)/], ExportNamedDeclaration[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], ExportAllDeclaration[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], CallExpression[callee.name='require'], :matches(ImportDeclaration, ImportExpression, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/(^|\\/)node_modules(\\/|$)/]",
+      "ImportExpression[source.type!='Literal'], ImportExpression[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], ImportDeclaration[source.value=/^@angular\\/forms\\/(?!signals$)/], ExportNamedDeclaration[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], ExportAllDeclaration[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], CallExpression[callee.name='require'], TSImportType[argument.literal.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], TSImportType[argument.literal.value=/(^|\\/)node_modules(\\/|$)/], :matches(ImportDeclaration, ImportExpression, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/(^|\\/)node_modules(\\/|$)/]",
     message: 'Use Signal Forms from `@angular/forms/signals`, imported statically.',
   },
   {
@@ -294,7 +295,14 @@ module.exports = defineConfig([
   {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
-    plugins: { decks: { rules: { 'no-style-element': noStyleElement } } },
+    plugins: {
+      decks: {
+        rules: {
+          'no-style-element': noStyleElement,
+          'no-interpolated-data-url': noInterpolatedDataUrl,
+        },
+      },
+    },
     rules: {
       '@angular-eslint/template/prefer-ngsrc': 'error',
       '@angular-eslint/template/prefer-class-binding': 'error',
@@ -332,6 +340,7 @@ module.exports = defineConfig([
         ].map((selector) => ({ selector, message: STYLE_OUTSIDE_CSS })),
       ],
       'decks/no-style-element': 'error',
+      'decks/no-interpolated-data-url': 'error',
     },
   },
   {

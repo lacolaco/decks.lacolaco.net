@@ -16,7 +16,7 @@ tester.run('no-style-element', rule, {
     '<p class="a">text</p>',
     '<p>&lt;style&gt;</p>',
     '<link rel="icon" href="/favicon.ico" /><link rel="alternate" type="application/atom+xml" href="/feed.xml" />',
-    '<link rel="apple-touch-icon" href="/a.png" /><link rel="manifest" href="/m.webmanifest" />',
+    '<link rel="Alternate" href="/feed.xml" /><link rel="apple-touch-icon" href="/a.png" /><link rel="manifest" href="/m.webmanifest" />',
     '<script>document.documentElement.dataset.theme = "dark";</script>',
   ],
   invalid: [
