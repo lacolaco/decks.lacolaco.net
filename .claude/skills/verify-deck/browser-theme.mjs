@@ -14,8 +14,9 @@ const base = (
   baseOption ?? JSON.parse(readFileSync(join(root, '.verify/instance.json'), 'utf8')).url
 ).replace(/\/$/, '');
 
-const DARK_BG = 'rgb(18, 19, 20)';
-const LIGHT_BG = 'rgb(255, 255, 255)';
+// The body background is `--wall-dim` in src/styles.css.
+const DARK_BG = 'oklch(0.14 0.002 85)';
+const LIGHT_BG = 'oklch(0.9 0.003 85)';
 
 const checks = [];
 const check = (name, pass, observed) => checks.push({ name, pass, observed });

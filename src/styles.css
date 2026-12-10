@@ -20,6 +20,9 @@
   --border: light-dark(#e3e3e0, #2c2d30);
   /* Edge of a slide: white slides on the light page and near-black slides on the dark page both keep one. */
   --slide-edge: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.16));
+  /* The wall behind the slides where the lamp no longer reaches, at the top and bottom of the screen. Light L 0.9
+     keeps the muted text at 4.5:1 there. */
+  --wall-dim: light-dark(oklch(0.9 0.003 85), oklch(0.14 0.002 85));
   --border-control: light-dark(#76787c, #8c8e92);
   --focus: var(--text);
   --error: light-dark(#b3261e, #ff9b8f);
@@ -75,11 +78,27 @@ html {
 
 body {
   margin: 0;
-  background-color: var(--bg);
+  background-color: var(--wall-dim);
   color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+}
+
+/* One lamp fixed to the screen lights the wall: bright in the band where the first rows of slides sit, falling off
+   toward the top and bottom edges. It stays put while the page scrolls; the list's slides cast shadows from it. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--wall-dim) 0%,
+    light-dark(oklch(0.98 0.003 85), oklch(0.235 0.002 85)) 25% 80%,
+    var(--wall-dim) 100%
+  );
 }
 
 a {

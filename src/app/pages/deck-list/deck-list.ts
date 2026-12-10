@@ -96,11 +96,11 @@ interface DeckCardView {
   styles: `
     .main {
       flex: 1;
-      padding-block: var(--page-padding-block);
+      padding-block: var(--space-sm) var(--page-padding-block);
     }
 
     .site-description {
-      margin: 0 0 var(--space-md);
+      margin: 0 0 var(--space-xl);
       font-size: var(--font-size-sm);
       color: var(--text-muted);
     }
@@ -137,13 +137,82 @@ interface DeckCardView {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 2.5rem 1.5rem;
       }
+
+      /* Two columns sit at about 27vw and 73vw. */
+      .deck-grid > li:nth-child(odd) {
+        --shadow-x: -0.46vw;
+      }
+
+      .deck-grid > li:nth-child(even) {
+        --shadow-x: 0.46vw;
+      }
     }
 
     .deck-card {
+      position: relative;
+      isolation: isolate;
       display: block;
       border-radius: var(--radius-sm);
       text-decoration: none;
       transition: transform var(--transition-press);
+    }
+
+    /* The slide's shadow from the lamp fixed at (50vw, 62vh). The lamp has a size, so every slide casts an even
+       penumbra, offset away from the lamp by K * (slide centre - lamp) with K = 0.02. On the dark wall the slide
+       lets light leak past its edges instead, a bright shadow cast the same way. */
+    .deck-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: -1;
+      width: var(--thumbnail-width, 100%);
+      aspect-ratio: 16 / 9;
+      pointer-events: none;
+      background: light-dark(oklch(0.3 0.005 70 / 0.28), oklch(0.92 0.004 85 / 0.22));
+      filter: blur(10px);
+      translate: var(--shadow-x, 0) 0;
+      scale: 1.03;
+    }
+
+    /* x: K * (column centre - 50vw). Three columns sit at about 18.75vw, 50vw and 81.25vw. */
+    @media (min-width: 1024px) {
+      .deck-grid > li:nth-child(3n + 1) {
+        --shadow-x: -0.625vw;
+      }
+
+      .deck-grid > li:nth-child(3n) {
+        --shadow-x: 0.625vw;
+      }
+    }
+
+    /* y: over view() the card centre runs from the bottom edge (100vh) to the top edge (0), so K * (centre - 62vh)
+       runs from 0.76vh to -1.24vh. Off the lit band, near either edge, the shadow fades. */
+    @keyframes cast-shadow {
+      from {
+        transform: translateY(0.76vh);
+        opacity: 0.3;
+      }
+
+      15%,
+      75% {
+        opacity: 1;
+      }
+
+      to {
+        transform: translateY(-1.24vh);
+        opacity: 0.3;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: view()) {
+        .deck-card::before {
+          animation: cast-shadow linear both;
+          animation-timeline: view();
+          animation-range: entry 50% exit 50%;
+        }
+      }
     }
 
     .thumbnail-frame {
@@ -220,10 +289,16 @@ interface DeckCardView {
       }
 
       .deck-card {
+        --thumbnail-width: 44%;
         display: grid;
-        grid-template-columns: 44% minmax(0, 1fr);
+        grid-template-columns: var(--thumbnail-width) minmax(0, 1fr);
         align-items: start;
         gap: var(--space-sm);
+      }
+
+      /* The thumbnails line up at about 25vw. */
+      .deck-grid > li:nth-child(n) {
+        --shadow-x: -0.5vw;
       }
 
       .card-body {
