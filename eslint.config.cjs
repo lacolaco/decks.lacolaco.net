@@ -83,6 +83,12 @@ module.exports = defineConfig([
           selector: "Property[key.name='styleUrl'] > Literal[value=/^(?!\\.\\.?\\/)/]",
           message: 'Use a path relative to the component file, starting with `./` or `../`.',
         },
+        {
+          // Host styles would escape the design-token lint of the CSS files.
+          selector:
+            "Decorator Property[key.name='host'] > ObjectExpression > Property:matches([key.name='style'], [key.value=/^(style$|\\[style|\\[attr\\.style\\])/])",
+          message: "Write styles in the component's CSS file, where design tokens are enforced.",
+        },
       ],
       // Angular components/directives with metadata-only bodies are intentionally empty classes.
       '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
@@ -158,6 +164,21 @@ module.exports = defineConfig([
       '@angular-eslint/template/button-has-type': 'error',
       '@angular-eslint/template/prefer-control-flow': 'error',
       '@angular-eslint/template/cyclomatic-complexity': ['error', { maxComplexity: 5 }],
+      // Inline styles would escape the design-token lint of the CSS files; a style binding may only carry a value
+      // computed at run time.
+      'no-restricted-syntax': [
+        'error',
+        ...[
+          "TextAttribute[name='style']",
+          "BoundAttribute[name='style']",
+          "BoundAttribute[keySpan.details='attr.style']",
+          'BoundAttribute[keySpan.details=/^style\\./] LiteralPrimitive[value=/./]',
+          'BoundAttribute[keySpan.details=/^style\\./] LiteralPrimitive[value>0]',
+        ].map((selector) => ({
+          selector,
+          message: "Write styles in the component's CSS file, where design tokens are enforced.",
+        })),
+      ],
     },
   },
   {

@@ -4,7 +4,7 @@
 // composite token. Custom property values and `var()` fallbacks are checked like any other value.
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
-const { parse, walk } = require('@eslint/css-tree');
+const { generate, parse, walk } = require('@eslint/css-tree');
 
 const TOKEN_FILE = resolve(__dirname, '../../src/styles.css');
 
@@ -56,7 +56,11 @@ const COLOUR_FUNCTIONS = new Set([
   'color-contrast',
   'device-cmyk',
 ]);
-const MATH_FUNCTIONS = new Set(['calc', 'min', 'max', 'clamp']);
+const MATH_FUNCTIONS = new Set(
+  'calc min max clamp abs sign round mod rem pow sqrt hypot exp log sin cos tan asin acos atan atan2'.split(
+    ' ',
+  ),
+);
 
 /** Which properties each token group sizes. A custom property may hold any of them. */
 const GROUPS = [
@@ -71,7 +75,7 @@ const GROUPS = [
   {
     tokens: /^--(control-size|icon-size|header-height|container-max)$/,
     properties:
-      /^(min-|max-)?(width|height|inline-size|block-size)$|^flex(-basis)?$|^grid(-template|-auto)?(-columns|-rows)?$|^column-width$/,
+      /^(min-|max-)?(width|height|inline-size|block-size)$|^flex(-basis)?$|^grid(-template|-auto)?(-columns|-rows)?$|^column(s|-width)$/,
   },
   { tokens: /^--transition-/, properties: /^transition(-duration)?$/ },
 ];
@@ -95,6 +99,10 @@ const UNITS = {
   pc: [16, 'px'],
   s: [1000, 'ms'],
   ms: [1, 'ms'],
+  rad: [1, 'rad'],
+  deg: [Math.PI / 180, 'rad'],
+  grad: [Math.PI / 200, 'rad'],
+  turn: [2 * Math.PI, 'rad'],
 };
 
 /** A magnitude in a common unit, or `null` for a unit without a fixed ratio (`vw`, `em`, `%`). */
@@ -120,31 +128,86 @@ function quantity(/** @type {string} */ text) {
   return m ? spell(m) : `${Number(number.toFixed(6))}${match[2].toLowerCase()}`;
 }
 
+/** @typedef {{ number: number, unit: string }} Amount */
+
+/** Rounding strategies of `round()`. @type {Record<string, (x: number) => number>} */
+const ROUNDING = {
+  nearest: (x) => Math.floor(x + 0.5),
+  up: Math.ceil,
+  down: Math.floor,
+  'to-zero': Math.trunc,
+};
+
 /**
- * Evaluates a `calc()`, `min()`, `max()` or `clamp()` whose operands all have fixed units, so `calc(0.4rem + 0.6rem)`
- * is 16px. `null` when an operand is relative (`vw`, `%`) or a `var()`.
- * @returns {{ number: number, unit: string } | null}
+ * Evaluates a math function (`calc()`, `clamp()`, `round()`, `pow()` and the rest) whose operands all have fixed
+ * units, so `calc(0.4rem + 0.6rem)` is 16px. `null` when an operand is relative (`vw`, `%`) or a `var()`.
+ * @returns {Amount | null}
  */
 function evaluate(/** @type {any} */ fn) {
   const items = kids(fn).filter((/** @type {any} */ n) => n.type !== 'WhiteSpace');
-  const name = fn.name?.toLowerCase();
-  if (name === 'min' || name === 'max' || name === 'clamp') {
-    /** @type {any[][]} */
-    const args = [[]];
-    for (const item of items) {
-      if (item.type === 'Operator' && item.value.trim() === ',') args.push([]);
-      else args.at(-1)?.push(item);
-    }
-    const values = args.map((arg) => expression(arg));
-    if (values.some((v) => v === null) || new Set(values.map((v) => v?.unit)).size !== 1)
-      return null;
-    const numbers = values.map((v) => /** @type {{ number: number }} */ (v).number);
-    const unit = /** @type {{ unit: string }} */ (values[0]).unit;
-    if (name === 'min') return { number: Math.min(...numbers), unit };
-    if (name === 'max') return { number: Math.max(...numbers), unit };
-    return { number: Math.max(numbers[0], Math.min(numbers[1], numbers[2])), unit };
+  const name = fn.type === 'Function' ? fn.name.toLowerCase() : 'calc';
+  if (name === 'calc') return expression(items);
+  /** @type {any[][]} */
+  const args = [[]];
+  for (const item of items) {
+    if (item.type === 'Operator' && item.value.trim() === ',') args.push([]);
+    else args.at(-1)?.push(item);
   }
-  return expression(items);
+  let strategy = 'nearest';
+  if (name === 'round' && args[0].length === 1 && args[0][0].type === 'Identifier') {
+    strategy = args.shift()?.[0].name.toLowerCase();
+  }
+  const values = args.map((arg) => expression(arg));
+  if (values.some((v) => v === null)) return null;
+  const v = /** @type {Amount[]} */ (values);
+  const sameUnit = v.every((x) => x.unit === v[0].unit);
+  const unitless = v.every((x) => x.unit === '');
+  const n = v.map((x) => x.number);
+  const unit = v[0]?.unit ?? '';
+  const of = (/** @type {number} */ number, u = unit) => ({ number, unit: u });
+  switch (name) {
+    case 'min':
+      return sameUnit ? of(Math.min(...n)) : null;
+    case 'max':
+      return sameUnit ? of(Math.max(...n)) : null;
+    case 'clamp':
+      return sameUnit && n.length === 3 ? of(Math.max(n[0], Math.min(n[1], n[2]))) : null;
+    case 'abs':
+      return of(Math.abs(n[0]));
+    case 'sign':
+      return of(Math.sign(n[0]), '');
+    case 'round': {
+      const step = v.length > 1 ? v[1] : { number: 1, unit };
+      const round = ROUNDING[strategy];
+      if (!round || step.unit !== unit || step.number === 0) return null;
+      return of(round(n[0] / step.number) * step.number);
+    }
+    case 'mod':
+      return sameUnit && n[1] ? of(n[0] - n[1] * Math.floor(n[0] / n[1])) : null;
+    case 'rem':
+      return sameUnit && n[1] ? of(n[0] - n[1] * Math.trunc(n[0] / n[1])) : null;
+    case 'hypot':
+      return sameUnit ? of(Math.hypot(...n)) : null;
+    case 'pow':
+      return unitless ? of(n[0] ** n[1], '') : null;
+    case 'sqrt':
+      return unitless ? of(Math.sqrt(n[0]), '') : null;
+    case 'exp':
+      return unitless ? of(Math.exp(n[0]), '') : null;
+    case 'log':
+      return unitless ? of(Math.log(n[0]) / (n.length > 1 ? Math.log(n[1]) : 1), '') : null;
+    case 'sin':
+    case 'cos':
+    case 'tan':
+      return unit === 'rad' || unit === '' ? of(Math[name](n[0]), '') : null;
+    case 'asin':
+    case 'acos':
+    case 'atan':
+      return unitless ? of(Math[name](n[0]), 'rad') : null;
+    case 'atan2':
+      return sameUnit ? of(Math.atan2(n[0], n[1]), 'rad') : null;
+  }
+  return null;
 }
 
 /** `+ - * /` over fixed-unit operands, with the usual precedence. */
@@ -155,6 +218,12 @@ function expression(/** @type {any[]} */ items) {
     if (!node) return null;
     if (node.type === 'Dimension') return measure(Number(node.value), node.unit);
     if (node.type === 'Number') return { number: Number(node.value), unit: '' };
+    if (node.type === 'Identifier') {
+      /** @type {Record<string, number>} */
+      const constants = { pi: Math.PI, e: Math.E };
+      const value = constants[node.name.toLowerCase()];
+      return value === undefined ? null : { number: value, unit: '' };
+    }
     if (node.type === 'Parentheses') return evaluate(node);
     if (node.type === 'Function' && MATH_FUNCTIONS.has(node.name.toLowerCase()))
       return evaluate(node);
@@ -250,9 +319,9 @@ function mathFunctions(/** @type {any} */ tree, /** @type {any[]} */ out = []) {
   return out;
 }
 
-/** Text with its strings removed, to find escapes outside them. */
+/** Text with its comments and strings removed, to find escapes outside them. */
 const outsideStrings = (/** @type {string} */ text) =>
-  text.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '');
+  text.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '');
 
 /** Parses a custom property value or a `var()` fallback; `null` when it is not a value. */
 function parseRaw(/** @type {string} */ text) {
@@ -317,6 +386,18 @@ function parts(/** @type {any} */ tree, /** @type {string[]} */ out = []) {
         out.push(')');
       }
     },
+  });
+  return out;
+}
+
+/** The parts of a value and, separately, of each `var()` fallback and custom property value inside it. */
+function sequences(/** @type {any} */ tree, /** @type {string[][]} */ out = []) {
+  out.push(parts(tree));
+  walk(tree, (/** @type {any} */ node) => {
+    if (node.type === 'Raw') {
+      const parsed = parseRaw(node.value);
+      if (parsed) sequences(parsed, out);
+    }
   });
   return out;
 }
@@ -400,11 +481,13 @@ module.exports = {
 
     /** Reports a value that repeats a composite token: a font list anywhere in it, or a formula in any spelling. */
     function checkComposites(/** @type {any} */ value, /** @type {any} */ loc) {
-      const valueParts = parts(value);
+      const lists = sequences(value);
       const keys = new Set(mathFunctions(value).map(mathKey));
       const same = tokens.filter(
         (t) =>
-          (t.composite && contains(valueParts, t.composite)) || (t.formula && keys.has(t.formula)),
+          (t.composite &&
+            lists.some((list) => contains(list, /** @type {string[]} */ (t.composite)))) ||
+          (t.formula && keys.has(t.formula)),
       );
       if (same.length > 0) {
         context.report({
@@ -444,7 +527,10 @@ module.exports = {
                 context.report({
                   loc: at,
                   messageId: 'token',
-                  data: { tokens: tokenList(matches), value: sourceCode.getText(node) },
+                  data: {
+                    tokens: tokenList(matches),
+                    value: node.loc ? sourceCode.getText(node) : generate(node),
+                  },
                 });
                 return walk.skip;
               }

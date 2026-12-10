@@ -27,6 +27,8 @@ tester.run('no-hardcoded-values', rule, {
     '.a { transition: background 0.2s; will-change: background; font: menu; }',
     // Strings may hold escapes; relative units in a formula are not a token.
     '.a::before { content: "\\201C"; padding: calc(1vw + 10px); }',
+    // A backslash or quote in a comment is not an escape.
+    ".a { color: /* \\ ' */ var(--text); }",
     '@property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }',
     // The token definitions themselves.
     { code: ':root { --x: #fff; --y: 1rem; }', filename: TOKEN_FILE },
@@ -179,6 +181,28 @@ tester.run('no-hardcoded-values', rule, {
     {
       code: '.a { color: contrast-color(var(--bg)); background-color: device-cmyk(0 1 1 0); }',
       errors: 2,
+    },
+    // Formulas inside custom properties and fallbacks are evaluated without a source location.
+    { code: '.a { --pad: calc(0.4rem + 0.6rem); --w: min(36px, 50px); }', errors: 2 },
+    {
+      code: '.a { padding: var(--missing, calc(0.4rem + 0.6rem)); width: var(--missing, max(30px, 6px * 6)); }',
+      errors: 2,
+    },
+    // Quotes in comments do not hide an escape.
+    { code: ".a { color: /* ' */ r\\65 d /* ' */; }", errors: 1 },
+    { code: ".a { font-family: /* ' */ r\\65 d, 'sans'; }", errors: 1 },
+    // Font lists inside `var()` fallbacks.
+    {
+      code: ".a { font-family: var(--missing, 'Outfit', 'IBM Plex Sans JP', var(--font-system)); }",
+      errors: 1,
+    },
+    { code: ".a { --f: var(--missing, 'Inter', var(--font-system)); }", errors: 1 },
+    // The `columns` shorthand.
+    { code: '.a { columns: 36px 2; }', errors: 1 },
+    // Other math functions.
+    {
+      code: '.a { padding: abs(-0.4rem - 0.6rem); margin: round(15.5px, 2px); gap: calc(pow(4, 2) * 1px); inset: calc(sqrt(256) * 1px); }',
+      errors: 4,
     },
   ],
 });
