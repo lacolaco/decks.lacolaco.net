@@ -65,6 +65,11 @@ module.exports = defineConfig([
       'no-restricted-syntax': [
         'error',
         {
+          selector:
+            "Decorator[expression.callee.name='Component'] Property[key.name='templateUrl']",
+          message: 'Write the template inline.',
+        },
+        {
           selector: "Decorator[expression.callee.name='NgModule']",
           message: 'Use standalone components, directives and pipes instead of an NgModule.',
         },
