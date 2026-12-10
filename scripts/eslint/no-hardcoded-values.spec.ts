@@ -275,6 +275,11 @@ tester.run('no-hardcoded-values', rule, {
     { code: '@import "//x.test/a.css";', errors: [{ messageId: 'inline' }] },
     { code: '@import "./local.css";', errors: [{ messageId: 'inline' }] },
     {
+      code: "@import '@fontsource/inter/../../../public/x.css';",
+      errors: [{ messageId: 'inline' }],
+    },
+    { code: "@import '@fontsource/inter/./x.css';", errors: [{ messageId: 'inline' }] },
+    {
       code: '.a { background-image: image-set("DATA:image/png;base64,AA" 1x); }',
       errors: [{ messageId: 'inline' }],
     },

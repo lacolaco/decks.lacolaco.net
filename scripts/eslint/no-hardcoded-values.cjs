@@ -1048,7 +1048,7 @@ module.exports = {
         // path could bring in one the lint never reads.
         if (
           node.name.toLowerCase() === 'import' &&
-          !/^(['"])(@[\w-]+\/)?[\w-]+(\/[\w.-]+)+\.css\1$/.test(
+          !/^(['"])(@[\w-]+\/)?[\w-]+(\/[\w-]+(\.[\w-]+)*)*\.css\1$/.test(
             sourceCode.getText(node.prelude ?? node).trim(),
           )
         ) {

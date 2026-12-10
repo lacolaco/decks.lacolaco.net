@@ -172,9 +172,11 @@ module.exports = defineConfig([
           // Styles set from script: only `<element>.style.aspectRatio`, a slide's own shape, which no token holds.
           "Identifier[name='style']:not(MemberExpression[property.name='aspectRatio'] > MemberExpression.object > Identifier.property)",
           ':matches(Literal[value=/^style$|stylesheet/i], TemplateElement[value.raw=/^style$|stylesheet/i])',
+          // A template literal without expressions is a string like any other.
+          `TemplateElement[value.raw=/^(${STYLE_APIS}|filter)$/i], TemplateElement[value.raw=/^${DOM_METHODS}$/]`,
           `Identifier[name=/^(${STYLE_APIS})$/], Literal[value=/^(${STYLE_APIS})$/i]`,
           // A canvas filter draws shadows; `filter` is otherwise an array method, so only an assignment counts.
-          "AssignmentExpression > MemberExpression.left[property.name='filter']",
+          "MemberExpression[property.name='filter']:not(CallExpression > MemberExpression.callee)",
           "Property[key.name='filter'], Literal[value=/^filter$/i]",
           // DOM methods checked by their arguments below are called directly, never through `.call()` or a copy.
           `MemberExpression[property.name=/^${DOM_METHODS}$/]:not(CallExpression > MemberExpression.callee), Literal[value=/^${DOM_METHODS}$/]`,
@@ -274,6 +276,9 @@ module.exports = defineConfig([
           'TextAttribute[name=/^(rel|as)$/i][value=/^(.*\\s)?(stylesheet|style)(\\s.*)?$/i]',
           'BoundAttribute[keySpan.details=/^(attr\\.)?(rel|as|srcdoc|outerhtml)$/i]',
           'TextAttribute[name=/^srcdoc$/i]',
+          // Inline images and the browser's theme colour.
+          'TextAttribute[value=/^\\s*data:/i]',
+          'Element[name=/^meta$/i] > TextAttribute[name=/^name$/i][value=/^theme-color$/i]',
           // SVG filters paint shadows; SVG animation elements set colours through their own attributes.
           `Element[name=/${PAINT_ELEMENTS}/i]`,
         ].map((selector) => ({ selector, message: STYLE_OUTSIDE_CSS })),
