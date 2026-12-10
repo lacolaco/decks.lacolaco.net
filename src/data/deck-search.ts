@@ -16,36 +16,44 @@ const allowedEdits = (termLength: number): number =>
 const initialColumn = (term: readonly string[]): number[] =>
   Array.from({ length: term.length + 1 }, (_, row) => row);
 
-function nextCell(
-  column: readonly number[],
-  next: readonly number[],
-  index: number,
-  same: boolean,
-) {
-  return Math.min(column[index] + (same ? 0 : 1), column[index + 1] + 1, next[index] + 1);
+/** The cell at `index + 1` of the next column, from the cells around it and whether the characters are the same. */
+function nextCell(column: readonly number[], index: number, above: number, same: boolean) {
+  return Math.min(column[index] + (same ? 0 : 1), column[index + 1] + 1, above + 1);
 }
 
 function nextColumn(column: readonly number[], term: readonly string[], char: string): number[] {
-  return term.reduce(
-    (next, termChar, index) => [...next, nextCell(column, next, index, termChar === char)],
-    [0],
+  const next = [0];
+  term.forEach((termChar, index) =>
+    next.push(nextCell(column, index, next[index], termChar === char)),
   );
+  return next;
 }
 
-function* columns(text: readonly string[], term: readonly string[]): Generator<number[]> {
-  let column = initialColumn(term);
-  yield column;
-  for (const char of text) {
-    column = nextColumn(column, term, char);
-    yield column;
+/**
+ * Sellers' algorithm: the edit distance from `term` to the best substring of the text that ends at the
+ * last character read, kept as the last column of the edit-distance table.
+ */
+class SubstringDistance {
+  private column: number[];
+
+  constructor(private readonly term: readonly string[]) {
+    this.column = initialColumn(term);
+  }
+
+  isWithin(maxEdits: number): boolean {
+    return this.column[this.column.length - 1] <= maxEdits;
+  }
+
+  readIsWithin(char: string, maxEdits: number): boolean {
+    this.column = nextColumn(this.column, this.term, char);
+    return this.isWithin(maxEdits);
   }
 }
 
-const lastCell = (column: readonly number[]): number => column[column.length - 1];
-
-/** True when some substring of `text` is within `maxEdits` edits of `term` (Sellers' algorithm). */
+/** True when some substring of `text` is within `maxEdits` edits of `term`. `some` stops at the first such end. */
 function matchesApproximately(text: readonly string[], term: readonly string[], maxEdits: number) {
-  return [...columns(text, term)].some((column) => lastCell(column) <= maxEdits);
+  const distance = new SubstringDistance(term);
+  return distance.isWithin(maxEdits) || text.some((char) => distance.readIsWithin(char, maxEdits));
 }
 
 type Match = 'exact' | 'approximate' | 'none';

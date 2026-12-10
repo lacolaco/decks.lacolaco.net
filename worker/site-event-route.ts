@@ -1,6 +1,7 @@
 import { parseSiteEvent, type SiteEvent } from '../src/data/site-event';
 import { readText } from './body-text';
 import type { Env } from './route-input';
+import { respondWith, type Route } from './route';
 import { SECURITY_HEADERS } from './security-headers';
 
 // A report is a few dozen bytes.
@@ -10,34 +11,44 @@ function respond(status: number): Response {
   return new Response(null, { status, headers: SECURITY_HEADERS });
 }
 
-function methodRejection(request: Request): number | null {
-  return request.method === 'POST' ? null : 405;
+interface EventInput {
+  request: Request;
+  env: Env;
+  origin: string;
 }
 
-function originRejection(request: Request, origin: string): number | null {
-  return request.headers.get('Origin') === origin ? null : 403;
+function rejectionRoute(
+  rejects: (input: EventInput) => boolean,
+  status: number,
+): Route<EventInput> {
+  return { matches: rejects, respond: () => Promise.resolve(respond(status)) };
 }
+
+// Only pages of this site may report.
+const REJECTIONS: readonly Route<EventInput>[] = [
+  rejectionRoute(({ request }) => request.method !== 'POST', 405),
+  rejectionRoute(({ request, origin }) => request.headers.get('Origin') !== origin, 403),
+];
 
 function parseBody(body: string | null): SiteEvent | null {
   return body === null ? null : parseSiteEvent(body);
 }
 
-function writeEvent(env: Env, event: SiteEvent): number {
-  env.EVENTS.writeDataPoint({ indexes: [event.name], blobs: [event.name, event.path] });
-  return 204;
+function writeEvent(env: Env, event: SiteEvent | null): void {
+  if (event !== null) {
+    env.EVENTS.writeDataPoint({ indexes: [event.name], blobs: [event.name, event.path] });
+  }
 }
 
-async function storeEvent(request: Request, env: Env): Promise<number> {
+async function storeEvent({ request, env }: EventInput): Promise<Response> {
   const event = parseBody(await readText(request, MAX_EVENT_BYTES));
-  return event ? writeEvent(env, event) : 400;
+  writeEvent(env, event);
+  return respond(event === null ? 400 : 204);
 }
 
-/** Stores a site event the browser reported. Only pages of this site may report. */
-export async function recordSiteEvent(
-  request: Request,
-  env: Env,
-  origin: string,
-): Promise<Response> {
-  const rejection = methodRejection(request) ?? originRejection(request, origin);
-  return respond(rejection ?? (await storeEvent(request, env)));
+const STORE: Route<EventInput> = { matches: () => true, respond: storeEvent };
+
+/** Stores a site event the browser reported. */
+export function recordSiteEvent(request: Request, env: Env, origin: string): Promise<Response> {
+  return respondWith(REJECTIONS, STORE, { request, env, origin });
 }

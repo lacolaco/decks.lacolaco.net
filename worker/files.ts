@@ -41,13 +41,27 @@ function requestFileKey(request: Request): string | null {
  * headers, so every answer gets those of the running deploy.
  * Returns `null` when no such object exists, so the caller can answer 404.
  */
-export async function serveFile(
+export function serveFile(
   request: Request,
   source: FileSource,
   timings: Timings,
 ): Promise<Response | null> {
-  const key = requestFileKey(request);
-  return key === null ? null : serveKey(request, source, timings, key);
+  return lookupOf(requestFileKey(request)).serve(request, source, timings);
+}
+
+/** A file the request may name: one with an R2 key, or none when the path has no key. */
+interface FileLookup {
+  serve: (request: Request, source: FileSource, timings: Timings) => Promise<Response | null>;
+}
+
+const NO_FILE: FileLookup = { serve: () => Promise.resolve(null) };
+
+function keyedFile(key: string): FileLookup {
+  return { serve: (request, source, timings) => serveKey(request, source, timings, key) };
+}
+
+function lookupOf(key: string | null): FileLookup {
+  return key === null ? NO_FILE : keyedFile(key);
 }
 
 async function serveKey(
@@ -58,7 +72,9 @@ async function serveKey(
 ): Promise<Response | null> {
   const cached = await matchCache(request, source, timings);
   const file = cached ?? (await readObject(request, source, timings, key));
-  return file === null ? null : answer(request, source, file, cached !== undefined);
+  storeMiss(request, source, file, cached !== undefined);
+  await discardHeadBody(request, file);
+  return file === null ? null : secured(request, file);
 }
 
 function matchCache(
@@ -69,37 +85,31 @@ function matchCache(
   return timings.measure('cache', () => source.cache.match(request, { ignoreMethod: true }));
 }
 
-async function answer(
+function storeMiss(
   request: Request,
   source: FileSource,
-  file: Response,
+  file: Response | null,
   cached: boolean,
-): Promise<Response> {
-  storeMiss(request, source, file, cached);
-  return respond(request, file);
-}
-
-function storeMiss(request: Request, source: FileSource, file: Response, cached: boolean): void {
-  if (!cached && request.method === 'GET' && file.status === 200) {
+): void {
+  if (file !== null && !cached && request.method === 'GET' && file.status === 200) {
     source.waitUntil(source.cache.put(request.url, file.clone()));
   }
 }
 
-async function respond(request: Request, file: Response): Promise<Response> {
-  const { status, body, headers } = file;
-  const secured = setHeaders(new Headers(headers), SECURITY_HEADERS);
-  return request.method === 'HEAD'
-    ? headAnswer(status, body, secured)
-    : new Response(body, { status, headers: secured });
+// A HEAD answer sends no body, so the one read from the cache or R2 is released.
+async function discardHeadBody(request: Request, file: Response | null): Promise<void> {
+  if (file !== null && request.method === 'HEAD') {
+    await file.body?.cancel();
+  }
 }
 
-async function headAnswer(
-  status: number,
-  body: ReadableStream | null,
-  headers: Headers,
-): Promise<Response> {
-  await body?.cancel();
-  return new Response(null, { status, headers });
+/** The file with the security headers of the running deploy, and without a body when the request is a HEAD. */
+function secured(request: Request, file: Response): Response {
+  const { status, body, headers } = file;
+  return new Response(request.method === 'HEAD' ? null : body, {
+    status,
+    headers: setHeaders(new Headers(headers), SECURITY_HEADERS),
+  });
 }
 
 /** The object as R2 answers the request's conditional and range headers, without security headers. */

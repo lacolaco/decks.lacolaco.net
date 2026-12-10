@@ -1,14 +1,5 @@
-import {
-  Component,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
-import { focusAfterRender } from '../../shared/focus-after-render';
-import { handleMenuKeydown, menuItems } from '../../shared/menu-keyboard';
+import { Component, ElementRef, afterNextRender, inject, input, signal } from '@angular/core';
+import { injectPopupMenu } from '../../shared/popup-menu';
 
 interface ShareLink {
   readonly name: string;
@@ -82,7 +73,7 @@ function ignoreAbort(error: unknown): void {
     '(document:click)': 'closeIfOutside($event)',
     '(document:focusin)': 'closeIfOutside($event)',
     // A click or focus inside the cross-origin slide iframe reaches the document as neither.
-    '(window:blur)': 'menu.set(null)',
+    '(window:blur)': 'dismiss()',
   },
   template: `
     @if (canShare() !== null) {
@@ -92,7 +83,7 @@ function ignoreAbort(error: unknown): void {
         class="control icon-button share-button"
         aria-label="Share"
         aria-haspopup="menu"
-        [attr.aria-expanded]="menu() !== null"
+        [attr.aria-expanded]="menu.isOpen()"
         (click)="toggle()"
         (keydown)="$event.stopPropagation()"
       >
@@ -112,13 +103,13 @@ function ignoreAbort(error: unknown): void {
           <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
         </svg>
       </button>
-      @if (menu(); as links) {
+      @if (menu.content(); as links) {
         <ul
           class="share-menu"
           role="menu"
           tabindex="-1"
           aria-label="Share"
-          (keydown)="onMenuKeydown($event)"
+          (keydown)="menu.onKeydown($event)"
         >
           @if (canShare()) {
             <li role="none">
@@ -149,7 +140,7 @@ function ignoreAbort(error: unknown): void {
                 target="_blank"
                 rel="noopener"
                 [href]="link.href"
-                (click)="close()"
+                (click)="menu.close()"
               >
                 <svg aria-hidden="true" class="target-icon" viewBox="0 0 24 24" fill="currentColor">
                   <path [attr.d]="link.icon" />
@@ -166,14 +157,17 @@ function ignoreAbort(error: unknown): void {
 })
 export class ShareButton {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly injector = inject(Injector);
   readonly title = input.required<string>();
 
   // Null on the server and until the first browser render, so both render the same markup (no button).
   // True where the Web Share API exists: the menu then starts with an item that opens the OS share sheet.
   protected readonly canShare = signal<boolean | null>(null);
-  /** The open menu's links, or null while it is closed. */
-  protected readonly menu = signal<readonly ShareLink[] | null>(null);
+  /** The open menu's links. */
+  protected readonly menu = injectPopupMenu<readonly ShareLink[]>({
+    button: '.share-button',
+    items: '.share-target',
+    initial: '.share-target',
+  });
 
   constructor() {
     afterNextRender(() => {
@@ -182,36 +176,20 @@ export class ShareButton {
   }
 
   protected toggle(): void {
-    this.menu.update((links) => (links ? null : shareLinks(this.title(), currentUrl())));
-    this.focusFirstTarget();
+    this.menu.toggle(() => shareLinks(this.title(), currentUrl()));
   }
 
-  protected focusFirstTarget(): void {
-    if (this.menu()) {
-      focusAfterRender(this.injector, this.host, '.share-target');
-    }
-  }
-
-  protected onMenuKeydown(event: KeyboardEvent): void {
-    handleMenuKeydown(event, menuItems(this.host, '.share-target'), () => {
-      this.close();
-    });
-  }
-
-  protected close(): void {
-    this.menu.set(null);
-    this.host.querySelector<HTMLElement>('.share-button')?.focus();
+  protected dismiss(): void {
+    this.menu.dismiss();
   }
 
   protected closeIfOutside(event: Event): void {
-    if (this.menu() && !this.host.contains(event.target as Node)) {
-      this.menu.set(null);
-    }
+    this.menu.dismissIfOutside(event, this.host);
   }
 
   // Called straight from the click, so the browser still counts the share as the visitor's action.
   protected shareNative(): void {
-    this.close();
+    this.menu.close();
     void navigator.share(shareData(this.title())).catch(ignoreAbort);
   }
 }

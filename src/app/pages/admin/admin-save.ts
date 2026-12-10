@@ -152,17 +152,24 @@ async function putUpdate(
   }
 }
 
-async function sendUpdate(
-  current: Deck | undefined,
-  raw: EditFormModel,
-  updater: DeckUpdater,
-): Promise<SaveOutcome> {
-  return current ? putUpdate(current, editFieldsOf(raw), updater) : deckNotFound;
+/** What saving the form does: update the deck the page edits, or report that there is none. */
+interface SaveTarget {
+  save: (raw: EditFormModel, updater: DeckUpdater) => Promise<SaveOutcome>;
+}
+
+const MISSING_DECK: SaveTarget = { save: () => Promise.resolve(deckNotFound) };
+
+function existingDeck(current: Deck): SaveTarget {
+  return { save: (raw, updater) => putUpdate(current, editFieldsOf(raw), updater) };
+}
+
+function saveTargetOf(current: Deck | undefined): SaveTarget {
+  return current ? existingDeck(current) : MISSING_DECK;
 }
 
 export async function saveDeck(context: EditFormContext): Promise<ServerErrors | undefined> {
   const { deck, model, updater } = context;
-  const outcome = await sendUpdate(deck(), model(), updater);
+  const outcome = await saveTargetOf(deck()).save(model(), updater);
   return outcome(context);
 }
 

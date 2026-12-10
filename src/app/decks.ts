@@ -29,6 +29,14 @@ function browserDecks(state: TransferState): readonly Deck[] {
   return decks;
 }
 
+/** How each platform obtains the decks: the server render from the Worker, the browser from the page. */
+type Platform = 'server' | 'browser';
+
+const DECK_READERS: Record<Platform, (state: TransferState) => readonly Deck[]> = {
+  server: serverDecks,
+  browser: browserDecks,
+};
+
 /**
  * Every deck. The Worker reads them from D1 and hands them to the server render as the request context;
  * the server render copies them into `TransferState`, so the browser takes them from the page it hydrates.
@@ -36,7 +44,7 @@ function browserDecks(state: TransferState): readonly Deck[] {
 export const DECKS = new InjectionToken<readonly Deck[]>('DECKS', {
   providedIn: 'root',
   factory: () => {
-    const state = inject(TransferState);
-    return isPlatformServer(inject(PLATFORM_ID)) ? serverDecks(state) : browserDecks(state);
+    const platform: Platform = isPlatformServer(inject(PLATFORM_ID)) ? 'server' : 'browser';
+    return DECK_READERS[platform](inject(TransferState));
   },
 });

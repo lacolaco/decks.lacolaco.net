@@ -1,6 +1,5 @@
 export function clampPage(page: number, totalPages: number): number {
-  // With no pages the upper bound collapses to 1, so the result is page 1.
-  return Math.min(Math.max(Math.trunc(page), 1), Math.max(totalPages, 1));
+  return totalPages > 0 ? Math.min(Math.max(Math.trunc(page), 1), totalPages) : 1;
 }
 
 export function canGoPrevious(currentPage: number, totalPages: number): boolean {

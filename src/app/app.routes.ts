@@ -24,17 +24,48 @@ function findDeck(route: ActivatedRouteSnapshot): Deck | undefined {
 const CANONICAL_SELECTOR = 'link[rel="canonical"]';
 const STRUCTURED_DATA_SELECTOR = 'script[type="application/ld+json"]';
 
+function createCanonicalLink(doc: Document): Element {
+  const link = doc.createElement('link');
+  link.setAttribute('rel', 'canonical');
+  return link;
+}
+
+function createStructuredDataScript(doc: Document): Element {
+  const script = doc.createElement('script');
+  script.setAttribute('type', 'application/ld+json');
+  return script;
+}
+
+function addHeadElement(doc: Document, selector: string, create: () => Element): void {
+  if (doc.head.querySelector(selector) === null) {
+    doc.head.appendChild(create());
+  }
+}
+
+function requireElement(element: Element | null): asserts element is Element {
+  if (element === null) {
+    throw new Error('The head has no element that was just added to it.');
+  }
+}
+
+function findHeadElement(doc: Document, selector: string): Element {
+  const element = doc.head.querySelector(selector);
+  requireElement(element);
+  return element;
+}
+
+/** The element of the head that `selector` finds, added with `create` when the head has none. */
+function headElement(doc: Document, selector: string, create: () => Element): Element {
+  addHeadElement(doc, selector, create);
+  return findHeadElement(doc, selector);
+}
+
 function canonicalLink(doc: Document): Element {
-  return (
-    doc.head.querySelector(CANONICAL_SELECTOR) ?? doc.head.appendChild(doc.createElement('link'))
-  );
+  return headElement(doc, CANONICAL_SELECTOR, () => createCanonicalLink(doc));
 }
 
 function structuredDataScript(doc: Document): Element {
-  return (
-    doc.head.querySelector(STRUCTURED_DATA_SELECTOR) ??
-    doc.head.appendChild(doc.createElement('script'))
-  );
+  return headElement(doc, STRUCTURED_DATA_SELECTOR, () => createStructuredDataScript(doc));
 }
 
 function removeCanonicalUrl(doc: Document, url: string | null): void {
@@ -45,9 +76,7 @@ function removeCanonicalUrl(doc: Document, url: string | null): void {
 
 function writeCanonicalUrl(doc: Document, url: string | null): void {
   if (url) {
-    const link = canonicalLink(doc);
-    link.setAttribute('rel', 'canonical');
-    link.setAttribute('href', url);
+    canonicalLink(doc).setAttribute('href', url);
   }
 }
 
@@ -81,10 +110,8 @@ function removeStructuredData(doc: Document, data: object | null): void {
 
 function writeStructuredData(doc: Document, data: object | null): void {
   if (data) {
-    const script = structuredDataScript(doc);
-    script.setAttribute('type', 'application/ld+json');
     // Escaping `<` keeps a title from closing the element; JSON.parse reads `\u003c` back as `<`.
-    script.textContent = JSON.stringify(data).replace(/</g, '\\u003c');
+    structuredDataScript(doc).textContent = JSON.stringify(data).replace(/</g, '\\u003c');
   }
 }
 
