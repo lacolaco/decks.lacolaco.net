@@ -4,7 +4,7 @@
 // composite token. Custom property values and `var()` fallbacks are checked like any other value.
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
-const { parse, walk } = require('@eslint/css-tree');
+const { generate, parse, walk } = require('@eslint/css-tree');
 
 const TOKEN_FILE = resolve(__dirname, '../../src/styles.css');
 
@@ -26,7 +26,11 @@ const NAMED_COLOURS = new Set(
     'whitesmoke yellow yellowgreen ' +
     // CSS Color 4 system colours.
     'accentcolor accentcolortext activetext buttonborder buttonface buttontext canvas canvastext field fieldtext ' +
-    'graytext highlight highlighttext linktext mark marktext selecteditem selecteditemtext visitedtext'
+    'graytext highlight highlighttext linktext mark marktext selecteditem selecteditemtext visitedtext ' +
+    // Deprecated system colours browsers still paint; `background` and `menu` are left out as they are also keywords.
+    'activeborder activecaption appworkspace buttonhighlight buttonshadow captiontext inactiveborder ' +
+    'inactivecaption inactivecaptiontext infobackground infotext menutext scrollbar threeddarkshadow threedface ' +
+    'threedhighlight threedlightshadow threedshadow window windowframe windowtext'
   ).split(' '),
 );
 const COLOUR_FUNCTIONS = new Set([
@@ -48,14 +52,15 @@ const COLOUR_FUNCTIONS = new Set([
 const GROUPS = [
   {
     tokens: /^--space-/,
-    properties: /^(margin|padding|gap|row-gap|column-gap|inset|top|right|bottom|left)(-|$)/,
+    properties:
+      /^(margin|padding|scroll-margin|scroll-padding|gap|row-gap|column-gap|inset|top|right|bottom|left)(-|$)/,
   },
   { tokens: /^--font-size-/, properties: /^font(-size)?$/ },
   { tokens: /^--font-weight-/, properties: /^font(-weight)?$/ },
   { tokens: /^--radius-/, properties: /^border(-[a-z]+)*-radius$/ },
   {
     tokens: /^--(control-size|icon-size|header-height|container-max)$/,
-    properties: /^(min-|max-)?(width|height|inline-size|block-size)$|^flex-basis$/,
+    properties: /^(min-|max-)?(width|height|inline-size|block-size)$|^flex(-basis)?$/,
   },
   { tokens: /^--transition-/, properties: /^transition(-duration)?$/ },
 ];
@@ -73,17 +78,26 @@ function quantity(/** @type {string} */ text) {
   return `${number}${unit}`;
 }
 
-const normalize = (/** @type {string} */ text) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+/** One spelling of a value: quotes, spaces and letter case no longer tell two equal values apart. */
+const canonical = (/** @type {any} */ tree) => generate(tree).toLowerCase();
 
 function readTokens() {
   const css = readFileSync(TOKEN_FILE, 'utf8');
+  // The first top-level `:root` rule of the token file holds the tokens.
   const start = css.indexOf(':root {');
   const root = css.slice(start, css.indexOf('\n}', start));
   return [...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => {
     const text = value.trim().replace(/\s+/g, ' ');
     // A transition token is its duration and easing; its duration is what a literal can repeat.
     const first = name.startsWith('--transition-') ? text.split(' ')[0] : text;
-    return { name, text, quantity: quantity(first) };
+    const amount = quantity(first);
+    // A composite token (`clamp()`, a font list) is matched by its canonical spelling; an alias such as
+    // `--focus: var(--text)` names a role and is not a literal.
+    const composite =
+      amount === null && !/^var\(--[\w-]+\)$/.test(text)
+        ? canonical(parse(text, { context: 'value' }))
+        : null;
+    return { name, text, quantity: amount, composite };
   });
 }
 
@@ -110,8 +124,10 @@ module.exports = {
     const tokens = readTokens();
     const tokenNames = new Set(tokens.map((t) => t.name));
     const isTokenFile = resolve(context.filename) === TOKEN_FILE;
-    /** @type {string[]} */
-    const preludes = [];
+    const tokenOffset = sourceCode.text.indexOf(':root {');
+    /** @type {any[]} */
+    const rules = [];
+    let atrules = 0;
     let atrulePrelude = 0;
 
     const tokenList = (/** @type {{ name: string }[]} */ list) =>
@@ -128,6 +144,18 @@ module.exports = {
         : GROUPS.filter((g) => g.properties.test(property));
       walk(value, (/** @type {any} */ node) => {
         const at = node.loc ?? loc;
+        if (node.type === 'Value' || node.type === 'Function') {
+          const spelling = canonical(node);
+          const same = tokens.filter((t) => t.composite === spelling);
+          if (same.length > 0) {
+            context.report({
+              loc: at,
+              messageId: 'token',
+              data: { tokens: tokenList(same), value: generate(node) },
+            });
+            return walk.skip;
+          }
+        }
         switch (node.type) {
           case 'Raw': {
             let tree;
@@ -186,10 +214,16 @@ module.exports = {
 
     return {
       Rule(/** @type {any} */ node) {
-        preludes.push(sourceCode.getText(node.prelude).trim());
+        rules.push(node);
       },
       'Rule:exit'() {
-        preludes.pop();
+        rules.pop();
+      },
+      Atrule() {
+        atrules++;
+      },
+      'Atrule:exit'() {
+        atrules--;
       },
       AtrulePrelude() {
         atrulePrelude++;
@@ -202,32 +236,27 @@ module.exports = {
         if (atrulePrelude > 0) return;
         const property = node.property.toLowerCase();
         if (property.startsWith('--')) {
-          // The token definitions: custom properties of the top-level `:root` rule in the token file.
-          if (isTokenFile && preludes.length === 1 && preludes[0] === ':root') return;
+          // The token definitions: custom properties of the first top-level `:root` rule in the token file.
+          if (
+            isTokenFile &&
+            atrules === 0 &&
+            rules.length === 1 &&
+            rules[0].loc.start.offset === tokenOffset
+          ) {
+            return;
+          }
           if (tokenNames.has(node.property)) {
             context.report({ loc: node.loc, messageId: 'redefine', data: { name: node.property } });
             return;
           }
         }
-        const text = normalize(sourceCode.getText(node.value));
-        // An alias token such as `--focus: var(--text)` names a role; `var(--text)` is not a literal.
-        const same = tokens.filter(
-          (t) =>
-            t.quantity === null && !/^var\(--[\w-]+\)$/.test(t.text) && normalize(t.text) === text,
-        );
-        if (same.length > 0) {
-          context.report({
-            loc: node.loc,
-            messageId: 'token',
-            data: { tokens: tokenList(same), value: text },
-          });
-          return;
-        }
+        // Custom property names are case-sensitive: `var(--Shadow-Raised)` is not the `--shadow-raised` token.
+        const text = sourceCode.getText(node.value).trim().replace(/\s+/g, ' ');
         if (/(^|-)(box|text)-shadow$/.test(property)) {
           const parts = text.split(',').map((part) => part.trim());
           const shadowTokens = parts.map((part) => /^var\((--shadow-[\w-]+)\)$/.exec(part)?.[1]);
           if (
-            text !== 'none' &&
+            text.toLowerCase() !== 'none' &&
             !shadowTokens.every((name) => name !== undefined && tokenNames.has(name))
           ) {
             context.report({ loc: node.loc, messageId: 'shadow' });

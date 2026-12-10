@@ -1,4 +1,5 @@
 import css from '@eslint/css';
+import { resolve } from 'node:path';
 import { RuleTester } from 'eslint';
 import { describe, it } from 'vitest';
 import rule from './no-hardcoded-values.cjs';
@@ -6,6 +7,8 @@ import rule from './no-hardcoded-values.cjs';
 RuleTester.describe = describe;
 RuleTester.it = it;
 RuleTester.itOnly = it.only;
+
+const TOKEN_FILE = resolve(import.meta.dirname, '../../src/styles.css');
 
 const tester = new RuleTester({ plugins: { css }, language: 'css/css' });
 
@@ -20,6 +23,8 @@ tester.run('no-hardcoded-values', rule, {
     '.a { --overhang: calc((var(--control-size) - var(--icon-size)) / 2); right: var(--overhang, 0px); }',
     '.a { outline-color: var(--focus); }',
     '@supports (color: oklch(0.5 0 0)) { .a { color: var(--text); } }',
+    // The token definitions themselves.
+    { code: ':root { --x: #fff; --y: 1rem; }', filename: TOKEN_FILE },
   ],
   invalid: [
     { code: '.a { color: #fff; }', errors: [{ messageId: 'colour' }] },
@@ -66,6 +71,32 @@ tester.run('no-hardcoded-values', rule, {
     {
       code: ".a { font-family: 'Outfit', 'IBM Plex Sans JP', var(--font-system); }",
       errors: [{ messageId: 'token' }],
+    },
+    // Custom property names are case-sensitive, so a differently cased name is not a token.
+    {
+      code: '.a { --Shadow-Raised: none; box-shadow: var(--Shadow-Raised); }',
+      errors: [{ messageId: 'shadow' }],
+    },
+    // Composite tokens in any spelling, inside shorthands and in fallbacks.
+    { code: '.a { font-family: "Outfit", "IBM Plex Sans JP", var(--font-system); }', errors: 1 },
+    { code: '.a { padding-block: clamp(1.25rem,3vw,2.25rem) 0; }', errors: 1 },
+    { code: '.a { font: 400 clamp(1.375rem, 1.1rem + 1.1vw, 2rem)/1.2 sans-serif; }', errors: 1 },
+    { code: '.a { font-size: var(--x, clamp(1.375rem, 1.1rem + 1.1vw, 2rem)); }', errors: 1 },
+    // Deprecated system colours.
+    {
+      code: '.a { color: WindowText; background: ThreeDFace; border-color: ButtonShadow; }',
+      errors: 3,
+    },
+    // Only the first top-level `:root` of the token file defines tokens.
+    {
+      code: ':root { --x: #fff; } @media (prefers-color-scheme: dark) { :root { --y: #fff; } } :root { --z: #fff; }',
+      filename: TOKEN_FILE,
+      errors: 2,
+    },
+    // Flex and scroll spacing.
+    {
+      code: '.a { flex: 0 0 36px; scroll-padding-top: 1rem; scroll-margin-top: 1rem; }',
+      errors: 3,
     },
   ],
 });
