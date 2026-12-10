@@ -57,7 +57,16 @@ const STYLE_APIS = [
   'shadowOffsetX',
   'shadowOffsetY',
   'addColorStop',
+  // Existing stylesheets and the rules in them.
+  'styleSheets',
+  'sheet',
+  'ownerNode',
+  'cssRules',
+  'appendRule',
+  'setKeyframes',
 ].join('|');
+/** `data:` as a URL parser reads it: tabs and line breaks inside the scheme and control characters before it drop out. */
+const DATA_URL = '^[\\x00-\\x20]*d[\\t\\n\\r]*a[\\t\\n\\r]*t[\\t\\n\\r]*a[\\t\\n\\r]*:';
 /** DOM methods whose arguments the selectors check. */
 const DOM_METHODS = '(setAttribute|setAttributeNS|createElement|createElementNS)';
 /** Elements that paint or animate without a stylesheet: SVG filters and SMIL animations. */
@@ -80,6 +89,8 @@ module.exports = defineConfig([
       },
     },
     rules: {
+      'no-eval': 'error',
+      'no-new-func': 'error',
       // Numbers in template literals are unambiguous; wrapping them in String() only adds noise.
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
     },
@@ -277,7 +288,10 @@ module.exports = defineConfig([
           'BoundAttribute[keySpan.details=/^(attr\\.)?(rel|as|srcdoc|outerhtml)$/i]',
           'TextAttribute[name=/^srcdoc$/i]',
           // Inline images and the browser's theme colour.
-          'TextAttribute[value=/^\\s*data:/i]',
+          `TextAttribute[value=/${DATA_URL}/i]`,
+          // Template statements and expressions reach the same DOM and style APIs as scripts do.
+          `PropertyRead[name=/^(style|${STYLE_APIS}|filter|textContent)$/i]`,
+          `LiteralPrimitive[value=/^(style|${STYLE_APIS}|filter|textContent)$/i], LiteralPrimitive[value=/^${DOM_METHODS}$/], PropertyRead[name=/^${DOM_METHODS}$/]`,
           'Element[name=/^meta$/i] > TextAttribute[name=/^name$/i][value=/^theme-color$/i]',
           // SVG filters paint shadows; SVG animation elements set colours through their own attributes.
           `Element[name=/${PAINT_ELEMENTS}/i]`,

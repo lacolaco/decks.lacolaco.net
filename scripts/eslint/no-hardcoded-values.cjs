@@ -80,6 +80,9 @@ const GROUPS = [
   { tokens: /^--transition-/, properties: /^transition(-duration)?$/ },
 ];
 
+/** `data:` as a URL parser reads it: tabs and line breaks inside the scheme and control characters before it drop out. */
+const DATA_URL = /^[\x00-\x20]*d[\t\n\r]*a[\t\n\r]*t[\t\n\r]*a[\t\n\r]*:/i;
+
 /** Child nodes: an array in ESLint's tree, a css-tree `List` in a tree parsed here. */
 const kids = (/** @type {any} */ node) =>
   /** @type {any[]} */ (Array.isArray(node.children) ? node.children : node.children.toArray());
@@ -975,11 +978,11 @@ module.exports = {
             return;
           }
           case 'String':
-            if (/^\s*data:/i.test(node.value)) context.report({ loc: at, messageId: 'inline' });
+            if (DATA_URL.test(node.value)) context.report({ loc: at, messageId: 'inline' });
             return;
           case 'Url':
             // An inline image or stylesheet carries colours the lint cannot read.
-            if (/^\s*data:/i.test(node.value)) context.report({ loc: at, messageId: 'inline' });
+            if (DATA_URL.test(node.value)) context.report({ loc: at, messageId: 'inline' });
             return;
           case 'Hash':
             context.report({ loc: at, messageId: 'colour', data: { value: `#${node.value}` } });

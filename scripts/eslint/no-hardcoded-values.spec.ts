@@ -280,6 +280,14 @@ tester.run('no-hardcoded-values', rule, {
     },
     { code: "@import '@fontsource/inter/./x.css';", errors: [{ messageId: 'inline' }] },
     {
+      code: '.a { background-image: url("da\tta:image/png,AA"); }',
+      errors: [{ messageId: 'inline' }],
+    },
+    {
+      code: '.a { background-image: url("\u0001data:image/png,AA"); }',
+      errors: [{ messageId: 'inline' }],
+    },
+    {
       code: '.a { background-image: image-set("DATA:image/png;base64,AA" 1x); }',
       errors: [{ messageId: 'inline' }],
     },
