@@ -104,7 +104,8 @@ import { Component, ElementRef, Injector, afterNextRender, inject, model } from 
 
     @media (max-width: 640px) {
       /* The field takes the whole header row, in place of the site title and the other actions the header
-         hides meanwhile, so opening it never changes the header's height. The row is the positioned ancestor. */
+         hides meanwhile, so opening it never changes the header's height. The row is the positioned ancestor. The field
+         has no fill of its own: what it covers is already hidden, and the lit wall shows through. */
       .search-field {
         position: absolute;
         top: 50%;
@@ -112,7 +113,6 @@ import { Component, ElementRef, Injector, afterNextRender, inject, model } from 
         left: var(--page-padding);
         z-index: 2;
         translate: 0 -50%;
-        background-color: var(--bg);
       }
 
       .search-input {
