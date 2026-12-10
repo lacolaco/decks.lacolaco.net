@@ -158,8 +158,9 @@ interface DeckCardView {
     }
 
     /* The slide's shadow from the lamp fixed at (50vw, 62vh). The lamp has a size, so every slide casts an even
-       penumbra, offset away from the lamp by K * (slide centre - lamp) with K = 0.02. On the dark wall the slide
-       lets light leak past its edges instead, a bright shadow cast the same way. */
+       penumbra, wide enough to show under a slide right below the lamp, offset away from the lamp by
+       K * (slide centre - lamp) with K = 0.02. On the dark wall the slide lets light leak past its edges instead,
+       a bright shadow cast the same way. */
     .deck-card::before {
       content: '';
       position: absolute;
@@ -169,10 +170,11 @@ interface DeckCardView {
       width: var(--thumbnail-width, 100%);
       aspect-ratio: 16 / 9;
       pointer-events: none;
-      background: light-dark(oklch(0.3 0.005 70 / 0.28), oklch(0.92 0.004 85 / 0.22));
-      filter: blur(10px);
+      --shadow-colour: light-dark(oklch(0.3 0.005 70 / 0.28), oklch(0.92 0.004 85 / 0.24));
+      background: var(--shadow-colour);
+      box-shadow: 0 0 0 var(--penumbra, 12px) var(--shadow-colour);
+      filter: blur(12px);
       translate: var(--shadow-x, 0) 0;
-      scale: 1.03;
     }
 
     /* x: K * (column centre - 50vw). Three columns sit at about 18.75vw, 50vw and 81.25vw. */
@@ -299,6 +301,7 @@ interface DeckCardView {
       /* The thumbnails line up at about 25vw. */
       .deck-grid > li:nth-child(n) {
         --shadow-x: -0.5vw;
+        --penumbra: 6px;
       }
 
       .card-body {
