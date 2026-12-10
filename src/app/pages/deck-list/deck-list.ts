@@ -170,10 +170,10 @@ interface DeckCardView {
       width: var(--thumbnail-width, 100%);
       aspect-ratio: 16 / 9;
       pointer-events: none;
-      --shadow-colour: light-dark(oklch(0.3 0.005 70 / 0.28), oklch(0.92 0.004 85 / 0.16));
+      --shadow-colour: light-dark(oklch(0.3 0.005 70 / 0.28), oklch(0.92 0.004 85 / 0.24));
       background: var(--shadow-colour);
       box-shadow: 0 0 0 var(--penumbra, 12px) var(--shadow-colour);
-      filter: blur(14px);
+      filter: blur(12px);
       translate: var(--shadow-x, 0) 0;
     }
 
