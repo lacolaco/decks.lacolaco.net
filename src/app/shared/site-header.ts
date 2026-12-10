@@ -43,7 +43,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
           <ng-content />
           <!-- Icons: Lucide (ISC), https://lucide.dev -->
           @if (adminSession.signedIn()) {
-            <a class="control header-action" [href]="adminPath" aria-label="Admin">
+            <a class="control icon-button header-action" [href]="adminPath" aria-label="Admin">
               <svg
                 aria-hidden="true"
                 class="action-icon"
@@ -61,7 +61,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
               </svg>
             </a>
           }
-          <a class="control header-action" href="/feed.xml" aria-label="Feed">
+          <a class="control icon-button header-action" href="/feed.xml" aria-label="Feed">
             <svg
               aria-hidden="true"
               class="action-icon"
@@ -80,7 +80,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
           <div class="theme-menu" #themeMenu>
             <button
               type="button"
-              class="control header-action theme-button"
+              class="control icon-button header-action theme-button"
               aria-label="Theme"
               aria-haspopup="menu"
               [attr.aria-expanded]="themeOpen()"
@@ -176,7 +176,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
             }
           </div>
           <a
-            class="control header-action profile-link"
+            class="control icon-button header-action profile-link"
             href="https://lacolaco.net"
             target="_blank"
             rel="noopener noreferrer"

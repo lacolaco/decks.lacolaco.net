@@ -11,8 +11,9 @@
 :root {
   /* Follows the OS setting; `data-theme` on <html> (set from the stored choice) overrides it. */
   color-scheme: light dark;
-  /* Ink on paper with no accent hue: the slides bring the only colour on the page. */
-  --bg: light-dark(#ffffff, #121314);
+  /* Ink on paper with no accent hue: the slides bring the only colour on the page. The light paper leans to the
+     hue of the profile icon's hair (OKLCH h 90) at low chroma. */
+  --bg: light-dark(oklch(0.962 0.01 90), #2a2d32);
   --surface: light-dark(#ffffff, #1b1c1e);
   --surface-subtle: light-dark(#f1f1ef, #232427);
   --text: light-dark(#17181a, #ececea);
@@ -20,9 +21,15 @@
   --border: light-dark(#e3e3e0, #2c2d30);
   /* Edge of a slide: white slides on the light page and near-black slides on the dark page both keep one. */
   --slide-edge: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.16));
-  /* The wall behind the slides where the lamp no longer reaches, at the top and bottom of the screen. Light L 0.9
-     keeps the muted text at 4.5:1 there. */
-  --wall-dim: light-dark(oklch(0.9 0.003 85), oklch(0.14 0.002 85));
+  /* Neumorphic relief: every surface is the page colour, shaped by one light at the top left. A raised surface
+     takes the light edge on its top left and the dark one on its bottom right; a sunk one takes them inside. */
+  --relief-light: light-dark(oklch(1 0.004 90), #363a40);
+  --relief-dark: light-dark(oklch(0.82 0.022 90), #1c1e22);
+  --shadow-raised: 9px 9px 18px var(--relief-dark), -9px -9px 18px var(--relief-light);
+  --shadow-raised-sm: 4px 4px 8px var(--relief-dark), -4px -4px 8px var(--relief-light);
+  --shadow-pressed: inset 4px 4px 8px var(--relief-dark), inset -4px -4px 8px var(--relief-light);
+  --shadow-well:
+    inset 10px 10px 20px var(--relief-dark), inset -10px -10px 20px var(--relief-light);
   --border-control: light-dark(#76787c, #8c8e92);
   --focus: var(--text);
   --error: light-dark(#b3261e, #ff9b8f);
@@ -40,7 +47,7 @@
   /* Below 16px iOS Safari zooms the page when a field takes the focus. */
   --font-size-field: 16px;
   /* Height the deck page keeps for the header, the gap under it and the viewer controls, so the whole slide shows. */
-  --viewer-reserve: calc(var(--header-height) + 5.5rem);
+  --viewer-reserve: calc(var(--header-height) + var(--page-padding) + 4rem);
   --space-2xs: 0.25rem;
   --space-xs: 0.5rem;
   --space-sm: 0.75rem;
@@ -54,6 +61,9 @@
   --font-weight-strong: 600;
   --radius-sm: 2px;
   --radius-md: 4px;
+  --radius-slide: 12px;
+  --radius-card: 24px;
+  --radius-well: 28px;
   --transition-fast: 150ms ease;
   --transition-press: 80ms ease;
 }
@@ -78,27 +88,11 @@ html {
 
 body {
   margin: 0;
-  background-color: var(--wall-dim);
+  background-color: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
-}
-
-/* One lamp fixed to the screen lights the wall: bright in the band where the first rows of slides sit, falling off
-   toward the top and bottom edges. It stays put while the page scrolls; the list's slides cast shadows from it. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    var(--wall-dim) 0%,
-    light-dark(oklch(0.98 0.003 85), oklch(0.235 0.002 85)) 25% 80%,
-    var(--wall-dim) 100%
-  );
 }
 
 a {
@@ -121,6 +115,16 @@ input:focus-visible {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+}
+
+/* The header and footer bands are the outer surface; the page's content sits in a well sunk one level into it,
+   reaching both screen edges with rounded corners. */
+.main {
+  flex: 1;
+  padding-block: var(--page-padding) calc(var(--page-padding) * 2);
+  border-radius: var(--radius-well);
+  background-color: var(--bg);
+  box-shadow: var(--shadow-well);
 }
 
 .container {
@@ -147,6 +151,24 @@ input:focus-visible {
 
 .control:hover:not(:disabled) {
   background-color: var(--surface-subtle);
+}
+
+/* A round icon button lies flat on its surface; hover and keyboard focus lift it one level, a press sinks it. */
+.icon-button {
+  border-radius: 50%;
+  transition:
+    box-shadow var(--transition-fast),
+    transform var(--transition-press);
+}
+
+.icon-button:hover:not(:disabled),
+.icon-button:focus-visible {
+  background-color: var(--bg);
+  box-shadow: var(--shadow-raised-sm);
+}
+
+.icon-button:active:not(:disabled) {
+  box-shadow: var(--shadow-pressed);
 }
 
 .control:disabled {

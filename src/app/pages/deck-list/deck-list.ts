@@ -1,5 +1,13 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, Scroll } from '@angular/router';
 import {
@@ -19,6 +27,15 @@ import { DeckSearchBox } from './deck-search-box';
 import { LIST_DESCRIPTION } from '../../social-tags';
 
 const ANNOUNCE_DELAY_MS = 250;
+
+/**
+ * Gives a thumbnail's box the slide's own aspect, so a 4:3 slide shows its own rounded corners. A lazy image gets
+ * `sizes="auto"` from NgOptimizedImage, and the browser then sizes its box as 300x150 whatever the image, so CSS alone
+ * cannot.
+ */
+function fitToSlide(img: HTMLImageElement): void {
+  img.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+}
 
 interface DeckCardView {
   id: string;
@@ -94,11 +111,6 @@ interface DeckCardView {
     </div>
   `,
   styles: `
-    .main {
-      flex: 1;
-      padding-block: var(--space-sm) var(--page-padding-block);
-    }
-
     .site-description {
       margin: 0 0 var(--space-xl);
       font-size: var(--font-size-sm);
@@ -122,131 +134,79 @@ interface DeckCardView {
       font-size: 1.125rem;
     }
 
-    /* Three columns on a wide screen, two in between; each slide stays large enough to read its title. */
+    /* Three columns on a wide screen, two in between; each slide stays large enough to read its title. The gap
+       leaves room for the cards' relief shadows. */
     .deck-grid {
       list-style: none;
       margin: 0;
       padding: 0;
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 3rem 2.5rem;
+      gap: 2.5rem;
+    }
+
+    /* Masonry where the browser has it: each card goes into the shortest column, so cards of different heights
+       pack without row gaps. Other browsers keep the plain grid. */
+    @supports (display: grid-lanes) {
+      .deck-grid {
+        display: grid-lanes;
+      }
     }
 
     @media (max-width: 1023px) {
       .deck-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 2.5rem 1.5rem;
-      }
-
-      /* Two columns sit at about 27vw and 73vw. */
-      .deck-grid > li:nth-child(odd) {
-        --shadow-x: -0.46vw;
-      }
-
-      .deck-grid > li:nth-child(even) {
-        --shadow-x: 0.46vw;
       }
     }
 
+    /* A card is raised off the well; hover lowers it toward the well and a press sinks it. */
     .deck-card {
-      position: relative;
-      isolation: isolate;
       display: block;
-      border-radius: var(--radius-sm);
+      padding: var(--space-md);
+      border-radius: var(--radius-card);
+      background-color: var(--bg);
+      box-shadow: var(--shadow-raised);
       text-decoration: none;
-      transition: transform var(--transition-press);
-    }
-
-    /* The slide's shadow from the lamp fixed at (50vw, 62vh). The lamp has a size, so every slide casts an even
-       penumbra, wide enough to show under a slide right below the lamp, offset away from the lamp by
-       K * (slide centre - lamp) with K = 0.02. On the dark wall the slide lets light leak past its edges instead,
-       a bright shadow cast the same way. */
-    .deck-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      z-index: -1;
-      width: var(--thumbnail-width, 100%);
-      aspect-ratio: 16 / 9;
-      pointer-events: none;
-      --shadow-colour: light-dark(oklch(0.3 0.005 70 / 0.28), oklch(0.92 0.004 85 / 0.24));
-      background: var(--shadow-colour);
-      box-shadow: 0 0 0 var(--penumbra, 12px) var(--shadow-colour);
-      filter: blur(12px);
-      translate: var(--shadow-x, 0) 0;
-    }
-
-    /* x: K * (column centre - 50vw). Three columns sit at about 18.75vw, 50vw and 81.25vw. */
-    @media (min-width: 1024px) {
-      .deck-grid > li:nth-child(3n + 1) {
-        --shadow-x: -0.625vw;
-      }
-
-      .deck-grid > li:nth-child(3n) {
-        --shadow-x: 0.625vw;
-      }
-    }
-
-    /* y: over view() the card centre runs from the bottom edge (100vh) to the top edge (0), so K * (centre - 62vh)
-       runs from 0.76vh to -1.24vh. Off the lit band, near either edge, the shadow fades. */
-    @keyframes cast-shadow {
-      from {
-        transform: translateY(0.76vh);
-        opacity: 0.3;
-      }
-
-      15%,
-      75% {
-        opacity: 1;
-      }
-
-      to {
-        transform: translateY(-1.24vh);
-        opacity: 0.3;
-      }
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      @supports (animation-timeline: view()) {
-        .deck-card::before {
-          animation: cast-shadow linear both;
-          animation-timeline: view();
-          animation-range: entry 50% exit 50%;
-        }
-      }
-    }
-
-    .thumbnail-frame {
-      position: relative;
-      aspect-ratio: 16 / 9;
-      background-color: var(--surface-subtle);
-      /* A hairline drawn outside the image, so the slide keeps every pixel and the frame no layout box. */
-      box-shadow: 0 0 0 1px var(--slide-edge);
-      overflow: hidden;
       transition: box-shadow var(--transition-fast);
     }
 
-    .deck-card:hover .thumbnail-frame {
-      box-shadow: 0 0 0 1px var(--text);
+    .deck-card:hover {
+      box-shadow: var(--shadow-raised-sm);
+    }
+
+    .deck-card:active {
+      box-shadow: var(--shadow-pressed);
+    }
+
+    /* A 16:9 box that centres the slide; a 4:3 slide leaves the card surface showing on both sides. */
+    .thumbnail-frame {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      aspect-ratio: 16 / 9;
     }
 
     .deck-card:hover .card-title {
       text-decoration: underline;
     }
 
+    /* The image box takes the slide's own aspect (set on load), so its rounded corners are the slide's corners.
+       NgOptimizedImage's \`fill\` places the image absolutely; the box is laid out in the frame instead. */
     .thumbnail-image {
+      position: static !important;
       display: block;
-      width: 100%;
-      height: 100%;
+      width: auto !important;
+      max-width: 100%;
+      height: 100% !important;
       object-fit: contain;
+      border-radius: var(--radius-slide);
     }
 
     .card-body {
       display: flex;
       flex-direction: column;
       gap: var(--space-2xs);
-      padding-top: var(--space-sm);
+      padding: var(--space-sm) var(--space-2xs) 0;
     }
 
     .card-title {
@@ -287,7 +247,6 @@ interface DeckCardView {
     @media (max-width: 599px) {
       .deck-grid {
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-lg);
       }
 
       .deck-card {
@@ -296,12 +255,6 @@ interface DeckCardView {
         grid-template-columns: var(--thumbnail-width) minmax(0, 1fr);
         align-items: start;
         gap: var(--space-sm);
-      }
-
-      /* The thumbnails line up at about 25vw. */
-      .deck-grid > li:nth-child(n) {
-        --shadow-x: -0.5vw;
-        --penumbra: 6px;
       }
 
       .card-body {
@@ -314,15 +267,8 @@ interface DeckCardView {
       }
     }
 
-    @media (prefers-reduced-motion: no-preference) {
-      .deck-card:active {
-        transform: scale(0.985);
-      }
-    }
-
     @media (prefers-reduced-motion: reduce) {
-      .deck-card,
-      .thumbnail-frame {
+      .deck-card {
         transition: none;
       }
     }
@@ -361,6 +307,28 @@ export class DeckList {
     // Arriving from a deck page by a link starts the list at the top, where the deck's card can be off screen
     // and the viewer would shrink into nothing visible. The router emits Scroll after it has set its own position.
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    // Listened for here, not in the template: a template event would change the inline event-dispatch script, whose
+    // hash the CSP pins. Load does not bubble but passes the host in the capture phase. A thumbnail that loaded before
+    // this ran is fitted at once.
+    afterNextRender(() => {
+      host.addEventListener(
+        'load',
+        (event) => {
+          if (
+            event.target instanceof HTMLImageElement &&
+            event.target.classList.contains('thumbnail-image')
+          ) {
+            fitToSlide(event.target);
+          }
+        },
+        { capture: true },
+      );
+      host.querySelectorAll<HTMLImageElement>('img.thumbnail-image').forEach((img) => {
+        if (img.complete && img.naturalWidth > 0) {
+          fitToSlide(img);
+        }
+      });
+    });
     inject(Router)
       .events.pipe(takeUntilDestroyed())
       .subscribe((event) => {

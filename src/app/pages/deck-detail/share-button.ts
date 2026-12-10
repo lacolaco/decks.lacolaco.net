@@ -59,7 +59,7 @@ const SHARE_TARGETS: readonly {
       <!-- Keys pressed on the button belong to it; the PDF viewer turns pages on arrow keys at the window. -->
       <button
         type="button"
-        class="control share-button"
+        class="control icon-button share-button"
         aria-label="Share"
         aria-haspopup="menu"
         [attr.aria-expanded]="menu() !== null"

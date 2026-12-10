@@ -14,9 +14,9 @@ const base = (
   baseOption ?? JSON.parse(readFileSync(join(root, '.verify/instance.json'), 'utf8')).url
 ).replace(/\/$/, '');
 
-// The body background is `--wall-dim` in src/styles.css.
-const DARK_BG = 'oklch(0.14 0.002 85)';
-const LIGHT_BG = 'oklch(0.9 0.003 85)';
+// The body background is `--bg` in src/styles.css.
+const DARK_BG = 'rgb(42, 45, 50)';
+const LIGHT_BG = 'oklch(0.962 0.01 90)';
 
 const checks = [];
 const check = (name, pass, observed) => checks.push({ name, pass, observed });
@@ -241,7 +241,9 @@ try {
 
   await menuButton(page).click();
   await page.getByRole('menuitemradio', { name: 'Dark' }).waitFor();
-  await page.locator('main').click({ position: { x: 5, y: 5 } });
+  // The main area has rounded corners, so click its top edge midway.
+  const mainBox = await page.locator('main').boundingBox();
+  await page.locator('main').click({ position: { x: mainBox.width / 2, y: 5 } });
   await gone(page);
   now = await state(page);
   check(

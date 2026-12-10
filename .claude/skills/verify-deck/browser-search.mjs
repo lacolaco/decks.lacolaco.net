@@ -286,16 +286,21 @@ try {
     (await input.count()) === 0 && (await titles()).length === all.length,
     { fields: await input.count(), shown: (await titles()).length },
   );
+  // The main area has rounded corners, so click its top edge midway.
+  const clickMainEdge = async () => {
+    const box = await page.locator('main').boundingBox();
+    await page.locator('main').click({ position: { x: box.width / 2, y: 5 } });
+  };
   await opener.click();
   await input.waitFor();
-  await page.locator('main').click({ position: { x: 5, y: 5 } });
+  await clickMainEdge();
   await page.waitForTimeout(250);
   check('leaving the empty field closes it', (await input.count()) === 0, {
     fields: await input.count(),
   });
   await opener.click();
   await input.fill('signals');
-  await page.locator('main').click({ position: { x: 5, y: 5 } });
+  await clickMainEdge();
   await page.waitForTimeout(250);
   check(
     'leaving a field with a query keeps it open and the cards filtered',

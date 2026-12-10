@@ -240,10 +240,10 @@ const morphs = (result) =>
   await page.mouse.move(cardBox.x + 20, cardBox.y + 20);
   await page.mouse.down();
   await page.waitForTimeout(200);
-  const cardPressed = await card.evaluate((element) => window.getComputedStyle(element).transform);
+  const cardPressed = await card.evaluate((element) => window.getComputedStyle(element).boxShadow);
   await page.mouse.move(0, 0);
   await page.mouse.up();
-  check('pressed card shrinks', cardPressed === 'matrix(0.985, 0, 0, 0.985, 0, 0)', cardPressed);
+  check('pressed card sinks into the surface', cardPressed.includes('inset'), cardPressed);
 
   check('no console error, warning or CSP violation', problems.length === 0, problems);
   await context.close();

@@ -1,6 +1,6 @@
 # Motion
 
-A visitor sees small movements that answer an action: a deck's thumbnail grows into its viewer when a card is opened and shrinks back into the card on the way back, a pressed button or card shrinks slightly, and the theme menu fades in. With `prefers-reduced-motion: reduce` none of them runs.
+A visitor sees small movements that answer an action: a deck's thumbnail grows into its viewer when a card is opened and shrinks back into the card on the way back, a pressed button shrinks slightly, a pressed card sinks into the surface, and the theme menu fades in. With `prefers-reduced-motion: reduce` none of them runs.
 
 `DeckTransition` (`src/app/shared/deck-transition.ts`) holds the route segment of the deck that the running navigation enters or leaves; the router's `onViewTransitionCreated` sets it and clears it when the transition finishes. The list card of that deck carries `view-transition-name: deck-media` on `.thumbnail-frame` only during the transition; `.viewer-frame` of the deck page carries it always. The router restores the scroll position on back navigation (`withInMemoryScrolling`), so the card is on screen when the viewer shrinks into it.
 
@@ -8,7 +8,7 @@ A visitor sees small movements that answer an action: a deck's thumbnail grows i
 
 - `motion-morph` list to deck and deck to list (history back, the site title link, and after a direct visit of the deck page) animate `::view-transition-group(deck-media)` with both an old and a new image; the page itself cross-fades in 150ms.
 - `motion-scroll` going back to a list that was scrolled restores the position before the animation starts; arriving by the site title link scrolls the list to the deck's card when it is off screen.
-- `motion-press` a pressed `.control` scales to 0.94 and a pressed deck card to 0.985.
+- `motion-press` a pressed `.control` scales to 0.94 and a pressed deck card shows an inset shadow.
 - `motion-menu` the theme menu runs one animation when it opens.
 - `motion-reduced` with reduced motion: no view-transition animation, no scale on press, no menu animation.
 
