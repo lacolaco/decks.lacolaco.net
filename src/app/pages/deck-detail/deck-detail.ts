@@ -47,7 +47,7 @@ import { YOUTUBE_ICON_PATH } from '../../shared/youtube-icon';
                 <h1 class="deck-title">{{ current.title }}</h1>
                 @if (current.recording; as recording) {
                   <a
-                    class="control recording-link"
+                    class="control icon-button recording-link"
                     [href]="recording"
                     target="_blank"
                     rel="noopener"
@@ -91,11 +91,6 @@ import { YOUTUBE_ICON_PATH } from '../../shared/youtube-icon';
     </div>
   `,
   styles: `
-    .main {
-      flex: 1;
-      padding-block: var(--space-lg) var(--page-padding-block);
-    }
-
     /* As wide as the slide can be while the whole slide and its controls stay inside the window. */
     .deck-article {
       display: flex;

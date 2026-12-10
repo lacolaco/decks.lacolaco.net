@@ -12,17 +12,19 @@ import { AUTHOR } from '../../data/deck';
   `,
   styles: `
     .site-footer {
-      margin-top: var(--space-xl);
       font-family: var(--font-sans);
       font-size: var(--font-size-xs);
       color: var(--text-muted);
     }
 
-    /* The rule spans the column of content, not the window, so the page ends where its grid ends. */
-    .container > .copyright {
-      display: block;
-      padding-block: var(--space-lg) var(--space-xl);
-      border-top: 1px solid var(--border);
+    /* A band as tall as the header, so the well between them sits in an even frame. */
+    .container {
+      display: flex;
+      align-items: center;
+      height: var(--header-height);
+    }
+
+    .copyright {
       font-size: inherit;
     }
   `,

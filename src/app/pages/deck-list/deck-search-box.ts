@@ -18,7 +18,7 @@ import { Component, ElementRef, Injector, afterNextRender, inject, model } from 
         />
         <button
           type="button"
-          class="control search-action"
+          class="control icon-button search-action"
           aria-label="Close search"
           (click)="close()"
         >
@@ -41,7 +41,7 @@ import { Component, ElementRef, Injector, afterNextRender, inject, model } from 
     } @else {
       <button
         type="button"
-        class="control search-action search-open"
+        class="control icon-button search-action search-open"
         aria-label="Search decks"
         (click)="openField()"
       >
@@ -80,9 +80,11 @@ import { Component, ElementRef, Injector, afterNextRender, inject, model } from 
       font: inherit;
       font-size: var(--font-size-sm);
       color: var(--text);
-      background-color: var(--surface);
-      border: 1px solid var(--border-control);
-      border-radius: var(--radius-md);
+      /* Sunk into the header band, like the well below it. */
+      background-color: var(--bg);
+      border: 0;
+      border-radius: 999px;
+      box-shadow: var(--shadow-pressed);
     }
 
     /* The close button beside the field already clears it; a second, native cross would read as the same action. */
