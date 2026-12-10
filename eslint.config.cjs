@@ -3,6 +3,7 @@ const eslint = require('@eslint/js');
 const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
+const stoicAngular = require('eslint-plugin-stoic-angular');
 
 module.exports = defineConfig([
   {
@@ -27,7 +28,10 @@ module.exports = defineConfig([
   },
   {
     files: ['src/**/*.ts'],
-    extends: [angular.configs.tsRecommended],
+    extends: [
+      angular.configs.tsRecommended,
+      stoicAngular.configure({ 'prefer-inline-template': true }),
+    ],
     processor: angular.processInlineTemplates,
     rules: {
       '@angular-eslint/directive-selector': [

@@ -258,6 +258,9 @@ importers:
       eslint:
         specifier: ^10.14.0
         version: 10.16.0(supports-color@8.1.1)
+      eslint-plugin-stoic-angular:
+        specifier: 1.0.0
+        version: 1.0.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
       jsdom:
         specifier: ^31.0.0
         version: 31.0.1(@napi-rs/canvas@1.2.1)
@@ -2562,6 +2565,12 @@ packages:
   escape-string-regexp@4.0.0:
     resolution: {integrity: sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==}
     engines: {node: '>=10'}
+
+  eslint-plugin-stoic-angular@1.0.0:
+    resolution: {integrity: sha512-a2zCCr+ZwpRe598XSH81EGyi+NA6R0E9exrti7Kko+3dLiUKn6NxWlrRiwA95jqXfGBTIxT7apdR5LJn94Dclg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      eslint: ^10.0.0
 
   eslint-scope@9.1.2:
     resolution: {integrity: sha512-xS90H51cKw0jltxmvmHy2Iai1LIqrfbw57b79w/J7MfvDfkIkFZ+kj6zC3BjtUwh150HsSSdxXZcsuv72miDFQ==}
@@ -5615,6 +5624,16 @@ snapshots:
   escalade@3.2.0: {}
 
   escape-string-regexp@4.0.0: {}
+
+  eslint-plugin-stoic-angular@1.0.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3):
+    dependencies:
+      '@eslint-community/eslint-utils': 4.10.1(eslint@10.16.0(supports-color@8.1.1))
+      '@typescript-eslint/utils': 8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
+      eslint: 10.16.0(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - '@typescript/native'
+      - supports-color
+      - typescript
 
   eslint-scope@9.1.2:
     dependencies:
