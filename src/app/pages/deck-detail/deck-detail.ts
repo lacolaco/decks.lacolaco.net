@@ -218,8 +218,9 @@ import { YOUTUBE_ICON_PATH } from '../../shared/youtube-icon';
     }
 
     @media (max-width: 640px) {
+      /* The edge-to-edge slide starts below the well's rounded top corners. */
       .main {
-        padding-top: 0;
+        padding-top: var(--radius-well);
       }
 
       /* Edge to edge on a phone: every pixel of the narrow screen goes to the slide. */
