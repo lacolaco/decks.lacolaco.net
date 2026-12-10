@@ -56,6 +56,7 @@ const STYLE_APIS = [
   'shadowBlur',
   'shadowOffsetX',
   'shadowOffsetY',
+  'addColorStop',
 ].join('|');
 /** DOM methods whose arguments the selectors check. */
 const DOM_METHODS = '(setAttribute|setAttributeNS|createElement|createElementNS)';
@@ -137,7 +138,7 @@ module.exports = defineConfig([
         {
           // `import()` and `require()` reach the modules `no-restricted-imports` checks.
           selector:
-            "ImportExpression[source.type!='Literal'], ImportExpression[source.value=/^@angular\\/forms$/], CallExpression[callee.name='require']",
+            "ImportExpression[source.type!='Literal'], ImportExpression[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], ImportDeclaration[source.value=/^@angular\\/forms\\/(?!signals$)/], ExportNamedDeclaration[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], ExportAllDeclaration[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], CallExpression[callee.name='require']",
           message: 'Use Signal Forms from `@angular/forms/signals`, imported statically.',
         },
         {
@@ -174,6 +175,7 @@ module.exports = defineConfig([
           `Identifier[name=/^(${STYLE_APIS})$/], Literal[value=/^(${STYLE_APIS})$/i]`,
           // A canvas filter draws shadows; `filter` is otherwise an array method, so only an assignment counts.
           "AssignmentExpression > MemberExpression.left[property.name='filter']",
+          "Property[key.name='filter'], Literal[value=/^filter$/i]",
           // DOM methods checked by their arguments below are called directly, never through `.call()` or a copy.
           `MemberExpression[property.name=/^${DOM_METHODS}$/]:not(CallExpression > MemberExpression.callee), Literal[value=/^${DOM_METHODS}$/]`,
           `CallExpression[callee.property.name='setAttribute']:matches([arguments.0.type!='Literal'], [arguments.0.value=/^(${COLOUR_ATTRIBUTES})$/i])`,

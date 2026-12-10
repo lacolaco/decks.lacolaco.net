@@ -271,6 +271,13 @@ tester.run('no-hardcoded-values', rule, {
     // Inline stylesheets and images.
     { code: '@import url("data:text/css,.a{color:red}");', errors: [{ messageId: 'inline' }] },
     { code: "@import url('./x.css');", errors: [{ messageId: 'inline' }] },
+    { code: '@import "https://x.test/a.css";', errors: [{ messageId: 'inline' }] },
+    { code: '@import "//x.test/a.css";', errors: [{ messageId: 'inline' }] },
+    { code: '@import "./local.css";', errors: [{ messageId: 'inline' }] },
+    {
+      code: '.a { background-image: image-set("DATA:image/png;base64,AA" 1x); }',
+      errors: [{ messageId: 'inline' }],
+    },
     {
       code: '.a { background-image: url("data:image/svg+xml,<svg/>"); }',
       errors: [{ messageId: 'inline' }],

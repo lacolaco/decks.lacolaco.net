@@ -974,6 +974,9 @@ module.exports = {
             if (tree) check(tree, property, at);
             return;
           }
+          case 'String':
+            if (/^\s*data:/i.test(node.value)) context.report({ loc: at, messageId: 'inline' });
+            return;
           case 'Url':
             // An inline image or stylesheet carries colours the lint cannot read.
             if (/^\s*data:/i.test(node.value)) context.report({ loc: at, messageId: 'inline' });
@@ -1041,11 +1044,13 @@ module.exports = {
             ? sourceCode.getText(node.prelude).trim()
             : null;
         registered.push(name);
-        // A stylesheet is imported from a package by name; a URL could inline one the lint never reads.
+        // A stylesheet is imported from a package by name only (`'@fontsource/inter/700.css'`); a URL or a file
+        // path could bring in one the lint never reads.
         if (
           node.name.toLowerCase() === 'import' &&
-          node.prelude &&
-          /url\(|data:/i.test(sourceCode.getText(node.prelude))
+          !/^(['"])(@[\w-]+\/)?[\w-]+(\/[\w.-]+)+\.css\1$/.test(
+            sourceCode.getText(node.prelude ?? node).trim(),
+          )
         ) {
           context.report({ loc: node.loc, messageId: 'inline' });
         }
