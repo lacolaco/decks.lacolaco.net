@@ -4,7 +4,7 @@
 // composite token. Custom property values and `var()` fallbacks are checked like any other value.
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
-const { generate, parse, walk } = require('@eslint/css-tree');
+const { parse, walk } = require('@eslint/css-tree');
 
 const TOKEN_FILE = resolve(__dirname, '../../src/styles.css');
 
@@ -27,12 +27,18 @@ const NAMED_COLOURS = new Set(
     // CSS Color 4 system colours.
     'accentcolor accentcolortext activetext buttonborder buttonface buttontext canvas canvastext field fieldtext ' +
     'graytext highlight highlighttext linktext mark marktext selecteditem selecteditemtext visitedtext ' +
-    // Deprecated system colours browsers still paint; `background` and `menu` are left out as they are also keywords.
-    'activeborder activecaption appworkspace buttonhighlight buttonshadow captiontext inactiveborder ' +
-    'inactivecaption inactivecaptiontext infobackground infotext menutext scrollbar threeddarkshadow threedface ' +
+    // Deprecated system colours browsers still paint.
+    'activeborder activecaption appworkspace background buttonhighlight buttonshadow captiontext inactiveborder ' +
+    'inactivecaption inactivecaptiontext infobackground infotext menu menutext scrollbar threeddarkshadow threedface ' +
     'threedhighlight threedlightshadow threedshadow window windowframe windowtext'
   ).split(' '),
 );
+/** Where a colour name is another keyword: `transition: background` names a property, `font: menu` a system font. */
+/** @type {Record<string, RegExp>} */
+const NOT_COLOUR = {
+  background: /^(transition(-property)?|will-change)$/,
+  menu: /^font$/,
+};
 const COLOUR_FUNCTIONS = new Set([
   'rgb',
   'rgba',
@@ -53,7 +59,7 @@ const GROUPS = [
   {
     tokens: /^--space-/,
     properties:
-      /^(margin|padding|scroll-margin|scroll-padding|gap|row-gap|column-gap|inset|top|right|bottom|left)(-|$)/,
+      /^(margin|padding|scroll-margin|scroll-padding|gap|row-gap|column-gap|grid-(row-|column-)?gap|inset|top|right|bottom|left)(-|$)/,
   },
   { tokens: /^--font-size-/, properties: /^font(-size)?$/ },
   { tokens: /^--font-weight-/, properties: /^font(-weight)?$/ },
@@ -65,21 +71,90 @@ const GROUPS = [
   { tokens: /^--transition-/, properties: /^transition(-duration)?$/ },
 ];
 
-/** A number with its unit, compared by value: `.5rem`, `0.50rem` and `0.5REM` are one quantity; seconds become ms. */
+/**
+ * A number with its unit, compared by value: `.5rem`, `0.50rem`, `5e-1REM` and `8px` are one quantity. Seconds become
+ * ms and rem become px at the browser's default root size of 16px, which the site keeps.
+ */
 function quantity(/** @type {string} */ text) {
-  const match = /^[-+]?(\d*\.?\d+)([a-z%]*)$/i.exec(text.trim());
+  const match = /^[-+]?(\d*\.?\d+(?:e[-+]?\d+)?)([a-z%]*)$/i.exec(text.trim());
   if (!match) return null;
   let number = Number(match[1]);
   let unit = match[2].toLowerCase();
   if (unit === 's') {
     number *= 1000;
     unit = 'ms';
+  } else if (unit === 'rem') {
+    number *= 16;
+    unit = 'px';
   }
   return `${number}${unit}`;
 }
 
-/** One spelling of a value: quotes, spaces and letter case no longer tell two equal values apart. */
-const canonical = (/** @type {any} */ tree) => generate(tree).toLowerCase();
+/** Parses a custom property value or a `var()` fallback; `null` when it is not a value. */
+function parseRaw(/** @type {string} */ text) {
+  try {
+    return parse(text, { context: 'value' });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A value as a list of comparable parts: numbers by quantity, names and strings by their lowercased words (so
+ * `'IBM Plex Sans JP'` and `IBM Plex Sans JP` are one font), functions as `name(` ... `)`, and no whitespace.
+ */
+function parts(/** @type {any} */ tree, /** @type {string[]} */ out = []) {
+  walk(tree, {
+    enter(/** @type {any} */ node) {
+      switch (node.type) {
+        case 'Raw': {
+          const parsed = parseRaw(node.value);
+          if (parsed) parts(parsed, out);
+          return;
+        }
+        case 'Dimension':
+          out.push(quantity(`${node.value}${node.unit}`) ?? `${node.value}${node.unit}`);
+          return;
+        case 'Number':
+          out.push(quantity(String(node.value)) ?? String(node.value));
+          return;
+        case 'Percentage':
+          out.push(`${Number(node.value)}%`);
+          return;
+        case 'Identifier':
+          out.push(node.name.toLowerCase());
+          return;
+        case 'String':
+          out.push(...node.value.toLowerCase().trim().split(/\s+/));
+          return;
+        case 'Hash':
+          out.push(`#${node.value.toLowerCase()}`);
+          return;
+        case 'Operator':
+          out.push(node.value);
+          return;
+        case 'Function':
+          out.push(`${node.name.toLowerCase()}(`);
+          return;
+        case 'Parentheses':
+          out.push('(');
+          return;
+      }
+    },
+    leave(/** @type {any} */ node) {
+      if (node.type === 'Function' || node.type === 'Parentheses') out.push(')');
+    },
+  });
+  return out;
+}
+
+/** Whether `needle` occurs in `haystack` as a run of consecutive parts. */
+function contains(/** @type {string[]} */ haystack, /** @type {string[]} */ needle) {
+  for (let i = 0; i + needle.length <= haystack.length; i++) {
+    if (needle.every((part, k) => haystack[i + k] === part)) return true;
+  }
+  return false;
+}
 
 function readTokens() {
   const css = readFileSync(TOKEN_FILE, 'utf8');
@@ -91,11 +166,11 @@ function readTokens() {
     // A transition token is its duration and easing; its duration is what a literal can repeat.
     const first = name.startsWith('--transition-') ? text.split(' ')[0] : text;
     const amount = quantity(first);
-    // A composite token (`clamp()`, a font list) is matched by its canonical spelling; an alias such as
-    // `--focus: var(--text)` names a role and is not a literal.
+    // A composite token (`clamp()`, a font list) is matched by its parts wherever they occur in a value; an alias
+    // such as `--focus: var(--text)` names a role and is not a literal.
     const composite =
       amount === null && !/^var\(--[\w-]+\)$/.test(text)
-        ? canonical(parse(text, { context: 'value' }))
+        ? parts(parse(text, { context: 'value' }))
         : null;
     return { name, text, quantity: amount, composite };
   });
@@ -129,6 +204,9 @@ module.exports = {
     const rules = [];
     let atrules = 0;
     let atrulePrelude = 0;
+    /** The custom property each enclosing `@property` registers; its `initial-value` is that property's value. */
+    /** @type {(string | null)[]} */
+    const registered = [];
 
     const tokenList = (/** @type {{ name: string }[]} */ list) =>
       list.map((t) => `\`var(${t.name})\``).join(' or ');
@@ -144,27 +222,10 @@ module.exports = {
         : GROUPS.filter((g) => g.properties.test(property));
       walk(value, (/** @type {any} */ node) => {
         const at = node.loc ?? loc;
-        if (node.type === 'Value' || node.type === 'Function') {
-          const spelling = canonical(node);
-          const same = tokens.filter((t) => t.composite === spelling);
-          if (same.length > 0) {
-            context.report({
-              loc: at,
-              messageId: 'token',
-              data: { tokens: tokenList(same), value: generate(node) },
-            });
-            return walk.skip;
-          }
-        }
         switch (node.type) {
           case 'Raw': {
-            let tree;
-            try {
-              tree = parse(node.value, { context: 'value' });
-            } catch {
-              return;
-            }
-            check(tree, property, at);
+            const tree = parseRaw(node.value);
+            if (tree) check(tree, property, at);
             return;
           }
           case 'Hash':
@@ -184,7 +245,8 @@ module.exports = {
             return;
           }
           case 'Identifier':
-            if (NAMED_COLOURS.has(node.name.toLowerCase())) {
+            const name = node.name.toLowerCase();
+            if (NAMED_COLOURS.has(name) && !NOT_COLOUR[name]?.test(property)) {
               context.report({ loc: at, messageId: 'colour', data: { value: node.name } });
             }
             return;
@@ -219,11 +281,20 @@ module.exports = {
       'Rule:exit'() {
         rules.pop();
       },
-      Atrule() {
+      Atrule(/** @type {any} */ node) {
         atrules++;
+        const name =
+          node.name.toLowerCase() === 'property' && node.prelude
+            ? sourceCode.getText(node.prelude).trim()
+            : null;
+        registered.push(name);
+        if (name !== null && tokenNames.has(name)) {
+          context.report({ loc: node.loc, messageId: 'redefine', data: { name } });
+        }
       },
       'Atrule:exit'() {
         atrules--;
+        registered.pop();
       },
       AtrulePrelude() {
         atrulePrelude++;
@@ -234,7 +305,13 @@ module.exports = {
       Declaration(/** @type {any} */ node) {
         // A condition such as `@supports (color: oklch(0 0 0))` tests a feature; it styles nothing.
         if (atrulePrelude > 0) return;
-        const property = node.property.toLowerCase();
+        const own = registered.at(-1);
+        if (own && node.property.toLowerCase() === 'initial-value') {
+          check(node.value, own, node.loc);
+          return;
+        }
+        // `-webkit-box-shadow` paints what `box-shadow` paints.
+        const property = node.property.toLowerCase().replace(/^-(webkit|moz|ms|o)-/, '');
         if (property.startsWith('--')) {
           // The token definitions: custom properties of the first top-level `:root` rule in the token file.
           if (
@@ -262,6 +339,15 @@ module.exports = {
             context.report({ loc: node.loc, messageId: 'shadow' });
           }
           return;
+        }
+        const valueParts = parts(node.value);
+        const same = tokens.filter((t) => t.composite && contains(valueParts, t.composite));
+        if (same.length > 0) {
+          context.report({
+            loc: node.loc,
+            messageId: 'token',
+            data: { tokens: tokenList(same), value: sourceCode.getText(node.value).trim() },
+          });
         }
         check(node.value, property, node.loc);
       },

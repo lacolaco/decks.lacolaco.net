@@ -17,7 +17,7 @@
   z-index: 1;
   min-width: 10rem;
   margin: 0;
-  padding: 4px;
+  padding: var(--space-2xs);
   list-style: none;
   border: 1px solid var(--border-control);
   border-radius: var(--radius-md);

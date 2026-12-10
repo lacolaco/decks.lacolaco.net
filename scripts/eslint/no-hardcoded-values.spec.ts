@@ -23,6 +23,9 @@ tester.run('no-hardcoded-values', rule, {
     '.a { --overhang: calc((var(--control-size) - var(--icon-size)) / 2); right: var(--overhang, 0px); }',
     '.a { outline-color: var(--focus); }',
     '@supports (color: oklch(0.5 0 0)) { .a { color: var(--text); } }',
+    // `background` and `menu` as the keywords they also are.
+    '.a { transition: background 0.2s; will-change: background; font: menu; }',
+    '@property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }',
     // The token definitions themselves.
     { code: ':root { --x: #fff; --y: 1rem; }', filename: TOKEN_FILE },
   ],
@@ -96,6 +99,40 @@ tester.run('no-hardcoded-values', rule, {
     // Flex and scroll spacing.
     {
       code: '.a { flex: 0 0 36px; scroll-padding-top: 1rem; scroll-margin-top: 1rem; }',
+      errors: 3,
+    },
+    // Composite tokens inside a longer value and in other spellings.
+    {
+      code: ".a { font: 500 20px/1.5 'Outfit', 'IBM Plex Sans JP', var(--font-system); }",
+      errors: 1,
+    },
+    {
+      code: ".a { font-family: Outfit, 'IBM Plex Sans JP', var(--font-system), monospace; }",
+      errors: 1,
+    },
+    { code: '.a { font-family: Inter, var(--font-system); }', errors: 1 },
+    { code: '.a { padding-block: clamp(1.25rem, 3.0vw, 2.25rem); }', errors: 1 },
+    { code: '.a { font-size: clamp(1.375rem, 1.1rem + 1.1vw, 2.0rem); }', errors: 1 },
+    {
+      code: '.a { height: calc(var(--header-height) + var(--page-padding) + 4.0rem); }',
+      errors: 1,
+    },
+    // `@property` neither redefines a token nor registers a literal.
+    {
+      code: "@property --shadow-raised { syntax: '*'; inherits: false; initial-value: 0 5px 10px red; }",
+      errors: 2,
+    },
+    {
+      code: "@property --pad { syntax: '*'; inherits: false; initial-value: 1rem; } @property --c { syntax: '<length>'; inherits: false; initial-value: 36px; }",
+      errors: 2,
+    },
+    // Deprecated system colours that are also keywords elsewhere.
+    { code: '.a { color: Background; background-color: Menu; }', errors: 2 },
+    // Scientific notation, px for rem, legacy aliases and vendor prefixes.
+    { code: '.a { padding: 1e0rem; font-weight: 6e2; transition-duration: 1.5e2ms; }', errors: 3 },
+    { code: '.a { padding: 16px; }', errors: 1 },
+    {
+      code: '.a { grid-gap: 1rem; -webkit-border-radius: 4px; -webkit-transition: color 150ms ease; }',
       errors: 3,
     },
   ],
