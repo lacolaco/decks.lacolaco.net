@@ -29,6 +29,8 @@ tester.run('no-hardcoded-values', rule, {
     '.a::before { content: "\\201C"; padding: calc(1vw + 10px); }',
     // A backslash or quote in a comment is not an escape.
     ".a { color: /* \\ ' */ var(--text); }",
+    // Ratios on a `var()` are not constant arithmetic; `aspect-ratio` is not a formula.
+    '.a { width: calc((100dvh - var(--viewer-reserve)) * 16 / 9); aspect-ratio: 16 / 9; }',
     '@property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }',
     // The token definitions themselves.
     { code: ':root { --x: #fff; --y: 1rem; }', filename: TOKEN_FILE },
@@ -204,5 +206,17 @@ tester.run('no-hardcoded-values', rule, {
       code: '.a { padding: abs(-0.4rem - 0.6rem); margin: round(15.5px, 2px); gap: calc(pow(4, 2) * 1px); inset: calc(sqrt(256) * 1px); }',
       errors: 4,
     },
+    // Constant arithmetic beside relative units hides a token value.
+    { code: '.a { padding: min(10px + 6px, 100%); }', errors: 1 },
+    { code: '.a { padding: calc(10px + 6px + 0vw); width: calc(18px + 18px + 0%); }', errors: 2 },
+    { code: '.a { padding-block: clamp(1.25rem, 3vw, calc(18px + 18px)); }', errors: 1 },
+    { code: '.a { font-size: clamp(1.375rem, calc(10px + 7.6px) + 1.1vw, 2rem); }', errors: 1 },
+    {
+      code: '.a { height: calc(var(--header-height) + var(--page-padding) + 4rem + 0px); }',
+      errors: 1,
+    },
+    { code: '.a { margin: calc(var(--x) - -10px); }', errors: 1 },
+    // Vendor colour keywords.
+    { code: '.a { outline-color: -webkit-focus-ring-color; color: -webkit-link; }', errors: 2 },
   ],
 });

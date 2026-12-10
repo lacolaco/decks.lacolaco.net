@@ -319,6 +319,36 @@ function mathFunctions(/** @type {any} */ tree, /** @type {any[]} */ out = []) {
   return out;
 }
 
+/**
+ * The operations of one math argument as a tree, `*` and `/` binding tighter and both levels left to right, so
+ * `x * 16 / 9` is `(x * 16) / 9`. Operands stay css-tree nodes.
+ * @returns {any}
+ */
+function operations(/** @type {any[]} */ items) {
+  let i = 0;
+  const level = (/** @type {string} */ ops, /** @type {() => any} */ next) => {
+    let left = next();
+    while (items[i]?.type === 'Operator' && ops.includes(items[i].value.trim())) {
+      const op = items[i++].value.trim();
+      left = { op, left, right: next() };
+    }
+    return left;
+  };
+  const term = () => level('*/', () => items[i++]);
+  return level('+-', term);
+}
+
+const isLiteral = (/** @type {any} */ node) =>
+  node.type === 'Dimension' || node.type === 'Number' || node.type === 'Percentage';
+
+/** What a literal can be added to: its common unit (`px` for any length), `%`, or `''` for a plain number. */
+function kindOf(/** @type {any} */ node) {
+  if (node.type === 'Number') return '';
+  if (node.type === 'Percentage') return '%';
+  const unit = node.unit.toLowerCase();
+  return UNITS[unit]?.[1] ?? unit;
+}
+
 /** Text with its comments and strings removed, to find escapes outside them. */
 const outsideStrings = (/** @type {string} */ text) =>
   text.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '');
@@ -447,6 +477,8 @@ module.exports = {
       shadow:
         'Relief comes only from the `--shadow-*` tokens of `:root` in `src/styles.css`; use one of them.',
       token: 'Use {{ tokens }} instead of the literal `{{ value }}`.',
+      fold: 'Write the result of `{{ value }}` as one value, so it is checked against the design tokens.',
+      vendor: 'Use a design token or a standard value instead of the vendor keyword `{{ value }}`.',
       escape: 'Write CSS names without escapes so the design-token checks can read them.',
       redefine:
         '`{{ name }}` is a design token; define tokens only in `:root` of `src/styles.css`.',
@@ -498,6 +530,60 @@ module.exports = {
       }
     }
 
+    const textOf = (/** @type {any} */ node) =>
+      node.loc ? sourceCode.getText(node) : generate(node);
+
+    /**
+     * Reports each operation on two literals that one literal could replace (`10px + 6px`, `1vw * 2`, `a - -4px`):
+     * unfolded, the sum could equal a token that no single literal in it equals.
+     */
+    function reportFoldable(/** @type {any} */ container, /** @type {any} */ loc) {
+      const items = kids(container).filter((/** @type {any} */ n) => n.type !== 'WhiteSpace');
+      /** @type {any[][]} */
+      const args = [[]];
+      for (const item of items) {
+        if (item.type === 'Operator' && item.value.trim() === ',') args.push([]);
+        else args.at(-1)?.push(item);
+      }
+      for (const arg of args) visit(operations(arg));
+
+      /** Reports a chain of `+ -` (or of `* /`) holding two literals that one could replace, then its operands. */
+      function visit(/** @type {any} */ node) {
+        if (!node?.op) return;
+        const additive = '+-'.includes(node.op);
+        /** @type {{ sign: string, node: any }[]} */
+        const operands = [];
+        (function flatten(/** @type {any} */ n, /** @type {string} */ sign) {
+          if (n?.op && '+-'.includes(n.op) === additive) {
+            flatten(n.left, sign);
+            flatten(n.right, n.op);
+          } else {
+            operands.push({ sign, node: n });
+          }
+        })(node, '');
+        const literals = operands.filter((o) => o.node && isLiteral(o.node));
+        const kinds = literals.map((o) => kindOf(o.node));
+        const foldable = additive
+          ? new Set(kinds).size < kinds.length ||
+            literals.some((o) => o.sign !== '' && String(o.node.value).startsWith('-'))
+          : // A plain ratio (`x * 16 / 9`) hides no length; a length scaled by a literal does.
+            kinds.includes('') && kinds.some((k) => k !== '');
+        if (foldable) {
+          context.report({
+            loc: literals[0].node.loc ?? loc,
+            messageId: 'fold',
+            data: {
+              value: literals
+                .map((o) => `${o.sign} ${generate(o.node)}`)
+                .join(' ')
+                .trim(),
+            },
+          });
+        }
+        for (const o of operands) visit(o.node);
+      }
+    }
+
     /** Checks one value tree, parsing the `Raw` parts (custom property values, `var()` fallbacks) on the way. */
     function check(
       /** @type {any} */ value,
@@ -518,22 +604,18 @@ module.exports = {
           case 'Hash':
             context.report({ loc: at, messageId: 'colour', data: { value: `#${node.value}` } });
             return;
+          case 'Parentheses':
+            reportFoldable(node, at);
+            return;
           case 'Function': {
             const name = node.name.toLowerCase();
             if (MATH_FUNCTIONS.has(name)) {
-              const result = evaluate(node);
-              const matches = result ? sameQuantity(spell(result), groups) : [];
-              if (matches.length > 0) {
-                context.report({
-                  loc: at,
-                  messageId: 'token',
-                  data: {
-                    tokens: tokenList(matches),
-                    value: node.loc ? sourceCode.getText(node) : generate(node),
-                  },
-                });
+              // A formula of constants hides its value from the token checks: write the value instead.
+              if (evaluate(node)) {
+                context.report({ loc: at, messageId: 'fold', data: { value: textOf(node) } });
                 return walk.skip;
               }
+              reportFoldable(node, at);
             }
             // One report per colour or shadow: its arguments are part of the same literal.
             if (COLOUR_FUNCTIONS.has(name)) {
@@ -550,6 +632,8 @@ module.exports = {
             const name = node.name.toLowerCase();
             if (NAMED_COLOURS.has(name) && !NOT_COLOUR[name]?.test(property)) {
               context.report({ loc: at, messageId: 'colour', data: { value: node.name } });
+            } else if (/^-(webkit|moz|ms|o|apple|khtml)-/.test(name)) {
+              context.report({ loc: at, messageId: 'vendor', data: { value: node.name } });
             }
             return;
           case 'Dimension':
