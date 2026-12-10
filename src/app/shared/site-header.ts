@@ -14,6 +14,7 @@ import { SITE_NAME } from '../../data/deck';
 import { ADMIN_PATH } from '../../data/deck-entry';
 import { AdminSession } from './admin-session';
 import { ThemeService, type ThemeSetting } from './theme';
+import { ThemeIcon } from './theme-icon';
 
 const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -29,7 +30,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     // A click or focus inside the cross-origin slide iframe reaches the document as neither.
     '(window:blur)': 'themeOpen.set(false)',
   },
-  imports: [NgOptimizedImage, RouterLink],
+  imports: [NgOptimizedImage, RouterLink, ThemeIcon],
   template: `
     <header class="site-header">
       <div class="container header-row" [class.page-action-expanded]="pageActionExpanded()">
@@ -122,40 +123,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
                       [attr.aria-checked]="theme.setting() === option.value"
                       (click)="selectTheme(option.value)"
                     >
-                      <svg
-                        aria-hidden="true"
-                        class="action-icon"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        @switch (option.value) {
-                          @case ('system') {
-                            <rect width="20" height="14" x="2" y="3" rx="2" />
-                            <line x1="8" x2="16" y1="21" y2="21" />
-                            <line x1="12" x2="12" y1="17" y2="21" />
-                          }
-                          @case ('light') {
-                            <circle cx="12" cy="12" r="4" />
-                            <path d="M12 2v2" />
-                            <path d="M12 20v2" />
-                            <path d="m4.93 4.93 1.41 1.41" />
-                            <path d="m17.66 17.66 1.41 1.41" />
-                            <path d="M2 12h2" />
-                            <path d="M20 12h2" />
-                            <path d="m6.34 17.66-1.41 1.41" />
-                            <path d="m19.07 4.93-1.41 1.41" />
-                          }
-                          @case ('dark') {
-                            <path
-                              d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
-                            />
-                          }
-                        }
-                      </svg>
+                      <deck-theme-icon [setting]="option.value" />
                       {{ option.label }}
                       <svg
                         aria-hidden="true"
@@ -194,150 +162,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
       </div>
     </header>
   `,
-  styles: `
-    .header-row {
-      /* Positioned for a projected action that covers the row, such as the search field on a narrow screen. */
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-md);
-      height: var(--header-height);
-    }
-
-    .site-title {
-      margin: 0;
-      font-family: var(--font-site-name);
-      font-size: var(--font-size-base);
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      line-height: 1.4;
-      white-space: nowrap;
-    }
-
-    .site-title-link {
-      display: inline-block;
-      padding-block: var(--space-xs);
-      text-decoration: none;
-      border-radius: var(--radius-sm);
-    }
-
-    .site-title-link:hover {
-      text-decoration: underline;
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2xs);
-      /* The icons' own padding would push them in from the page edge; the margin lines the glyphs up with it. */
-      margin-right: -8px;
-    }
-
-    .header-action {
-      flex-shrink: 0;
-      width: var(--control-size);
-      height: var(--control-size);
-      padding: 0;
-    }
-
-    .action-icon {
-      flex-shrink: 0;
-      width: var(--icon-size);
-      height: var(--icon-size);
-    }
-
-    /* The image is wider than an icon glyph; the margin keeps its right edge on the page edge. */
-    .profile-link {
-      margin-right: 2px;
-    }
-
-    .profile-icon {
-      border: 1px solid var(--border-control);
-      border-radius: 50%;
-    }
-
-    @media (max-width: 640px) {
-      /* The page's expanded action covers the row; the controls it covers leave the tab order and the accessibility tree. */
-      .page-action-expanded :is(.header-action, .theme-menu) {
-        visibility: hidden;
-      }
-
-      /* Only the list page expands an action, where the title is its h1: it stays the page's heading, unseen. */
-      .page-action-expanded .site-title {
-        opacity: 0;
-      }
-    }
-
-    .theme-menu {
-      position: relative;
-      display: flex;
-    }
-
-    .theme-options {
-      position: absolute;
-      top: calc(100% + 6px);
-      right: 0;
-      z-index: 1;
-      min-width: 10rem;
-      margin: 0;
-      padding: 4px;
-      list-style: none;
-      border: 1px solid var(--border-control);
-      border-radius: var(--radius-md);
-      background-color: var(--surface);
-      box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.25);
-      transform-origin: top right;
-      animation: theme-options-in 120ms ease-out;
-    }
-
-    @keyframes theme-options-in {
-      from {
-        opacity: 0;
-        transform: scale(0.96) translateY(-4px);
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .theme-options {
-        animation: none;
-      }
-    }
-
-    .theme-option {
-      display: flex;
-      align-items: center;
-      gap: var(--space-sm);
-      width: 100%;
-      min-height: var(--control-size);
-      padding: 0 10px;
-      border: 0;
-      border-radius: var(--radius-sm);
-      background: none;
-      color: var(--text);
-      font: inherit;
-      font-size: var(--font-size-sm);
-      text-align: left;
-      cursor: pointer;
-    }
-
-    .theme-option:hover {
-      background-color: var(--surface-subtle);
-    }
-
-    .theme-option[aria-checked='true'] {
-      font-weight: var(--font-weight-strong);
-    }
-
-    .option-check {
-      margin-left: auto;
-      visibility: hidden;
-    }
-
-    .theme-option[aria-checked='true'] .option-check {
-      visibility: visible;
-    }
-  `,
+  styleUrl: './site-header.css',
 })
 export class SiteHeader {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

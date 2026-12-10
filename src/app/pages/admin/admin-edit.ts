@@ -1,14 +1,7 @@
 import { DOCUMENT, NgOptimizedImage } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  applyEach,
-  FormField,
-  form,
-  submit,
-  validate,
-  type FieldTree,
-} from '@angular/forms/signals';
+import { applyEach, form, submit, validate, type FieldTree } from '@angular/forms/signals';
 import { ActivatedRoute, convertToParamMap, RouterLink } from '@angular/router';
 import { of } from 'rxjs';
 import { formatDeckDate, getDeckThumbnailPath, type Deck, type DeckLink } from '../../../data/deck';
@@ -28,7 +21,9 @@ import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { DECK_UPDATER } from './admin-api';
 import { AdminDecks } from './admin-decks';
-import { applyAdminNoindex, errorOf, invalid } from './form-helpers';
+import { AdminField } from './admin-field';
+import { AdminSavedNotice } from './admin-saved-notice';
+import { applyAdminNoindex, invalid } from './form-helpers';
 
 interface EditFormModel {
   title: string;
@@ -41,7 +36,7 @@ interface EditFormModel {
 
 @Component({
   selector: 'deck-admin-edit',
-  imports: [FormField, NgOptimizedImage, RouterLink, SiteFooter, SiteHeader],
+  imports: [AdminField, AdminSavedNotice, NgOptimizedImage, RouterLink, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
       <deck-site-header />
@@ -60,114 +55,49 @@ interface EditFormModel {
             />
             <div class="notice" role="status">
               @if (saved(); as result) {
-                Saved <a [href]="result.url">{{ result.url }}</a>
-                @if (!result.cachePurged) {
-                  <p class="notice-detail">
-                    The deck is saved, but public pages may show the old list until the cache is
-                    purged.
-                  </p>
-                }
+                <deck-admin-saved-notice verb="Saved" [result]="result" />
               }
             </div>
             <form class="form" novalidate (submit)="onSubmit($event)">
-              @let titleMessage = errorOf(form.title);
-              <div class="field">
-                <label class="label" for="title">Title</label>
-                <input
-                  id="title"
-                  class="input"
-                  type="text"
-                  autocomplete="off"
-                  [formField]="form.title"
-                  [attr.aria-invalid]="titleMessage ? 'true' : null"
-                  [attr.aria-describedby]="titleMessage ? 'title-error' : null"
-                />
-                @if (titleMessage) {
-                  <p class="error" id="title-error">{{ titleMessage }}</p>
-                }
-              </div>
-
-              @let slugMessage = errorOf(form.slug);
-              <div class="field">
-                <label class="label" for="slug">Slug</label>
-                <input
-                  id="slug"
-                  class="input"
-                  type="text"
-                  autocomplete="off"
-                  autocapitalize="none"
-                  spellcheck="false"
-                  [formField]="form.slug"
-                  [attr.aria-invalid]="slugMessage ? 'true' : null"
-                  [attr.aria-describedby]="slugMessage ? 'slug-hint slug-error' : 'slug-hint'"
-                />
-                <p class="hint" id="slug-hint">
-                  Lowercase letters, digits and hyphens. It starts the deck's URL; the old URL
-                  redirects to the new one.
-                </p>
-                @if (slugMessage) {
-                  <p class="error" id="slug-error">{{ slugMessage }}</p>
-                }
-              </div>
-
-              @let dateMessage = errorOf(form.publishedDate);
-              <div class="field">
-                <label class="label" for="published-date">Published date</label>
-                <input
-                  id="published-date"
-                  class="input"
-                  type="date"
-                  [formField]="form.publishedDate"
-                  [attr.aria-invalid]="dateMessage ? 'true' : null"
-                  [attr.aria-describedby]="dateMessage ? 'published-date-error' : null"
-                />
-                @if (dateMessage) {
-                  <p class="error" id="published-date-error">{{ dateMessage }}</p>
-                }
-              </div>
-
-              @let descriptionMessage = errorOf(form.description);
-              <div class="field">
-                <label class="label" for="description">Description</label>
-                <textarea
-                  id="description"
-                  class="input textarea"
-                  rows="4"
-                  [formField]="form.description"
-                  [attr.aria-invalid]="descriptionMessage ? 'true' : null"
-                  [attr.aria-describedby]="
-                    descriptionMessage ? 'description-hint description-error' : 'description-hint'
-                  "
-                ></textarea>
-                <p class="hint" id="description-hint">
-                  Markdown: paragraphs, line breaks, emphasis, links, lists and inline code. Raw
-                  HTML and images are not shown.
-                </p>
-                @if (descriptionMessage) {
-                  <p class="error" id="description-error">{{ descriptionMessage }}</p>
-                }
-              </div>
-
-              @let recordingMessage = errorOf(form.recording);
-              <div class="field">
-                <label class="label" for="recording">Recording</label>
-                <input
-                  id="recording"
-                  class="input"
-                  type="url"
-                  [formField]="form.recording"
-                  [attr.aria-invalid]="recordingMessage ? 'true' : null"
-                  [attr.aria-describedby]="
-                    recordingMessage ? 'recording-hint recording-error' : 'recording-hint'
-                  "
-                />
-                <p class="hint" id="recording-hint">
-                  The event's official recording on YouTube. Leave empty when there is none.
-                </p>
-                @if (recordingMessage) {
-                  <p class="error" id="recording-error">{{ recordingMessage }}</p>
-                }
-              </div>
+              <deck-admin-field
+                class="field"
+                fieldId="title"
+                label="Title"
+                autocomplete="off"
+                [field]="form.title"
+              />
+              <deck-admin-field
+                class="field"
+                fieldId="slug"
+                label="Slug"
+                autocomplete="off"
+                hint="Lowercase letters, digits and hyphens. It starts the deck's URL; the old URL redirects to the new one."
+                verbatim
+                [field]="form.slug"
+              />
+              <deck-admin-field
+                class="field"
+                fieldId="published-date"
+                label="Published date"
+                type="date"
+                [field]="form.publishedDate"
+              />
+              <deck-admin-field
+                class="field"
+                fieldId="description"
+                label="Description"
+                type="textarea"
+                hint="Markdown: paragraphs, line breaks, emphasis, links, lists and inline code. Raw HTML and images are not shown."
+                [field]="form.description"
+              />
+              <deck-admin-field
+                class="field"
+                fieldId="recording"
+                label="Recording"
+                type="url"
+                hint="The event's official recording on YouTube. Leave empty when there is none."
+                [field]="form.recording"
+              />
 
               <fieldset class="field">
                 <legend class="label">Related links</legend>
@@ -175,44 +105,22 @@ interface EditFormModel {
                   <div class="link-rows">
                     @for (link of form.links; track $index; let i = $index) {
                       <div class="link-row">
-                        @let linkTitleMessage = errorOf(link.title);
-                        <div class="field">
-                          <label class="label" [for]="'link-title-' + i">Link title</label>
-                          <input
-                            [id]="'link-title-' + i"
-                            class="input"
-                            type="text"
-                            autocomplete="off"
-                            [formField]="link.title"
-                            [attr.aria-invalid]="linkTitleMessage ? 'true' : null"
-                            [attr.aria-describedby]="
-                              linkTitleMessage ? 'link-title-error-' + i : null
-                            "
-                          />
-                          @if (linkTitleMessage) {
-                            <p class="error" [id]="'link-title-error-' + i">
-                              {{ linkTitleMessage }}
-                            </p>
-                          }
-                        </div>
-
-                        @let linkUrlMessage = errorOf(link.url);
-                        <div class="field">
-                          <label class="label" [for]="'link-url-' + i">Link URL</label>
-                          <input
-                            [id]="'link-url-' + i"
-                            class="input"
-                            type="url"
-                            autocomplete="off"
-                            placeholder="https://…"
-                            [formField]="link.url"
-                            [attr.aria-invalid]="linkUrlMessage ? 'true' : null"
-                            [attr.aria-describedby]="linkUrlMessage ? 'link-url-error-' + i : null"
-                          />
-                          @if (linkUrlMessage) {
-                            <p class="error" [id]="'link-url-error-' + i">{{ linkUrlMessage }}</p>
-                          }
-                        </div>
+                        <deck-admin-field
+                          class="field"
+                          label="Link title"
+                          autocomplete="off"
+                          [fieldId]="'link-title-' + i"
+                          [field]="link.title"
+                        />
+                        <deck-admin-field
+                          class="field"
+                          label="Link URL"
+                          type="url"
+                          autocomplete="off"
+                          placeholder="https://…"
+                          [fieldId]="'link-url-' + i"
+                          [field]="link.url"
+                        />
 
                         <button
                           class="control secondary-button link-remove"
@@ -258,7 +166,6 @@ export class AdminEdit {
   readonly urlId = input<string>();
 
   protected readonly adminPath = ADMIN_PATH;
-  protected readonly errorOf = errorOf;
   private readonly resolvedUrlId = computed(
     () => this.urlId() ?? this.routeParams()?.get('urlId') ?? undefined,
   );

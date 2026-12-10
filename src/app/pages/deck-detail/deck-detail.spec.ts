@@ -172,7 +172,7 @@ describe('DeckDetail', () => {
 
     it('lists the links in a named section', async () => {
       const element = await render(described);
-      const section = element.querySelector('section.deck-links');
+      const section = element.querySelector('.deck-links section');
       const heading = section?.querySelector('h2');
       expect(heading?.textContent.trim()).toBe('Related links');
       expect(section?.getAttribute('aria-labelledby')).toBe(heading?.id);
@@ -195,7 +195,7 @@ describe('DeckDetail', () => {
       expect(
         share && link ? link.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING : 0,
       ).toBeTruthy();
-      const links = Array.from(element.querySelectorAll('section.deck-links a'));
+      const links = Array.from(element.querySelectorAll('.deck-links section a'));
       expect(links.map((a) => a.getAttribute('href'))).not.toContain(link?.getAttribute('href'));
     });
 
@@ -203,7 +203,7 @@ describe('DeckDetail', () => {
       const element = await render(plain);
       expect(element.querySelector('.deck-header a')).toBeNull();
       expect(element.querySelector('.deck-description')).toBeNull();
-      expect(element.querySelector('section.deck-links')).toBeNull();
+      expect(element.querySelector('.deck-links section')).toBeNull();
       expect(element.querySelectorAll('h2')).toHaveLength(0);
     });
   });

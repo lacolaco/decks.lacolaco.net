@@ -15,6 +15,8 @@ import {
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { DECK_REGISTRAR, type EntryFieldError, type RegisterRequest } from './admin-api';
+import { AdminField } from './admin-field';
+import { AdminSavedNotice } from './admin-saved-notice';
 import { applyAdminNoindex, errorOf, invalid } from './form-helpers';
 import { PDF_THUMBNAILER } from './pdf-thumbnail';
 
@@ -40,7 +42,7 @@ function isPdfFile(file: File): boolean {
 
 @Component({
   selector: 'deck-admin',
-  imports: [FormField, SiteFooter, SiteHeader],
+  imports: [AdminField, AdminSavedNotice, FormField, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
       <deck-site-header />
@@ -50,70 +52,33 @@ function isPdfFile(file: File): boolean {
           <h1 class="heading">Add a deck</h1>
           <div class="notice" role="status">
             @if (created(); as deck) {
-              Added <a [href]="deck.url">{{ deck.url }}</a>
-              @if (!deck.cachePurged) {
-                <p class="notice-detail">
-                  The deck is saved, but public pages may show the old list until the cache is
-                  purged.
-                </p>
-              }
+              <deck-admin-saved-notice verb="Added" [result]="deck" />
             }
           </div>
           <form class="form" novalidate (submit)="onSubmit($event)">
-            @let titleMessage = errorOf(form.title);
-            <div class="field">
-              <label class="label" for="title">Title</label>
-              <input
-                id="title"
-                class="input"
-                type="text"
-                autocomplete="off"
-                [formField]="form.title"
-                [attr.aria-invalid]="titleMessage ? 'true' : null"
-                [attr.aria-describedby]="titleMessage ? 'title-error' : null"
-              />
-              @if (titleMessage) {
-                <p class="error" id="title-error">{{ titleMessage }}</p>
-              }
-            </div>
-
-            @let slugMessage = errorOf(form.slug);
-            <div class="field">
-              <label class="label" for="slug">Slug</label>
-              <input
-                id="slug"
-                class="input"
-                type="text"
-                autocomplete="off"
-                autocapitalize="none"
-                spellcheck="false"
-                [formField]="form.slug"
-                [attr.aria-invalid]="slugMessage ? 'true' : null"
-                [attr.aria-describedby]="slugMessage ? 'slug-hint slug-error' : 'slug-hint'"
-              />
-              <p class="hint" id="slug-hint">
-                Lowercase letters, digits and hyphens. It starts the deck's URL.
-              </p>
-              @if (slugMessage) {
-                <p class="error" id="slug-error">{{ slugMessage }}</p>
-              }
-            </div>
-
-            @let dateMessage = errorOf(form.publishedDate);
-            <div class="field">
-              <label class="label" for="published-date">Published date</label>
-              <input
-                id="published-date"
-                class="input"
-                type="date"
-                [formField]="form.publishedDate"
-                [attr.aria-invalid]="dateMessage ? 'true' : null"
-                [attr.aria-describedby]="dateMessage ? 'published-date-error' : null"
-              />
-              @if (dateMessage) {
-                <p class="error" id="published-date-error">{{ dateMessage }}</p>
-              }
-            </div>
+            <deck-admin-field
+              class="field"
+              fieldId="title"
+              label="Title"
+              autocomplete="off"
+              [field]="form.title"
+            />
+            <deck-admin-field
+              class="field"
+              fieldId="slug"
+              label="Slug"
+              autocomplete="off"
+              hint="Lowercase letters, digits and hyphens. It starts the deck's URL."
+              verbatim
+              [field]="form.slug"
+            />
+            <deck-admin-field
+              class="field"
+              fieldId="published-date"
+              label="Published date"
+              type="date"
+              [field]="form.publishedDate"
+            />
 
             <fieldset class="field">
               <legend class="label">Source</legend>
@@ -128,23 +93,15 @@ function isPdfFile(file: File): boolean {
             </fieldset>
 
             @if (model().kind === 'google-slides') {
-              @let urlMessage = errorOf(form.slidesUrl);
-              <div class="field">
-                <label class="label" for="slides-url">Google Slides URL</label>
-                <input
-                  id="slides-url"
-                  class="input"
-                  type="url"
-                  autocomplete="off"
-                  placeholder="https://docs.google.com/presentation/d/…"
-                  [formField]="form.slidesUrl"
-                  [attr.aria-invalid]="urlMessage ? 'true' : null"
-                  [attr.aria-describedby]="urlMessage ? 'slides-url-error' : null"
-                />
-                @if (urlMessage) {
-                  <p class="error" id="slides-url-error">{{ urlMessage }}</p>
-                }
-              </div>
+              <deck-admin-field
+                class="field"
+                fieldId="slides-url"
+                label="Google Slides URL"
+                type="url"
+                autocomplete="off"
+                placeholder="https://docs.google.com/presentation/d/…"
+                [field]="form.slidesUrl"
+              />
             } @else {
               @let pdfMessage = errorOf(form.pdf);
               <div class="field">

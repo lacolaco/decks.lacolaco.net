@@ -1,0 +1,22 @@
+deck-description {
+  display: block;
+}
+
+deck-description p,
+deck-description ul,
+deck-description ol {
+  margin: 0 0 var(--space-sm);
+}
+
+deck-description > div > :last-child {
+  margin-bottom: 0;
+}
+
+deck-description :is(ul, ol) {
+  padding-left: 1.5em;
+}
+
+deck-description code {
+  font-family: Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.9em;
+}

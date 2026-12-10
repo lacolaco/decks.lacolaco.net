@@ -3,6 +3,7 @@ const eslint = require('@eslint/js');
 const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
+const css = require('@eslint/css').default;
 
 module.exports = defineConfig([
   {
@@ -68,6 +69,10 @@ module.exports = defineConfig([
           selector:
             "Decorator[expression.callee.name='Component'] Property[key.name='templateUrl']",
           message: 'Write the template inline.',
+        },
+        {
+          selector: "Decorator[expression.callee.name='Component'] Property[key.name='styles']",
+          message: 'Write styles in a CSS file referenced by styleUrl.',
         },
         {
           selector: "Decorator[expression.callee.name='NgModule']",
@@ -143,6 +148,15 @@ module.exports = defineConfig([
       '@angular-eslint/template/no-positive-tabindex': 'error',
       '@angular-eslint/template/button-has-type': 'error',
       '@angular-eslint/template/prefer-control-flow': 'error',
+      '@angular-eslint/template/cyclomatic-complexity': ['error', { maxComplexity: 5 }],
+    },
+  },
+  {
+    files: ['src/**/*.css'],
+    language: 'css/css',
+    plugins: { css },
+    rules: {
+      'css/use-baseline': ['error', { available: 'newly' }],
     },
   },
   {

@@ -10,24 +10,7 @@ import { AUTHOR } from '../../data/deck';
       </div>
     </footer>
   `,
-  styles: `
-    .site-footer {
-      font-family: var(--font-sans);
-      font-size: var(--font-size-xs);
-      color: var(--text-muted);
-    }
-
-    /* A band as tall as the header, so the well between them sits in an even frame. */
-    .container {
-      display: flex;
-      align-items: center;
-      height: var(--header-height);
-    }
-
-    .copyright {
-      font-size: inherit;
-    }
-  `,
+  styleUrl: './site-footer.css',
 })
 export class SiteFooter {
   protected readonly author = AUTHOR;
