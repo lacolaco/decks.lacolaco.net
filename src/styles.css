@@ -28,6 +28,10 @@
   --shadow-raised: 9px 9px 18px var(--relief-dark), -9px -9px 18px var(--relief-light);
   --shadow-raised-sm: 4px 4px 8px var(--relief-dark), -4px -4px 8px var(--relief-light);
   --shadow-pressed: inset 4px 4px 8px var(--relief-dark), inset -4px -4px 8px var(--relief-light);
+  /* A floating menu over the page. */
+  --shadow-menu: 0 6px 20px -8px rgb(0 0 0 / 0.25);
+  /* The hairline that separates a slide from a surface of the same colour. */
+  --shadow-slide-edge: 0 0 0 1px var(--slide-edge);
   --shadow-well:
     inset 10px 10px 20px var(--relief-dark), inset -10px -10px 20px var(--relief-light);
   --border-control: light-dark(#76787c, #8c8e92);

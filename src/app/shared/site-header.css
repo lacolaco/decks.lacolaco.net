@@ -34,7 +34,7 @@
   align-items: center;
   gap: var(--space-2xs);
   /* The icons' own padding would push them in from the page edge; the margin lines the glyphs up with it. */
-  margin-right: -8px;
+  margin-right: calc(-1 * var(--space-xs));
 }
 
 .header-action {
@@ -84,12 +84,12 @@
   z-index: 1;
   min-width: 10rem;
   margin: 0;
-  padding: 4px;
+  padding: var(--space-2xs);
   list-style: none;
   border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   background-color: var(--surface);
-  box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.25);
+  box-shadow: var(--shadow-menu);
   transform-origin: top right;
   animation: theme-options-in 120ms ease-out;
 }
