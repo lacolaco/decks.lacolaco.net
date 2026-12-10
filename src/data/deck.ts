@@ -18,6 +18,8 @@ export interface Deck {
   source: DeckSource;
   description?: string;
   links?: DeckLink[];
+  /** The event's official recording of the talk, a YouTube URL (`isYouTubeUrl`), kept apart from the related links. */
+  recording?: string;
 }
 
 /** What the Worker hands to the server-side render of a request (`REQUEST_CONTEXT`). */
@@ -150,6 +152,18 @@ export function isAbsoluteHttpUrl(value: string): boolean {
   }
 }
 
+const YOUTUBE_HOSTS = new Set(['www.youtube.com', 'youtube.com', 'm.youtube.com', 'youtu.be']);
+
+/** An https URL on YouTube, the only place the recordings are published. */
+export function isYouTubeUrl(value: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(value);
+    return protocol === 'https:' && YOUTUBE_HOSTS.has(hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function validateDecks(decks: readonly Deck[]): string[] {
   const errors: string[] = [];
   const seenUrlIds = new Map<string, string>();
@@ -195,6 +209,10 @@ export function validateDecks(decks: readonly Deck[]): string[] {
       if (!isAbsoluteHttpUrl(link.url)) {
         errors.push(`Invalid link url for ${label} (link #${linkIndex}): ${link.url}`);
       }
+    }
+
+    if (deck.recording !== undefined && !isYouTubeUrl(deck.recording)) {
+      errors.push(`Invalid recording url for ${label}: ${deck.recording}`);
     }
 
     switch (deck.source.kind) {

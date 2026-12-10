@@ -14,6 +14,7 @@ import { DECKS } from '../../decks';
 import { DECK_MEDIA_TRANSITION_NAME, DeckTransition } from '../../shared/deck-transition';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
+import { YOUTUBE_ICON_PATH } from '../../shared/youtube-icon';
 import { DeckSearchBox } from './deck-search-box';
 import { LIST_DESCRIPTION } from '../../social-tags';
 
@@ -25,6 +26,7 @@ interface DeckCardView {
   path: string;
   thumbnailPath: string;
   publishedDate: string;
+  hasRecording: boolean;
   priority: boolean;
 }
 
@@ -65,9 +67,22 @@ interface DeckCardView {
                   </div>
                   <div class="card-body">
                     <h2 class="card-title">{{ deck.title }}</h2>
-                    <time class="card-date" [attr.datetime]="deck.publishedDate">
-                      {{ deck.publishedDate }}
-                    </time>
+                    <div class="card-meta">
+                      <time class="card-date" [attr.datetime]="deck.publishedDate">
+                        {{ deck.publishedDate }}
+                      </time>
+                      @if (deck.hasRecording) {
+                        <svg
+                          class="recording-icon"
+                          role="img"
+                          aria-label="Recording on YouTube"
+                          viewBox="0 0 24 24"
+                          fill="currentColor"
+                        >
+                          <path [attr.d]="youtubeIconPath" />
+                        </svg>
+                      }
+                    </div>
                   </div>
                 </a>
               </li>
@@ -175,6 +190,20 @@ interface DeckCardView {
       word-break: auto-phrase;
     }
 
+    .card-meta {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+
+    /* Ink like the date, not YouTube red: the slides bring the only colour. */
+    .recording-icon {
+      flex: none;
+      width: 1rem;
+      height: 1rem;
+      color: var(--text-muted);
+    }
+
     .card-date {
       font-family: var(--font-sans);
       font-size: var(--font-size-xs);
@@ -227,6 +256,7 @@ export class DeckList {
   protected readonly query = signal('');
   protected readonly searchOpen = signal(false);
   protected readonly mediaTransitionName = DECK_MEDIA_TRANSITION_NAME;
+  protected readonly youtubeIconPath = YOUTUBE_ICON_PATH;
   private readonly deckTransition = inject(DeckTransition);
   protected readonly transitionPath = computed(() => {
     const segment = this.deckTransition.segment();
@@ -240,6 +270,7 @@ export class DeckList {
       path: getDeckPath(deck),
       thumbnailPath: getDeckThumbnailPath(deck),
       publishedDate: formatDeckDate(deck.publishedAt),
+      hasRecording: deck.recording !== undefined,
       priority: index < 4,
     })),
   );

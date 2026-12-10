@@ -1,5 +1,6 @@
 import {
   getDeckUrlId,
+  isYouTubeUrl,
   isValidPublishedAt,
   isValidSlug,
   type Deck,
@@ -49,6 +50,7 @@ export type DeckEditField =
   | 'links'
   | `links.${number}.title`
   | `links.${number}.url`
+  | 'recording'
   | 'form';
 
 export interface DeckEditFields {
@@ -59,6 +61,8 @@ export interface DeckEditFields {
   publishedDate: string;
   description: string;
   links: readonly DeckLink[];
+  /** The official recording's YouTube URL, or `''` for none. */
+  recording: string;
 }
 
 export interface DeckEditError {
@@ -202,6 +206,17 @@ export function linkUrlError(url: string): string | undefined {
   return parsed.protocol === 'https:' ? undefined : 'Use an https:// URL.';
 }
 
+/** An empty recording means the deck has none. */
+export function recordingUrlError(url: string): string | undefined {
+  const trimmed = url.trim();
+  if (trimmed.length === 0) {
+    return undefined;
+  }
+  return isYouTubeUrl(trimmed)
+    ? undefined
+    : 'Use a YouTube URL such as https://www.youtube.com/watch?v=<id>.';
+}
+
 /** Every invalid field of an edit form submission, in field order. */
 export function validateEditFields(fields: DeckEditFields): DeckEditError[] {
   const errors: DeckEditError[] = [];
@@ -226,6 +241,10 @@ export function validateEditFields(fields: DeckEditFields): DeckEditError[] {
     if (lUrl !== undefined) {
       errors.push({ field: `links.${index}.url`, message: lUrl });
     }
+  }
+  const recording = recordingUrlError(fields.recording);
+  if (recording !== undefined) {
+    errors.push({ field: 'recording', message: recording });
   }
   return errors;
 }
