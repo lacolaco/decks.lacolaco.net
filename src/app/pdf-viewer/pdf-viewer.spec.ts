@@ -87,7 +87,6 @@ describe('PdfViewer', () => {
     expect(prevBtn.disabled).toBe(true);
     expect(nextBtn.disabled).toBe(false);
     expect(canvas.getAttribute('aria-label')).toBe('Sample Deck — Slide 1 of 3');
-    expect(stage.style.aspectRatio).toBe('756 / 567');
     expect(fake.renderedPages).toEqual([1]);
 
     nextBtn.click();

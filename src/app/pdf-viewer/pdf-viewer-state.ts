@@ -25,9 +25,15 @@ export function formatPageIndicator(currentPage: number, totalPages: number): st
   return totalPages > 0 ? `${currentPage} / ${totalPages}` : '';
 }
 
-export function getPageAspectRatio(width: number, height: number): string {
-  if (width > 0 && height > 0) {
-    return `${width} / ${height}`;
+/** Scale that fits the whole page inside the stage; 1 while the stage has no size yet. */
+export function getFitScale(
+  stageWidth: number,
+  stageHeight: number,
+  pageWidth: number,
+  pageHeight: number,
+): number {
+  if (stageWidth <= 0 || stageHeight <= 0) {
+    return 1;
   }
-  return '16 / 9';
+  return Math.min(stageWidth / pageWidth, stageHeight / pageHeight);
 }

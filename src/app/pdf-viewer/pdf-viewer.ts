@@ -19,7 +19,7 @@ import {
   canGoPrevious,
   formatPageIndicator,
   getNextPage,
-  getPageAspectRatio,
+  getFitScale,
   getPreviousPage,
 } from './pdf-viewer-state';
 
@@ -94,7 +94,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
   },
   template: `
     <div class="pdf-viewer">
-      <div #stage class="pdf-stage" [style.aspect-ratio]="aspectRatio()">
+      <div #stage class="pdf-stage">
         <canvas
           #slideCanvas
           class="pdf-canvas"
@@ -202,6 +202,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
       align-items: center;
       justify-content: center;
       width: 100%;
+      /* Fixed whatever the deck's page shape, so the page does not jump between decks; a narrower slide gets side margins. */
+      aspect-ratio: 16 / 9;
       max-height: calc(100dvh - var(--viewer-reserve));
       background-color: var(--surface-subtle);
       overflow: hidden;
@@ -313,9 +315,8 @@ export class PdfViewer {
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly currentPage = signal(1);
   protected readonly totalPages = signal(0);
-  protected readonly aspectRatio = signal('16 / 9');
 
-  private readonly stageWidth = signal(0);
+  private readonly stageSize = signal({ width: 0, height: 0 });
   private readonly loadedDocument = signal<PdfDocumentHandle | null>(null);
   private activeRenderTask: PdfRenderTaskHandle | null = null;
   private renderGeneration = 0;
@@ -360,14 +361,16 @@ export class PdfViewer {
       if (!stage) {
         return;
       }
-      this.stageWidth.set(stage.clientWidth);
+      this.stageSize.set({ width: stage.clientWidth, height: stage.clientHeight });
       if (typeof ResizeObserver === 'undefined') {
         return;
       }
       const observer = new ResizeObserver((entries) => {
         const width = entries[0]?.contentRect.width ?? stage.clientWidth;
-        if (Math.abs(width - untracked(this.stageWidth)) >= 1) {
-          this.stageWidth.set(width);
+        const height = entries[0]?.contentRect.height ?? stage.clientHeight;
+        const current = untracked(this.stageSize);
+        if (Math.abs(width - current.width) >= 1 || Math.abs(height - current.height) >= 1) {
+          this.stageSize.set({ width, height });
         }
       });
       observer.observe(stage);
@@ -413,12 +416,12 @@ export class PdfViewer {
     effect(() => {
       const doc = this.loadedDocument();
       const pageNumber = this.currentPage();
-      const width = this.stageWidth();
+      const stageSize = this.stageSize();
       const canvas = this.canvasRef()?.nativeElement;
       if (!doc || !canvas) {
         return;
       }
-      void this.renderPage(doc, pageNumber, canvas, width);
+      void this.renderPage(doc, pageNumber, canvas, stageSize);
     });
   }
 
@@ -460,7 +463,7 @@ export class PdfViewer {
     doc: PdfDocumentHandle,
     pageNumber: number,
     canvas: HTMLCanvasElement,
-    containerWidth: number,
+    stageSize: { width: number; height: number },
   ): Promise<void> {
     const generation = ++this.renderGeneration;
     this.activeRenderTask?.cancel();
@@ -473,11 +476,10 @@ export class PdfViewer {
       }
 
       const baseViewport = page.getViewport({ scale: 1 });
-      this.aspectRatio.set(getPageAspectRatio(baseViewport.width, baseViewport.height));
-
-      const targetCssWidth = containerWidth > 0 ? containerWidth : baseViewport.width;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const scale = (targetCssWidth * dpr) / baseViewport.width;
+      const scale =
+        getFitScale(stageSize.width, stageSize.height, baseViewport.width, baseViewport.height) *
+        dpr;
       const viewport = page.getViewport({ scale });
 
       canvas.width = Math.max(1, Math.round(viewport.width));
