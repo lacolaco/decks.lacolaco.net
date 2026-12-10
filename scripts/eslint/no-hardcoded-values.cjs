@@ -52,43 +52,207 @@ const COLOUR_FUNCTIONS = new Set([
   'color',
   'color-mix',
   'light-dark',
+  'contrast-color',
+  'color-contrast',
+  'device-cmyk',
 ]);
+const MATH_FUNCTIONS = new Set(['calc', 'min', 'max', 'clamp']);
 
 /** Which properties each token group sizes. A custom property may hold any of them. */
 const GROUPS = [
   {
     tokens: /^--space-/,
     properties:
-      /^(margin|padding|scroll-margin|scroll-padding|gap|row-gap|column-gap|grid-(row-|column-)?gap|inset|top|right|bottom|left)(-|$)/,
+      /^(margin|padding|scroll-margin|scroll-padding|gap|row-gap|column-gap|grid-(row-|column-)?gap|inset|top|right|bottom|left)(-|$)|^(border-spacing|text-indent)$/,
   },
   { tokens: /^--font-size-/, properties: /^font(-size)?$/ },
   { tokens: /^--font-weight-/, properties: /^font(-weight)?$/ },
   { tokens: /^--radius-/, properties: /^border(-[a-z]+)*-radius$/ },
   {
     tokens: /^--(control-size|icon-size|header-height|container-max)$/,
-    properties: /^(min-|max-)?(width|height|inline-size|block-size)$|^flex(-basis)?$/,
+    properties:
+      /^(min-|max-)?(width|height|inline-size|block-size)$|^flex(-basis)?$|^grid(-template|-auto)?(-columns|-rows)?$|^column-width$/,
   },
   { tokens: /^--transition-/, properties: /^transition(-duration)?$/ },
 ];
 
+/** Child nodes: an array in ESLint's tree, a css-tree `List` in a tree parsed here. */
+const kids = (/** @type {any} */ node) =>
+  /** @type {any[]} */ (Array.isArray(node.children) ? node.children : node.children.toArray());
+
 /**
- * A number with its unit, compared by value: `.5rem`, `0.50rem`, `5e-1REM` and `8px` are one quantity. Seconds become
- * ms and rem become px at the browser's default root size of 16px, which the site keeps.
+ * Units with a fixed ratio to px or ms. rem counts at the browser's default root size of 16px, which the site keeps.
+ * @type {Record<string, [number, string]>}
+ */
+const UNITS = {
+  px: [1, 'px'],
+  rem: [16, 'px'],
+  in: [96, 'px'],
+  cm: [96 / 2.54, 'px'],
+  mm: [96 / 25.4, 'px'],
+  q: [96 / 101.6, 'px'],
+  pt: [96 / 72, 'px'],
+  pc: [16, 'px'],
+  s: [1000, 'ms'],
+  ms: [1, 'ms'],
+};
+
+/** A magnitude in a common unit, or `null` for a unit without a fixed ratio (`vw`, `em`, `%`). */
+function measure(/** @type {number} */ number, /** @type {string} */ unit) {
+  const lower = unit.toLowerCase();
+  if (lower === '') return { number, unit: '' };
+  const ratio = UNITS[lower];
+  return ratio ? { number: number * ratio[0], unit: ratio[1] } : null;
+}
+
+const spell = (/** @type {{ number: number, unit: string }} */ m) =>
+  `${Number(Math.abs(m.number).toFixed(6))}${m.unit}`;
+
+/**
+ * A number with its unit, compared by value: `.5rem`, `0.50rem`, `5e-1REM`, `8px` and `6pt` are one quantity. A unit
+ * without a fixed ratio keeps its own name.
  */
 function quantity(/** @type {string} */ text) {
   const match = /^[-+]?(\d*\.?\d+(?:e[-+]?\d+)?)([a-z%]*)$/i.exec(text.trim());
   if (!match) return null;
-  let number = Number(match[1]);
-  let unit = match[2].toLowerCase();
-  if (unit === 's') {
-    number *= 1000;
-    unit = 'ms';
-  } else if (unit === 'rem') {
-    number *= 16;
-    unit = 'px';
-  }
-  return `${number}${unit}`;
+  const number = Number(match[1]);
+  const m = measure(number, match[2]);
+  return m ? spell(m) : `${Number(number.toFixed(6))}${match[2].toLowerCase()}`;
 }
+
+/**
+ * Evaluates a `calc()`, `min()`, `max()` or `clamp()` whose operands all have fixed units, so `calc(0.4rem + 0.6rem)`
+ * is 16px. `null` when an operand is relative (`vw`, `%`) or a `var()`.
+ * @returns {{ number: number, unit: string } | null}
+ */
+function evaluate(/** @type {any} */ fn) {
+  const items = kids(fn).filter((/** @type {any} */ n) => n.type !== 'WhiteSpace');
+  const name = fn.name?.toLowerCase();
+  if (name === 'min' || name === 'max' || name === 'clamp') {
+    /** @type {any[][]} */
+    const args = [[]];
+    for (const item of items) {
+      if (item.type === 'Operator' && item.value.trim() === ',') args.push([]);
+      else args.at(-1)?.push(item);
+    }
+    const values = args.map((arg) => expression(arg));
+    if (values.some((v) => v === null) || new Set(values.map((v) => v?.unit)).size !== 1)
+      return null;
+    const numbers = values.map((v) => /** @type {{ number: number }} */ (v).number);
+    const unit = /** @type {{ unit: string }} */ (values[0]).unit;
+    if (name === 'min') return { number: Math.min(...numbers), unit };
+    if (name === 'max') return { number: Math.max(...numbers), unit };
+    return { number: Math.max(numbers[0], Math.min(numbers[1], numbers[2])), unit };
+  }
+  return expression(items);
+}
+
+/** `+ - * /` over fixed-unit operands, with the usual precedence. */
+function expression(/** @type {any[]} */ items) {
+  let i = 0;
+  const operand = () => {
+    const node = items[i++];
+    if (!node) return null;
+    if (node.type === 'Dimension') return measure(Number(node.value), node.unit);
+    if (node.type === 'Number') return { number: Number(node.value), unit: '' };
+    if (node.type === 'Parentheses') return evaluate(node);
+    if (node.type === 'Function' && MATH_FUNCTIONS.has(node.name.toLowerCase()))
+      return evaluate(node);
+    return null;
+  };
+  const term = () => {
+    let left = operand();
+    while (left && items[i]?.type === 'Operator' && '*/'.includes(items[i].value.trim())) {
+      const op = items[i++].value.trim();
+      const right = operand();
+      if (!right) return null;
+      if (op === '*') {
+        if (left.unit && right.unit) return null;
+        left = { number: left.number * right.number, unit: left.unit || right.unit };
+      } else {
+        if (right.unit || right.number === 0) return null;
+        left = { number: left.number / right.number, unit: left.unit };
+      }
+    }
+    return left;
+  };
+  let total = term();
+  while (total && items[i]?.type === 'Operator' && '+-'.includes(items[i].value.trim())) {
+    const op = items[i++].value.trim();
+    const right = term();
+    if (!right || right.unit !== total.unit) return null;
+    total = {
+      number: op === '+' ? total.number + right.number : total.number - right.number,
+      unit: total.unit,
+    };
+  }
+  return i === items.length ? total : null;
+}
+
+/**
+ * A math function as the sorted list of its operands and operators: nested `calc()` and parentheses do not count, a
+ * `var()` counts by its name only, and operand order does not matter. Two spellings of one formula get one key.
+ */
+function mathKey(/** @type {any} */ fn) {
+  /** @type {string[]} */
+  const leaves = [];
+  kids(fn).forEach(function collect(/** @type {any} */ node) {
+    switch (node.type) {
+      case 'Function': {
+        const name = node.name.toLowerCase();
+        if (name === 'var') {
+          leaves.push(`var:${kids(node)[0]?.name}`);
+          return;
+        }
+        if (name !== 'calc') leaves.push(`${name}(`);
+        kids(node).forEach(collect);
+        return;
+      }
+      case 'Parentheses':
+        kids(node).forEach(collect);
+        return;
+      case 'Raw': {
+        const parsed = parseRaw(node.value);
+        if (parsed) kids(parsed).forEach(collect);
+        return;
+      }
+      case 'Dimension':
+        leaves.push(quantity(`${node.value}${node.unit}`) ?? '');
+        return;
+      case 'Number':
+        leaves.push(quantity(String(node.value)) ?? '');
+        return;
+      case 'Percentage':
+        leaves.push(`${Number(node.value)}%`);
+        return;
+      case 'Identifier':
+        leaves.push(node.name.toLowerCase());
+        return;
+      case 'Operator':
+        leaves.push(node.value.trim());
+        return;
+    }
+  });
+  const name = fn.name.toLowerCase();
+  return `${name === 'calc' ? '' : name}|${leaves.sort().join(' ')}`;
+}
+
+/** Every math function in a value, `var()` fallbacks and custom property values included. */
+function mathFunctions(/** @type {any} */ tree, /** @type {any[]} */ out = []) {
+  walk(tree, (/** @type {any} */ node) => {
+    if (node.type === 'Raw') {
+      const parsed = parseRaw(node.value);
+      if (parsed) mathFunctions(parsed, out);
+    } else if (node.type === 'Function' && MATH_FUNCTIONS.has(node.name.toLowerCase())) {
+      out.push(node);
+    }
+  });
+  return out;
+}
+
+/** Text with its strings removed, to find escapes outside them. */
+const outsideStrings = (/** @type {string} */ text) =>
+  text.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '');
 
 /** Parses a custom property value or a `var()` fallback; `null` when it is not a value. */
 function parseRaw(/** @type {string} */ text) {
@@ -104,6 +268,7 @@ function parseRaw(/** @type {string} */ text) {
  * `'IBM Plex Sans JP'` and `IBM Plex Sans JP` are one font), functions as `name(` ... `)`, and no whitespace.
  */
 function parts(/** @type {any} */ tree, /** @type {string[]} */ out = []) {
+  const closed = new WeakSet();
   walk(tree, {
     enter(/** @type {any} */ node) {
       switch (node.type) {
@@ -131,9 +296,15 @@ function parts(/** @type {any} */ tree, /** @type {string[]} */ out = []) {
           out.push(`#${node.value.toLowerCase()}`);
           return;
         case 'Operator':
-          out.push(node.value);
+          out.push(node.value.trim());
           return;
         case 'Function':
+          // A `var()` is the property it names; its fallback is checked on its own.
+          if (node.name.toLowerCase() === 'var') {
+            out.push('var(', kids(node)[0]?.name ?? '', ')');
+            closed.add(node);
+            return walk.skip;
+          }
           out.push(`${node.name.toLowerCase()}(`);
           return;
         case 'Parentheses':
@@ -142,7 +313,9 @@ function parts(/** @type {any} */ tree, /** @type {string[]} */ out = []) {
       }
     },
     leave(/** @type {any} */ node) {
-      if (node.type === 'Function' || node.type === 'Parentheses') out.push(')');
+      if ((node.type === 'Function' || node.type === 'Parentheses') && !closed.has(node)) {
+        out.push(')');
+      }
     },
   });
   return out;
@@ -168,11 +341,15 @@ function readTokens() {
     const amount = quantity(first);
     // A composite token (`clamp()`, a font list) is matched by its parts wherever they occur in a value; an alias
     // such as `--focus: var(--text)` names a role and is not a literal.
-    const composite =
-      amount === null && !/^var\(--[\w-]+\)$/.test(text)
-        ? parts(parse(text, { context: 'value' }))
+    const tree =
+      amount === null && !/^var\(--[\w-]+\)$/.test(text) ? parse(text, { context: 'value' }) : null;
+    const only = tree && kids(tree).length === 1 ? kids(tree)[0] : null;
+    const formula =
+      only?.type === 'Function' && MATH_FUNCTIONS.has(only.name.toLowerCase())
+        ? mathKey(only)
         : null;
-    return { name, text, quantity: amount, composite };
+    const composite = tree && !formula ? parts(tree) : null;
+    return { name, text, quantity: amount, composite, formula };
   });
 }
 
@@ -189,6 +366,7 @@ module.exports = {
       shadow:
         'Relief comes only from the `--shadow-*` tokens of `:root` in `src/styles.css`; use one of them.',
       token: 'Use {{ tokens }} instead of the literal `{{ value }}`.',
+      escape: 'Write CSS names without escapes so the design-token checks can read them.',
       redefine:
         '`{{ name }}` is a design token; define tokens only in `:root` of `src/styles.css`.',
     },
@@ -210,6 +388,32 @@ module.exports = {
 
     const tokenList = (/** @type {{ name: string }[]} */ list) =>
       list.map((t) => `\`var(${t.name})\``).join(' or ');
+
+    const sameQuantity = (
+      /** @type {string | null} */ amount,
+      /** @type {typeof GROUPS} */ groups,
+    ) =>
+      tokens.filter(
+        (t) =>
+          t.quantity !== null && t.quantity === amount && groups.some((g) => g.tokens.test(t.name)),
+      );
+
+    /** Reports a value that repeats a composite token: a font list anywhere in it, or a formula in any spelling. */
+    function checkComposites(/** @type {any} */ value, /** @type {any} */ loc) {
+      const valueParts = parts(value);
+      const keys = new Set(mathFunctions(value).map(mathKey));
+      const same = tokens.filter(
+        (t) =>
+          (t.composite && contains(valueParts, t.composite)) || (t.formula && keys.has(t.formula)),
+      );
+      if (same.length > 0) {
+        context.report({
+          loc,
+          messageId: 'token',
+          data: { tokens: tokenList(same), value: sourceCode.getText(value).trim() },
+        });
+      }
+    }
 
     /** Checks one value tree, parsing the `Raw` parts (custom property values, `var()` fallbacks) on the way. */
     function check(
@@ -233,6 +437,18 @@ module.exports = {
             return;
           case 'Function': {
             const name = node.name.toLowerCase();
+            if (MATH_FUNCTIONS.has(name)) {
+              const result = evaluate(node);
+              const matches = result ? sameQuantity(spell(result), groups) : [];
+              if (matches.length > 0) {
+                context.report({
+                  loc: at,
+                  messageId: 'token',
+                  data: { tokens: tokenList(matches), value: sourceCode.getText(node) },
+                });
+                return walk.skip;
+              }
+            }
             // One report per colour or shadow: its arguments are part of the same literal.
             if (COLOUR_FUNCTIONS.has(name)) {
               context.report({ loc: at, messageId: 'colour', data: { value: `${node.name}()` } });
@@ -254,13 +470,7 @@ module.exports = {
           case 'Number': {
             const literal =
               node.type === 'Dimension' ? `${node.value}${node.unit}` : String(node.value);
-            const amount = quantity(literal);
-            const matches = tokens.filter(
-              (t) =>
-                t.quantity !== null &&
-                t.quantity === amount &&
-                groups.some((g) => g.tokens.test(t.name)),
-            );
+            const matches = sameQuantity(quantity(literal), groups);
             if (matches.length > 0) {
               context.report({
                 loc: at,
@@ -283,6 +493,10 @@ module.exports = {
       },
       Atrule(/** @type {any} */ node) {
         atrules++;
+        const head = node.prelude ? `${node.name} ${sourceCode.getText(node.prelude)}` : node.name;
+        if (outsideStrings(head).includes('\\')) {
+          context.report({ loc: node.loc, messageId: 'escape' });
+        }
         const name =
           node.name.toLowerCase() === 'property' && node.prelude
             ? sourceCode.getText(node.prelude).trim()
@@ -306,7 +520,13 @@ module.exports = {
         // A condition such as `@supports (color: oklch(0 0 0))` tests a feature; it styles nothing.
         if (atrulePrelude > 0) return;
         const own = registered.at(-1);
+        // An escape (`r\\65 d`, `p\\61 dding`) spells a name the checks below would not recognise.
+        if (outsideStrings(sourceCode.getText(node)).includes('\\')) {
+          context.report({ loc: node.loc, messageId: 'escape' });
+          return;
+        }
         if (own && node.property.toLowerCase() === 'initial-value') {
+          checkComposites(node.value, node.loc);
           check(node.value, own, node.loc);
           return;
         }
@@ -340,15 +560,7 @@ module.exports = {
           }
           return;
         }
-        const valueParts = parts(node.value);
-        const same = tokens.filter((t) => t.composite && contains(valueParts, t.composite));
-        if (same.length > 0) {
-          context.report({
-            loc: node.loc,
-            messageId: 'token',
-            data: { tokens: tokenList(same), value: sourceCode.getText(node.value).trim() },
-          });
-        }
+        checkComposites(node.value, node.loc);
         check(node.value, property, node.loc);
       },
     };

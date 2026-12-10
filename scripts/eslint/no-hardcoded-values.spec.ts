@@ -25,6 +25,8 @@ tester.run('no-hardcoded-values', rule, {
     '@supports (color: oklch(0.5 0 0)) { .a { color: var(--text); } }',
     // `background` and `menu` as the keywords they also are.
     '.a { transition: background 0.2s; will-change: background; font: menu; }',
+    // Strings may hold escapes; relative units in a formula are not a token.
+    '.a::before { content: "\\201C"; padding: calc(1vw + 10px); }',
     '@property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }',
     // The token definitions themselves.
     { code: ':root { --x: #fff; --y: 1rem; }', filename: TOKEN_FILE },
@@ -134,6 +136,49 @@ tester.run('no-hardcoded-values', rule, {
     {
       code: '.a { grid-gap: 1rem; -webkit-border-radius: 4px; -webkit-transition: color 150ms ease; }',
       errors: 3,
+    },
+    // Composite tokens registered by `@property`.
+    {
+      code: "@property --f { syntax: '*'; inherits: false; initial-value: 'Outfit', 'IBM Plex Sans JP', var(--font-system); }",
+      errors: 1,
+    },
+    {
+      code: "@property --r { syntax: '*'; inherits: false; initial-value: calc(var(--header-height) + var(--page-padding) + 4rem); }",
+      errors: 1,
+    },
+    // Absolute units and formulas that compute a token value.
+    {
+      code: '.a { padding: 12pt; margin: 0.5pc; width: 27pt; font-size: 12pt; border-radius: 3pt; }',
+      errors: 5,
+    },
+    { code: '.a { padding: calc(0.4rem + 0.6rem); width: max(30px, 6px * 6); }', errors: 2 },
+    // Escapes.
+    { code: '.a { color: r\\65 d; }', errors: 1 },
+    {
+      code: '.a { box-sh\\61 dow: 0 5px 10px var(--relief-dark); --sh\\61 dow-raised: none; }',
+      errors: 2,
+    },
+    { code: '@prop\\65 rty --x { syntax: "*"; inherits: false; initial-value: 1px; }', errors: 1 },
+    // Composite tokens behind a `var()` fallback, a nested `calc()` or a reordered formula.
+    {
+      code: ".a { font-family: 'Outfit', 'IBM Plex Sans JP', var(--font-system, sans-serif); }",
+      errors: 1,
+    },
+    {
+      code: '.a { height: calc(var(--header-height, 0px) + var(--page-padding) + 4rem); }',
+      errors: 1,
+    },
+    { code: '.a { height: calc(4rem + var(--page-padding) + var(--header-height)); }', errors: 1 },
+    { code: '.a { font-size: clamp(1.375rem, calc(1.1rem + 1.1vw), 2rem); }', errors: 1 },
+    // Grid tracks and table spacing.
+    {
+      code: '.a { grid-template-columns: 36px 1fr; grid-template-rows: 3.5rem 1fr; border-spacing: 0.5rem; }',
+      errors: 3,
+    },
+    // Newer colour functions.
+    {
+      code: '.a { color: contrast-color(var(--bg)); background-color: device-cmyk(0 1 1 0); }',
+      errors: 2,
     },
   ],
 });
