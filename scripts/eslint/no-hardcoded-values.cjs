@@ -273,7 +273,8 @@ function mathKey(/** @type {any} */ fn) {
           leaves.push(`var:${kids(node)[0]?.name}`);
           return;
         }
-        if (name !== 'calc') leaves.push(`${name}(`);
+        // `clamp(a, b, c)` is `max(a, min(b, c))`: the nesting of these functions does not tell formulas apart.
+        if (!['calc', 'min', 'max', 'clamp'].includes(name)) leaves.push(`${name}(`);
         kids(node).forEach(collect);
         return;
       }
@@ -303,7 +304,13 @@ function mathKey(/** @type {any} */ fn) {
     }
   });
   const name = fn.name.toLowerCase();
-  return `${name === 'calc' ? '' : name}|${leaves.sort().join(' ')}`;
+  return [
+    ['calc', 'min', 'max', 'clamp'].includes(name) ? '' : name,
+    leaves
+      .filter((leaf) => leaf !== ',')
+      .sort()
+      .join(' '),
+  ].join('|');
 }
 
 /** Every math function in a value, `var()` fallbacks and custom property values included. */
@@ -334,16 +341,31 @@ function operations(/** @type {any[]} */ items) {
     }
     return left;
   };
-  const term = () => level('*/', () => items[i++]);
+  // `(x)` and `calc(x)` group like the operations around them, so `(10px) + (6px)` is a sum of two literals.
+  const operand = () => {
+    const node = items[i++];
+    const inner =
+      node?.type === 'Parentheses' ||
+      (node?.type === 'Function' && node.name.toLowerCase() === 'calc');
+    return inner
+      ? operations(kids(node).filter((/** @type {any} */ n) => n.type !== 'WhiteSpace'))
+      : node;
+  };
+  const term = () => level('*/', operand);
   return level('+-', term);
 }
 
+const CONSTANTS = new Set(['infinity', '-infinity', 'pi', 'e']);
+
 const isLiteral = (/** @type {any} */ node) =>
-  node.type === 'Dimension' || node.type === 'Number' || node.type === 'Percentage';
+  node.type === 'Dimension' ||
+  node.type === 'Number' ||
+  node.type === 'Percentage' ||
+  (node.type === 'Identifier' && CONSTANTS.has(node.name.toLowerCase()));
 
 /** What a literal can be added to: its common unit (`px` for any length), `%`, or `''` for a plain number. */
 function kindOf(/** @type {any} */ node) {
-  if (node.type === 'Number') return '';
+  if (node.type === 'Number' || node.type === 'Identifier') return '';
   if (node.type === 'Percentage') return '%';
   const unit = node.unit.toLowerCase();
   return UNITS[unit]?.[1] ?? unit;
@@ -530,6 +552,9 @@ module.exports = {
       }
     }
 
+    /** Literals already reported as foldable: nested groups are visited again on their own. */
+    const reported = new WeakSet();
+
     const textOf = (/** @type {any} */ node) =>
       node.loc ? sourceCode.getText(node) : generate(node);
 
@@ -546,6 +571,23 @@ module.exports = {
         else args.at(-1)?.push(item);
       }
       for (const arg of args) visit(operations(arg));
+      // A zero of a relative unit (`max(10px, 0%)`, `10px + 0vw`) only hides the constant beside it.
+      for (const item of items) {
+        if (
+          isLiteral(item) &&
+          item.type !== 'Identifier' &&
+          Number(item.value) === 0 &&
+          !['', 'px', 'ms', 'rad'].includes(kindOf(item)) &&
+          !reported.has(item)
+        ) {
+          reported.add(item);
+          context.report({
+            loc: item.loc ?? loc,
+            messageId: 'fold',
+            data: { value: generate(item) },
+          });
+        }
+      }
 
       /** Reports a chain of `+ -` (or of `* /`) holding two literals that one could replace, then its operands. */
       function visit(/** @type {any} */ node) {
@@ -568,7 +610,8 @@ module.exports = {
             literals.some((o) => o.sign !== '' && String(o.node.value).startsWith('-'))
           : // A plain ratio (`x * 16 / 9`) hides no length; a length scaled by a literal does.
             kinds.includes('') && kinds.some((k) => k !== '');
-        if (foldable) {
+        if (foldable && !reported.has(literals[0].node)) {
+          for (const o of literals) reported.add(o.node);
           context.report({
             loc: literals[0].node.loc ?? loc,
             messageId: 'fold',

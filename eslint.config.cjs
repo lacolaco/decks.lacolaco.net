@@ -11,6 +11,31 @@ const STYLE_OUTSIDE_CSS =
   "Write styles in the component's CSS file, where design tokens are enforced.";
 /** Attributes that paint a colour: SVG presentation attributes and legacy HTML ones. */
 const COLOUR_ATTRIBUTES = 'fill|stroke|color|bgcolor|stop-color|flood-color|lighting-color';
+/** DOM and Angular APIs that write styles or unsanitised HTML from script. */
+const STYLE_APIS = [
+  'CSSStyleSheet',
+  'adoptedStyleSheets',
+  'attributeStyleMap',
+  'cssText',
+  'innerHTML',
+  'outerHTML',
+  'insertAdjacentHTML',
+  'srcdoc',
+  'setHTMLUnsafe',
+  'parseHTMLUnsafe',
+  'createContextualFragment',
+  'createAttribute',
+  'createAttributeNS',
+  'setAttributeNode',
+  'setAttributeNodeNS',
+  'bypassSecurityTrustStyle',
+  'bypassSecurityTrustHtml',
+  'setStyle',
+  'setProperty',
+  'insertRule',
+  'replaceSync',
+  'animate',
+].join('|');
 
 module.exports = defineConfig([
   {
@@ -97,19 +122,22 @@ module.exports = defineConfig([
           'Decorator > CallExpression > ObjectExpression > :matches(SpreadElement, Property[computed=true])',
           "Decorator Property:matches([key.name='host'], [key.value='host'])[value.type!='ObjectExpression']",
           "Decorator Property:matches([key.name='host'], [key.value='host']) > ObjectExpression > :matches(SpreadElement, Property[computed=true])",
-          `Decorator Property:matches([key.name='host'], [key.value='host']) > ObjectExpression > Property:matches([key.name=/^(style|${COLOUR_ATTRIBUTES})$/i], [key.value=/^(style|\\[style(\\..*)?\\]|(\\[attr\\.)?(style|${COLOUR_ATTRIBUTES})\\]?)$/i])`,
+          // Host metadata may only listen to events and set classes, ARIA, role, tabindex and data attributes.
+          "Decorator Property:matches([key.name='host'], [key.value='host']) > ObjectExpression > Property:not([key.value=/^(\\([\\w:.-]+\\)|\\[class\\.[\\w-]+\\]|\\[attr\\.(aria-[\\w-]+|role|tabindex|data-[\\w-]+)\\]|class|role|tabindex|aria-[\\w-]+|data-[\\w-]+)$/]):not([key.name=/^(class|role|tabindex)$/])",
           "Decorator Property:matches([key.name='template'], [key.value='template'])[value.type!='TemplateLiteral'][value.type!='Literal']",
           "Decorator Property:matches([key.name='template'], [key.value='template']) > TemplateLiteral[expressions.length>0]",
-          // Styles set from script: only an assignment to one property of `.style` (as `img.style.aspectRatio`),
-          // with a value computed at run time.
-          "MemberExpression:matches([property.name='style'], [property.value='style']):not(AssignmentExpression > MemberExpression.left > MemberExpression.object)",
-          "AssignmentExpression[left.object.property.name='style']:matches([right.type='Literal'], [right.type='TemplateLiteral'][right.expressions.length=0])",
-          'CallExpression[callee.property.name=/^(setStyle|setProperty|insertRule|replaceSync|animate)$/]',
-          `CallExpression[callee.property.name='setAttribute']:matches([arguments.0.type!='Literal'], [arguments.0.value=/^(style|${COLOUR_ATTRIBUTES})$/i])`,
-          `CallExpression[callee.property.name='setAttributeNS']:matches([arguments.1.type!='Literal'], [arguments.1.value=/^(style|${COLOUR_ATTRIBUTES})$/i])`,
-          'MemberExpression[property.name=/^(adoptedStyleSheets|attributeStyleMap|cssText)$/]',
-          "NewExpression[callee.name='CSSStyleSheet']",
-          'CallExpression[callee.property.name=/^createElement(NS)?$/] > Literal[value=/^style$/i]',
+          // Component and Directive under their own names, so the selectors above find every decorator.
+          'ImportDeclaration[source.value=/^@angular\\//] > ImportNamespaceSpecifier',
+          'ImportSpecifier[imported.name=/^(Component|Directive)$/][local.name!=/^(Component|Directive)$/]',
+          'VariableDeclarator[init.name=/^(Component|Directive)$/]',
+          // Styles set from script: only `<element>.style.aspectRatio`, a slide's own shape, which no token holds.
+          "Identifier[name='style']:not(MemberExpression[property.name='aspectRatio'] > MemberExpression.object > Identifier.property)",
+          ':matches(Literal[value=/^style$|stylesheet/i], TemplateElement[value.raw=/^style$|stylesheet/i])',
+          `Identifier[name=/^(${STYLE_APIS})$/], Literal[value=/^(${STYLE_APIS})$/]`,
+          `CallExpression[callee.property.name='setAttribute']:matches([arguments.0.type!='Literal'], [arguments.0.value=/^(${COLOUR_ATTRIBUTES})$/i])`,
+          `CallExpression[callee.property.name='setAttributeNS']:matches([arguments.1.type!='Literal'], [arguments.1.value=/^(${COLOUR_ATTRIBUTES})$/i])`,
+          "CallExpression[callee.property.name='createElement'][arguments.0.type!='Literal']",
+          "CallExpression[callee.property.name='createElementNS'][arguments.1.type!='Literal']",
         ].map((selector) => ({ selector, message: STYLE_OUTSIDE_CSS })),
       ],
       // Angular components/directives with metadata-only bodies are intentionally empty classes.
@@ -198,7 +226,12 @@ module.exports = defineConfig([
           "BoundAttribute[keySpan.details=/^style\\./i]:not([keySpan.details='style.view-transition-name'])",
           `TextAttribute[name=/^(${COLOUR_ATTRIBUTES})$/i]:not([value=/^(none|currentcolor|)$/i])`,
           `BoundAttribute[keySpan.details=/^(attr\\.)?(${COLOUR_ATTRIBUTES})$/i]`,
-          // SVG animation elements set colours through their own attributes.
+          // Stylesheets and unsanitised HTML.
+          'TextAttribute[name=/^(rel|as)$/i][value=/^(.*\\s)?(stylesheet|style)(\\s.*)?$/i]',
+          'BoundAttribute[keySpan.details=/^(attr\\.)?(rel|as|srcdoc|outerhtml)$/i]',
+          'TextAttribute[name=/^srcdoc$/i]',
+          // SVG filters paint shadows; SVG animation elements set colours through their own attributes.
+          'Element[name=/(^|:)(filter|fe[a-z]+)$/i]',
           'Element[name=/(^|:)(animate|animatecolor|set)$/i]',
         ].map((selector) => ({ selector, message: STYLE_OUTSIDE_CSS })),
       ],

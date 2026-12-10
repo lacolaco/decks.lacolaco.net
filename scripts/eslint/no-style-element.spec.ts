@@ -12,9 +12,10 @@ const tester = new RuleTester({
 });
 
 tester.run('no-style-element', rule, {
-  valid: ['<p class="a">text</p>', '<!-- <style> --><p>text</p>', '<p>&lt;style&gt;</p>'],
+  valid: ['<p class="a">text</p>', '<p>&lt;style&gt;</p>'],
   invalid: [
     { code: '<style>.a { color: red; }</style>', errors: 1 },
+    { code: '<div title="<!--"></div><style>.a {}</style><div title="-->"></div>', errors: 1 },
     { code: '<p>text</p><STYLE media="all">.a {}</STYLE>', errors: 1 },
   ],
 });

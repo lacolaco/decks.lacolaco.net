@@ -209,8 +209,8 @@ tester.run('no-hardcoded-values', rule, {
     // Constant arithmetic beside relative units hides a token value.
     { code: '.a { padding: min(10px + 6px, 100%); }', errors: 1 },
     { code: '.a { padding: calc(10px + 6px + 0vw); width: calc(18px + 18px + 0%); }', errors: 2 },
-    { code: '.a { padding-block: clamp(1.25rem, 3vw, calc(18px + 18px)); }', errors: 1 },
-    { code: '.a { font-size: clamp(1.375rem, calc(10px + 7.6px) + 1.1vw, 2rem); }', errors: 1 },
+    { code: '.a { padding-block: clamp(1.25rem, 3vw, calc(18px + 18px)); }', errors: 2 },
+    { code: '.a { font-size: clamp(1.375rem, calc(10px + 7.6px) + 1.1vw, 2rem); }', errors: 2 },
     {
       code: '.a { height: calc(var(--header-height) + var(--page-padding) + 4rem + 0px); }',
       errors: 1,
@@ -218,5 +218,17 @@ tester.run('no-hardcoded-values', rule, {
     { code: '.a { margin: calc(var(--x) - -10px); }', errors: 1 },
     // Vendor colour keywords.
     { code: '.a { outline-color: -webkit-focus-ring-color; color: -webkit-link; }', errors: 2 },
+    // Groups, nested formulas, constants and zeros of relative units do not hide constant arithmetic.
+    { code: '.a { padding: calc((10px) + (6px) + 0vw); }', errors: 1 },
+    { code: '.a { padding: calc((10px + 1vw) + 6px); }', errors: 1 },
+    { code: '.a { padding: calc(10px + calc(6px + 1vw)); }', errors: 1 },
+    { code: '.a { padding: min((10px) + (6px), 100%); }', errors: 1 },
+    { code: '.a { width: calc(3 * (12px) + 1vw); }', errors: 1 },
+    { code: '.a { padding: calc(var(--x) - (-10px)); }', errors: 1 },
+    { code: '.a { padding: calc(max(10px, 0%) + 6px); }', errors: 1 },
+    { code: '.a { padding: calc(min(infinity * 1px, 10px) + 6px); }', errors: 1 },
+    // `max(a, min(b, c))` is `clamp(a, b, c)`.
+    { code: '.a { font-size: max(1.375rem, min(1.1rem + 1.1vw, 2rem)); }', errors: 1 },
+    { code: '.a { padding-block: max(1.25rem, min(3vw, 2.25rem)); }', errors: 1 },
   ],
 });

@@ -16,11 +16,8 @@ module.exports = {
     return {
       Program() {
         const { sourceCode } = context;
-        // Blank out comments, keeping offsets, so a commented-out element is not reported.
-        const text = sourceCode.text.replace(/<!--[\s\S]*?-->/g, (comment) =>
-          ' '.repeat(comment.length),
-        );
-        for (const match of text.matchAll(/<style[\s>/]/gi)) {
+        // Comments count too: telling a comment from an attribute value needs a full HTML parse.
+        for (const match of sourceCode.text.matchAll(/<style[\s>/]/gi)) {
           context.report({
             loc: sourceCode.getLocFromIndex(match.index),
             messageId: 'style',
