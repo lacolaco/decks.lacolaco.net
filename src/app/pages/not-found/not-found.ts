@@ -19,27 +19,7 @@ import { SiteHeader } from '../../shared/site-header';
       <deck-site-footer />
     </div>
   `,
-  styles: `
-    .main {
-      flex: 1;
-      padding-block: clamp(3rem, 12vh, 8rem);
-    }
-
-    .heading {
-      margin: 0 0 var(--space-md);
-      font-size: var(--font-size-title);
-      font-weight: var(--font-weight-strong);
-      line-height: 1.35;
-    }
-
-    .back {
-      margin: 0;
-    }
-
-    .back a:hover {
-      text-decoration-thickness: 2px;
-    }
-  `,
+  styleUrl: './not-found.css',
 })
 export class NotFound {
   constructor() {

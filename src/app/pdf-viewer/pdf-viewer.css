@@ -1,0 +1,107 @@
+.pdf-viewer {
+  display: flex;
+  flex-direction: column;
+}
+
+.pdf-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  /* Fixed whatever the deck's page shape, so the page does not jump between decks; a narrower slide gets side margins. */
+  aspect-ratio: 16 / 9;
+  max-height: calc(100dvh - var(--viewer-reserve));
+  background-color: var(--surface-subtle);
+  overflow: hidden;
+}
+
+.pdf-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.stage-zone {
+  position: absolute;
+  inset-block: 0;
+  width: 50%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stage-zone:disabled {
+  cursor: default;
+}
+
+.stage-zone-previous {
+  left: 0;
+}
+
+.stage-zone-next {
+  right: 0;
+}
+
+.pdf-status {
+  position: absolute;
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.pdf-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: 6px;
+  border-top: 1px solid var(--border);
+  background-color: var(--bg);
+}
+
+.nav-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.nav-button {
+  min-height: 40px;
+  min-width: 44px;
+  padding: 0;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    transform var(--transition-press);
+}
+
+/* Drawn inside the button: the viewer frame clips whatever falls outside it. */
+.nav-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.nav-icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex-shrink: 0;
+}
+
+.page-indicator {
+  min-width: 5.5rem;
+  padding-inline: var(--space-sm);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-button {
+    transition: none;
+  }
+}

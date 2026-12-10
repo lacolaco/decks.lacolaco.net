@@ -86,6 +86,7 @@
             "lintFilePatterns": [
               "src/**/*.ts",
               "src/**/*.html",
+              "src/**/*.css",
               "worker/**/*.ts",
               "scripts/**/*.{ts,mts,mjs}",
               ".claude/**/*.mjs"

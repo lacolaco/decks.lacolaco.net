@@ -83,8 +83,13 @@
 
 .textarea {
   min-height: 7rem;
-  resize: vertical;
   line-height: 1.6;
+}
+
+@supports (resize: vertical) {
+  .textarea {
+    resize: vertical;
+  }
 }
 
 .textarea:focus-visible {
@@ -112,11 +117,16 @@
 }
 
 .choice {
-  accent-color: var(--text);
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
   min-height: 32px;
+}
+
+@supports (accent-color: auto) {
+  .choice {
+    accent-color: var(--text);
+  }
 }
 
 .input.file {

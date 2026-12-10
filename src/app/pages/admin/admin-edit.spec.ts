@@ -204,8 +204,8 @@ describe('AdminEdit', () => {
     for (const [id, errorId] of [
       ['title', 'title-error'],
       ['published-date', 'published-date-error'],
-      ['link-title-0', 'link-title-error-0'],
-      ['link-url-0', 'link-url-error-0'],
+      ['link-title-0', 'link-title-0-error'],
+      ['link-url-0', 'link-url-0-error'],
     ] as const) {
       const error = element.querySelector(`#${errorId}`);
       expect(error?.textContent.trim().length).toBeGreaterThan(0);
@@ -229,7 +229,7 @@ describe('AdminEdit', () => {
     await fixture.whenStable();
     await submit(fixture);
 
-    expect(element.querySelector('#link-url-error-0')?.textContent.trim()).toBe(
+    expect(element.querySelector('#link-url-0-error')?.textContent.trim()).toBe(
       'Use an https:// URL.',
     );
     expect(element.querySelector('[role=alert]')?.textContent.trim()).toBe(
