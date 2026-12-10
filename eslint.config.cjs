@@ -62,6 +62,17 @@ module.exports = defineConfig([
       '@angular-eslint/computed-must-return': 'error',
       '@angular-eslint/no-global-document': 'error',
       '@angular-eslint/prefer-inject': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "Decorator[expression.callee.name='NgModule']",
+          message: 'Use standalone components, directives and pipes instead of an NgModule.',
+        },
+        {
+          selector: "Property[key.name='styleUrl'] > Literal[value=/^(?!\\.\\.?\\/)/]",
+          message: 'Use a path relative to the component file, starting with `./` or `../`.',
+        },
+      ],
       // Angular components/directives with metadata-only bodies are intentionally empty classes.
       '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
     },
