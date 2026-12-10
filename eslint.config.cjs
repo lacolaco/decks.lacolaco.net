@@ -35,7 +35,20 @@ const STYLE_APIS = [
   'insertRule',
   'replaceSync',
   'animate',
+  'Animation',
+  'KeyframeEffect',
+  'DOMParser',
+  'parseFromString',
+  'XSLTProcessor',
+  'write',
+  'writeln',
+  'execCommand',
+  'styleMap',
+  'setHTML',
+  'parseHTML',
 ].join('|');
+/** Elements that paint or animate without a stylesheet: SVG filters and SMIL animations. */
+const PAINT_ELEMENTS = '(^|:)(filter|fe[a-z]+|animate[a-z]*|set)$';
 
 module.exports = defineConfig([
   {
@@ -128,7 +141,9 @@ module.exports = defineConfig([
           "Decorator Property:matches([key.name='template'], [key.value='template']) > TemplateLiteral[expressions.length>0]",
           // Component and Directive under their own names, so the selectors above find every decorator.
           'ImportDeclaration[source.value=/^@angular\\//] > ImportNamespaceSpecifier',
-          'ImportSpecifier[imported.name=/^(Component|Directive)$/][local.name!=/^(Component|Directive)$/]',
+          "ImportSpecifier[imported.name='Component'][local.name!='Component']",
+          "ImportSpecifier[imported.name='Directive'][local.name!='Directive']",
+          'ExportSpecifier[local.name=/^(Component|Directive)$/]',
           'VariableDeclarator[init.name=/^(Component|Directive)$/]',
           // Styles set from script: only `<element>.style.aspectRatio`, a slide's own shape, which no token holds.
           "Identifier[name='style']:not(MemberExpression[property.name='aspectRatio'] > MemberExpression.object > Identifier.property)",
@@ -136,8 +151,8 @@ module.exports = defineConfig([
           `Identifier[name=/^(${STYLE_APIS})$/], Literal[value=/^(${STYLE_APIS})$/]`,
           `CallExpression[callee.property.name='setAttribute']:matches([arguments.0.type!='Literal'], [arguments.0.value=/^(${COLOUR_ATTRIBUTES})$/i])`,
           `CallExpression[callee.property.name='setAttributeNS']:matches([arguments.1.type!='Literal'], [arguments.1.value=/^(${COLOUR_ATTRIBUTES})$/i])`,
-          "CallExpression[callee.property.name='createElement'][arguments.0.type!='Literal']",
-          "CallExpression[callee.property.name='createElementNS'][arguments.1.type!='Literal']",
+          `CallExpression[callee.property.name='createElement']:matches([arguments.0.type!='Literal'], [arguments.0.value=/${PAINT_ELEMENTS}/i])`,
+          `CallExpression[callee.property.name='createElementNS']:matches([arguments.1.type!='Literal'], [arguments.1.value=/${PAINT_ELEMENTS}/i])`,
         ].map((selector) => ({ selector, message: STYLE_OUTSIDE_CSS })),
       ],
       // Angular components/directives with metadata-only bodies are intentionally empty classes.
@@ -231,8 +246,7 @@ module.exports = defineConfig([
           'BoundAttribute[keySpan.details=/^(attr\\.)?(rel|as|srcdoc|outerhtml)$/i]',
           'TextAttribute[name=/^srcdoc$/i]',
           // SVG filters paint shadows; SVG animation elements set colours through their own attributes.
-          'Element[name=/(^|:)(filter|fe[a-z]+)$/i]',
-          'Element[name=/(^|:)(animate|animatecolor|set)$/i]',
+          `Element[name=/${PAINT_ELEMENTS}/i]`,
         ].map((selector) => ({ selector, message: STYLE_OUTSIDE_CSS })),
       ],
       'decks/no-style-element': 'error',

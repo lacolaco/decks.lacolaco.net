@@ -213,7 +213,7 @@ tester.run('no-hardcoded-values', rule, {
     { code: '.a { font-size: clamp(1.375rem, calc(10px + 7.6px) + 1.1vw, 2rem); }', errors: 2 },
     {
       code: '.a { height: calc(var(--header-height) + var(--page-padding) + 4rem + 0px); }',
-      errors: 1,
+      errors: 2,
     },
     { code: '.a { margin: calc(var(--x) - -10px); }', errors: 1 },
     // Vendor colour keywords.
@@ -227,6 +227,28 @@ tester.run('no-hardcoded-values', rule, {
     { code: '.a { padding: calc(var(--x) - (-10px)); }', errors: 1 },
     { code: '.a { padding: calc(max(10px, 0%) + 6px); }', errors: 1 },
     { code: '.a { padding: calc(min(infinity * 1px, 10px) + 6px); }', errors: 1 },
+    // A formula whose value reads no variable, however it is spelled.
+    { code: '.a { padding: calc(min(infinity, 16) * 1px); }', errors: 1 },
+    { code: '.a { padding: calc(max(-infinity, 16) * 1px); }', errors: 1 },
+    { code: '.a { padding: calc(10px + sign(infinity) * 6px); }', errors: 1 },
+    { code: '.a { padding: calc(10px + 1 * (6px + 1vw) - 1vw); }', errors: 1 },
+    { code: '.a { padding: calc(10px + (6px + 1vw) / 1 - 1vw); }', errors: 1 },
+    { code: '.a { padding: calc(48px / 3px * 1px); }', errors: 1 },
+    { code: '.a { font-weight: calc(1200px / 2px); }', errors: 1 },
+    { code: '.a { padding: calc(10px + clamp(6px, 1vw, 6px)); }', errors: 1 },
+    { code: '.a { padding: calc(10px + max(6px, min(6px, var(--x)))); }', errors: 1 },
+    { code: '.a { padding: calc(10px + sign(hypot(1vw, 1px)) * 6px); }', errors: 1 },
+    { code: '.a { padding: calc(10px + 0 * (1px / (1vw + 1px)) + 6px * 1); }', errors: 1 },
+    { code: '.a { font-weight: calc(var(--x) * 0 + 600); }', errors: 1 },
+    // A fixed part equal to a token, or two literals with a unit in one product.
+    { code: '.a { padding: calc(var(--x) + 10px + 1 * (6px + 1vw) - 1vw); }', errors: 1 },
+    { code: '.a { padding: calc(var(--n) * 32px / 2px * 1px); }', errors: 2 },
+    // Composite formulas behind `1 * (...)`.
+    { code: '.a { font-size: clamp(1.375rem, 1 * (1.1rem + 1.1vw), 2rem); }', errors: 1 },
+    {
+      code: '.a { height: calc(var(--header-height) + 1 * (var(--page-padding) + 4rem)); }',
+      errors: 1,
+    },
     // `max(a, min(b, c))` is `clamp(a, b, c)`.
     { code: '.a { font-size: max(1.375rem, min(1.1rem + 1.1vw, 2rem)); }', errors: 1 },
     { code: '.a { padding-block: max(1.25rem, min(3vw, 2.25rem)); }', errors: 1 },
