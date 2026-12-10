@@ -32,6 +32,7 @@ tester.run('no-hardcoded-values', rule, {
     // Ratios on a `var()` are not constant arithmetic; `aspect-ratio` is not a formula.
     '.a { width: calc((100dvh - var(--viewer-reserve)) * 16 / 9); aspect-ratio: 16 / 9; }',
     '.a { --w: 44%; --o: calc(var(--control-size) / 2); right: calc(-1 * var(--o)); }',
+    "@import '@fontsource/inter/700.css'; .a { background-image: url('/x.png'); }",
     '@property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }',
     // The token definitions themselves.
     { code: ':root { --x: #fff; --y: 1rem; }', filename: TOKEN_FILE },
@@ -267,6 +268,13 @@ tester.run('no-hardcoded-values', rule, {
     // `min(c, max(a, x))` is `clamp(a, x, c)`.
     { code: '.a { font-size: min(2rem, max(1.375rem, 1.1rem + 1.1vw)); }', errors: 1 },
     { code: '.a { padding-block: min(2.25rem, max(1.25rem, 3vw)); }', errors: 1 },
+    // Inline stylesheets and images.
+    { code: '@import url("data:text/css,.a{color:red}");', errors: [{ messageId: 'inline' }] },
+    { code: "@import url('./x.css');", errors: [{ messageId: 'inline' }] },
+    {
+      code: '.a { background-image: url("data:image/svg+xml,<svg/>"); }',
+      errors: [{ messageId: 'inline' }],
+    },
     // `max(a, min(b, c))` is `clamp(a, b, c)`.
     { code: '.a { font-size: max(1.375rem, min(1.1rem + 1.1vw, 2rem)); }', errors: 1 },
     { code: '.a { padding-block: max(1.25rem, min(3vw, 2.25rem)); }', errors: 1 },

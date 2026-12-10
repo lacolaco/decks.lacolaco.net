@@ -47,6 +47,15 @@ const STYLE_APIS = [
   'styleMap',
   'setHTML',
   'parseHTML',
+  'registerProperty',
+  'addRule',
+  // Canvas paint: colours and shadows drawn from script.
+  'fillStyle',
+  'strokeStyle',
+  'shadowColor',
+  'shadowBlur',
+  'shadowOffsetX',
+  'shadowOffsetY',
 ].join('|');
 /** DOM methods whose arguments the selectors check. */
 const DOM_METHODS = '(setAttribute|setAttributeNS|createElement|createElementNS)';
@@ -163,6 +172,8 @@ module.exports = defineConfig([
           "Identifier[name='style']:not(MemberExpression[property.name='aspectRatio'] > MemberExpression.object > Identifier.property)",
           ':matches(Literal[value=/^style$|stylesheet/i], TemplateElement[value.raw=/^style$|stylesheet/i])',
           `Identifier[name=/^(${STYLE_APIS})$/], Literal[value=/^(${STYLE_APIS})$/i]`,
+          // A canvas filter draws shadows; `filter` is otherwise an array method, so only an assignment counts.
+          "AssignmentExpression > MemberExpression.left[property.name='filter']",
           // DOM methods checked by their arguments below are called directly, never through `.call()` or a copy.
           `MemberExpression[property.name=/^${DOM_METHODS}$/]:not(CallExpression > MemberExpression.callee), Literal[value=/^${DOM_METHODS}$/]`,
           `CallExpression[callee.property.name='setAttribute']:matches([arguments.0.type!='Literal'], [arguments.0.value=/^(${COLOUR_ATTRIBUTES})$/i])`,

@@ -705,6 +705,8 @@ module.exports = {
         '`{{ name }}` is a design token; define tokens only in `:root` of `src/styles.css`.',
       grammar:
         'Write formulas with `calc()`, `min()`, `max()` and `clamp()`, adding terms and scaling them by plain numbers, so the design-token checks can read them: `{{ value }}`.',
+      inline:
+        'Reference a file instead of a `data:` URL or an imported URL, so the design-token lint reads every style.',
       literal:
         'Write `{{ value }}` in the property that uses it, or add a design token to `:root` of `src/styles.css`.',
     },
@@ -972,6 +974,10 @@ module.exports = {
             if (tree) check(tree, property, at);
             return;
           }
+          case 'Url':
+            // An inline image or stylesheet carries colours the lint cannot read.
+            if (/^\s*data:/i.test(node.value)) context.report({ loc: at, messageId: 'inline' });
+            return;
           case 'Hash':
             context.report({ loc: at, messageId: 'colour', data: { value: `#${node.value}` } });
             return;
@@ -1035,6 +1041,14 @@ module.exports = {
             ? sourceCode.getText(node.prelude).trim()
             : null;
         registered.push(name);
+        // A stylesheet is imported from a package by name; a URL could inline one the lint never reads.
+        if (
+          node.name.toLowerCase() === 'import' &&
+          node.prelude &&
+          /url\(|data:/i.test(sourceCode.getText(node.prelude))
+        ) {
+          context.report({ loc: node.loc, messageId: 'inline' });
+        }
         if (name !== null && tokenNames.has(name)) {
           context.report({ loc: node.loc, messageId: 'redefine', data: { name } });
         }
