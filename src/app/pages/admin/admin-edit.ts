@@ -18,6 +18,7 @@ import {
   linkUrlError,
   publishedAtOfDate,
   publishedDateError,
+  recordingUrlError,
   slugError,
   titleError,
   type DeckEditField,
@@ -35,6 +36,7 @@ interface EditFormModel {
   publishedDate: string;
   description: string;
   links: DeckLink[];
+  recording: string;
 }
 
 @Component({
@@ -146,6 +148,27 @@ interface EditFormModel {
                 }
               </div>
 
+              @let recordingMessage = errorOf(form.recording);
+              <div class="field">
+                <label class="label" for="recording">Recording</label>
+                <input
+                  id="recording"
+                  class="input"
+                  type="url"
+                  [formField]="form.recording"
+                  [attr.aria-invalid]="recordingMessage ? 'true' : null"
+                  [attr.aria-describedby]="
+                    recordingMessage ? 'recording-hint recording-error' : 'recording-hint'
+                  "
+                />
+                <p class="hint" id="recording-hint">
+                  The event's official recording on YouTube. Leave empty when there is none.
+                </p>
+                @if (recordingMessage) {
+                  <p class="error" id="recording-error">{{ recordingMessage }}</p>
+                }
+              </div>
+
               <fieldset class="field">
                 <legend class="label">Related links</legend>
                 @if (form.links.length > 0) {
@@ -249,6 +272,7 @@ export class AdminEdit {
     validate(path.title, ({ value }) => invalid(titleError(value())));
     validate(path.slug, ({ value }) => invalid(slugError(value())));
     validate(path.publishedDate, ({ value }) => invalid(publishedDateError(value())));
+    validate(path.recording, ({ value }) => invalid(recordingUrlError(value())));
     applyEach(path.links, (linkPath) => {
       validate(linkPath.title, ({ value }) => invalid(linkTitleError(value())));
       validate(linkPath.url, ({ value }) => invalid(linkUrlError(value())));
@@ -287,7 +311,14 @@ export class AdminEdit {
 
   private modelOf(deck: Deck | undefined): EditFormModel {
     if (!deck) {
-      return { title: '', slug: '', publishedDate: '', description: '', links: [] };
+      return {
+        title: '',
+        slug: '',
+        publishedDate: '',
+        description: '',
+        links: [],
+        recording: '',
+      };
     }
     return {
       title: deck.title,
@@ -295,6 +326,7 @@ export class AdminEdit {
       publishedDate: formatDeckDate(deck.publishedAt),
       description: deck.description ?? '',
       links: (deck.links ?? []).map((link) => ({ ...link })),
+      recording: deck.recording ?? '',
     };
   }
 
@@ -314,6 +346,7 @@ export class AdminEdit {
         title: link.title.trim(),
         url: link.url.trim(),
       })),
+      recording: raw.recording.trim(),
     };
     let result;
     try {
@@ -332,6 +365,7 @@ export class AdminEdit {
         source: current.source,
         ...(fields.description.length > 0 ? { description: fields.description } : {}),
         ...(fields.links.length > 0 ? { links: [...fields.links] } : {}),
+        ...(fields.recording.length > 0 ? { recording: fields.recording } : {}),
       };
       this.adminDecks.replace(updated);
       this.form().reset(this.modelOf(updated));
@@ -358,6 +392,8 @@ export class AdminEdit {
         return this.form.publishedDate;
       case 'description':
         return this.form.description;
+      case 'recording':
+        return this.form.recording;
       default: {
         const match = /^links\.(\d+)\.(title|url)$/.exec(field);
         if (!match) {
@@ -383,6 +419,7 @@ export class AdminEdit {
       this.form.slug,
       this.form.publishedDate,
       this.form.description,
+      this.form.recording,
       ...linkFields,
     ].find((field) => field().touched() && field().invalid());
     first?.().focusBoundControl();

@@ -130,6 +130,7 @@ describe('DeckDetail', () => {
         { title: 'Repository', url: 'https://example.com/repo' },
         { title: 'Blog "post" & more', url: 'https://example.com/post?a=1&b=2' },
       ],
+      recording: 'https://www.youtube.com/watch?v=abc&t=20',
     };
     const plain: Deck = { ...base, id: '01M28FQ3C071G50PVT7FV1RPBF', slug: 'fixture-plain' };
     const linked: Deck = {
@@ -182,8 +183,23 @@ describe('DeckDetail', () => {
       ]);
     });
 
-    it('shows no description, section or heading for a deck without the fields', async () => {
+    it('links the recording on YouTube from the title row, before the share button', async () => {
+      const element = await render(described);
+      const link = element.querySelector<HTMLAnchorElement>(
+        '.deck-header a[aria-label="Watch the recording on YouTube"]',
+      );
+      expect(link?.getAttribute('href')).toBe('https://www.youtube.com/watch?v=abc&t=20');
+      const share = element.querySelector('.deck-header deck-share-button');
+      expect(
+        share && link ? link.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING : 0,
+      ).toBeTruthy();
+      const links = Array.from(element.querySelectorAll('section.deck-links a'));
+      expect(links.map((a) => a.getAttribute('href'))).not.toContain(link?.getAttribute('href'));
+    });
+
+    it('shows no description, section, heading or recording link for a deck without the fields', async () => {
       const element = await render(plain);
+      expect(element.querySelector('.deck-header a')).toBeNull();
       expect(element.querySelector('.deck-description')).toBeNull();
       expect(element.querySelector('section.deck-links')).toBeNull();
       expect(element.querySelectorAll('h2')).toHaveLength(0);

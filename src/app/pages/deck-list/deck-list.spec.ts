@@ -44,6 +44,20 @@ describe('DeckList', () => {
     expect(lastImg?.getAttribute('src')).toBe(getDeckThumbnailPath(last));
   });
 
+  it('marks only the cards of decks with a recording', async () => {
+    const fixture = TestBed.createComponent(DeckList);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const marked = Array.from(element.querySelectorAll('a.deck-card'))
+      .filter((card) => card.querySelector('svg[role="img"][aria-label="Recording on YouTube"]'))
+      .map((card) => card.querySelector('h2')?.textContent.trim());
+    expect(marked).toEqual(
+      FIXTURE_DECKS.filter((deck) => deck.recording !== undefined).map((deck) => deck.title),
+    );
+    expect(marked).toHaveLength(1);
+  });
+
   /** Opens the header's search field the way a visitor does and returns its input. */
   async function openSearch(fixture: { whenStable: () => Promise<unknown> }, element: HTMLElement) {
     element.querySelector<HTMLButtonElement>('header button[aria-label="Search decks"]')?.click();

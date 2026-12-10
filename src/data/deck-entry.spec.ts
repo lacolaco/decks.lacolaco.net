@@ -12,6 +12,7 @@ import {
   parseGoogleSlidesUrl,
   pdfFileName,
   pdfSizeError,
+  recordingUrlError,
   publishedAtOfDate,
   validateEditFields,
   validateEntryFields,
@@ -163,6 +164,7 @@ describe('admin paths and edit validation', () => {
         publishedDate: '2026-09-12',
         description: '',
         links: [],
+        recording: '',
       }),
     ).toEqual([]);
 
@@ -172,6 +174,7 @@ describe('admin paths and edit validation', () => {
       publishedDate: '2026-02-30',
       description: '',
       links: [{ title: ' ', url: 'http://example.com/' }],
+      recording: 'https://example.com/video',
     });
     expect(errors.map((e) => e.field)).toEqual([
       'title',
@@ -179,6 +182,16 @@ describe('admin paths and edit validation', () => {
       'publishedDate',
       'links.0.title',
       'links.0.url',
+      'recording',
     ]);
+  });
+
+  it('accepts only https YouTube URLs as a recording, and an empty one as none', () => {
+    expect(recordingUrlError('')).toBeUndefined();
+    expect(recordingUrlError('https://www.youtube.com/watch?v=abc&t=20')).toBeUndefined();
+    expect(recordingUrlError('https://youtu.be/abc')).toBeUndefined();
+    expect(recordingUrlError('http://www.youtube.com/watch?v=abc')).toBeDefined();
+    expect(recordingUrlError('https://youtube.com.example/watch?v=abc')).toBeDefined();
+    expect(recordingUrlError('not a url')).toBeDefined();
   });
 });

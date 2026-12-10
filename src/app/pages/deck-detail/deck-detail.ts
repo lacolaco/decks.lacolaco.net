@@ -13,6 +13,7 @@ import { PdfViewer } from '../../pdf-viewer';
 import { SiteEvents } from '../../shared/site-events';
 import { DeckDescription } from './deck-description';
 import { ShareButton } from './share-button';
+import { YOUTUBE_ICON_PATH } from '../../shared/youtube-icon';
 
 @Component({
   selector: 'deck-detail',
@@ -42,8 +43,24 @@ import { ShareButton } from './share-button';
                   />
                 }
               </div>
-              <header class="deck-header">
+              <header class="deck-header" [class.has-recording]="current.recording !== undefined">
                 <h1 class="deck-title">{{ current.title }}</h1>
+                @if (current.recording; as recording) {
+                  <a
+                    class="control recording-link"
+                    [href]="recording"
+                    aria-label="Watch the recording on YouTube"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      class="recording-icon"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                    >
+                      <path [attr.d]="youtubeIconPath" />
+                    </svg>
+                  </a>
+                }
                 <deck-share-button class="share-edge" [title]="current.title" />
                 <time class="deck-date" [attr.datetime]="publishedDate()">
                   {{ publishedDate() }}
@@ -114,6 +131,12 @@ import { ShareButton } from './share-button';
     }
 
     .deck-header {
+      /* How far the share button's box reaches past the viewer's right edge: the button's padding and the icon's own
+         blank margin (3 of its 24 units), which puts the drawn stroke on that edge. */
+      --share-overhang: calc(
+        (var(--control-size) - var(--icon-size)) / 2 + var(--icon-size) * 3 / 24
+      );
+      --action-top: calc((1.35 * var(--font-size-title) - var(--control-size)) / 2);
       position: relative;
       display: flex;
       flex-direction: column;
@@ -121,16 +144,28 @@ import { ShareButton } from './share-button';
       margin-top: var(--space-xl);
     }
 
-    /* Out of the flow, so showing the button after hydration moves nothing. Its box reaches past the viewer's right
-       edge by the button's padding and the icon's own blank margin (3 of its 24 units), which puts the drawn stroke
-       on that edge; the title stops short of the box. The share menu reads the overhang to keep its edge on the viewer's. */
+    /* Out of the flow, so showing the button after hydration moves nothing; the title stops short of the box.
+       The share menu reads the overhang to keep its edge on the viewer's. */
     .share-edge {
-      --share-overhang: calc(
-        (var(--control-size) - var(--icon-size)) / 2 + var(--icon-size) * 3 / 24
-      );
       position: absolute;
-      top: calc((1.35 * var(--font-size-title) - var(--control-size)) / 2);
+      top: var(--action-top);
       right: calc(-1 * var(--share-overhang));
+    }
+
+    /* Left of the share button's box, at a place fixed before hydration shows that button. */
+    .recording-link {
+      position: absolute;
+      top: var(--action-top);
+      right: calc(var(--control-size) - var(--share-overhang));
+      display: grid;
+      place-items: center;
+      width: var(--control-size);
+      height: var(--control-size);
+    }
+
+    .recording-icon {
+      width: var(--icon-size);
+      height: var(--icon-size);
     }
 
     .deck-title {
@@ -144,6 +179,10 @@ import { ShareButton } from './share-button';
       text-wrap: balance;
       /* Breaks a Japanese title between phrases, never inside a word. */
       word-break: auto-phrase;
+    }
+
+    .has-recording .deck-title {
+      max-width: min(46rem, calc(100% - 2 * var(--control-size)));
     }
 
     .deck-date {
@@ -201,6 +240,7 @@ export class DeckDetail {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly decks = inject(DECKS);
   protected readonly siteEvents = inject(SiteEvents);
+  protected readonly youtubeIconPath = YOUTUBE_ICON_PATH;
 
   readonly deckSlugId = input.required<string>();
 

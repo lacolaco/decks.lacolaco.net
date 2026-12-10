@@ -9,6 +9,7 @@ const ROW: DeckRow = {
   source: '{"kind":"google-slides","presentationId":"abc","resourceKey":"key"}',
   description: null,
   links: null,
+  recording_url: null,
 };
 
 describe('parseDeckRows', () => {
@@ -21,6 +22,7 @@ describe('parseDeckRows', () => {
         source: '{"kind":"pdf","file":"a.pdf"}',
         description: 'About',
         links: '[{"title":"Repo","url":"https://example.com/repo"}]',
+        recording_url: 'https://www.youtube.com/watch?v=abc&t=20',
       },
     ]);
     expect(plain).toEqual({
@@ -33,6 +35,7 @@ describe('parseDeckRows', () => {
     expect(full.source).toEqual({ kind: 'pdf', file: 'a.pdf' });
     expect(full.description).toBe('About');
     expect(full.links).toEqual([{ title: 'Repo', url: 'https://example.com/repo' }]);
+    expect(full.recording).toBe('https://www.youtube.com/watch?v=abc&t=20');
   });
 
   it('leaves out a row that is not a valid deck and keeps the rest', () => {
@@ -40,10 +43,11 @@ describe('parseDeckRows', () => {
     const decks = parseDeckRows([
       { ...ROW, id: '01KX68NTC07EQG44EFK08YBBGY', slug: 'Not A Slug' },
       { ...ROW, id: '01KX68NTC07EQG44EFK08YBBGZ', source: '{' },
+      { ...ROW, id: '01KX68NTC07EQG44EFK08YBBH0', recording_url: 'https://example.com/v' },
       ROW,
     ]);
     expect(decks.map((deck) => deck.id)).toEqual([ROW.id]);
-    expect(errors).toHaveBeenCalledTimes(2);
+    expect(errors).toHaveBeenCalledTimes(3);
     errors.mockRestore();
   });
 });

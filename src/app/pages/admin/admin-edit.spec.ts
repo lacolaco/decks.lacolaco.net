@@ -98,6 +98,7 @@ describe('AdminEdit', () => {
     type(element, 'description', ' Updated description ');
     type(element, 'link-title-0', ' Repo ');
     type(element, 'link-url-0', ' https://example.com/repo ');
+    type(element, 'recording', ' https://youtu.be/abc?t=20 ');
     await fixture.whenStable();
     await submit(fixture);
 
@@ -113,6 +114,7 @@ describe('AdminEdit', () => {
             { title: 'Repo', url: 'https://example.com/repo' },
             { title: 'Notes', url: 'https://lacolaco.net/notes' },
           ],
+          recording: 'https://youtu.be/abc?t=20',
         },
       },
     ]);
@@ -126,6 +128,7 @@ describe('AdminEdit', () => {
       slug: 'renamed-deck',
       publishedAt: '2026-10-01T00:00:00+09:00',
       description: 'Updated description',
+      recording: 'https://youtu.be/abc?t=20',
     });
   });
 
@@ -181,6 +184,7 @@ describe('AdminEdit', () => {
           publishedDate: formatDeckDate(plainDeck.publishedAt),
           description: '',
           links: [{ title: 'Second', url: 'https://example.com/2' }],
+          recording: '',
         },
       },
     ]);

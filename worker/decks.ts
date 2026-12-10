@@ -1,6 +1,6 @@
 import { validateDecks, type Deck, type DeckLink, type DeckSource } from '../src/data/deck';
 
-/** A row of the `decks` table (migrations/0001_create_decks.sql). */
+/** A row of the `decks` table (migrations/0001_create_decks.sql, 0003_add_recording_url.sql). */
 export interface DeckRow {
   id: string;
   slug: string;
@@ -9,10 +9,11 @@ export interface DeckRow {
   source: string;
   description: string | null;
   links: string | null;
+  recording_url: string | null;
 }
 
 const SELECT_DECKS =
-  'SELECT id, slug, title, published_at, source, description, links FROM decks ORDER BY published_at DESC';
+  'SELECT id, slug, title, published_at, source, description, links, recording_url FROM decks ORDER BY published_at DESC';
 
 function parseDeckRow(row: DeckRow): Deck {
   return {
@@ -23,6 +24,7 @@ function parseDeckRow(row: DeckRow): Deck {
     source: JSON.parse(row.source) as DeckSource,
     ...(row.description === null ? {} : { description: row.description }),
     ...(row.links === null ? {} : { links: JSON.parse(row.links) as DeckLink[] }),
+    ...(row.recording_url === null ? {} : { recording: row.recording_url }),
   };
 }
 

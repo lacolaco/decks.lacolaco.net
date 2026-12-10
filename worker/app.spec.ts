@@ -21,6 +21,7 @@ const ROWS: DeckRow[] = [
     source: JSON.stringify(FIXTURE_DECKS[0].source),
     description: null,
     links: null,
+    recording_url: null,
   },
 ];
 

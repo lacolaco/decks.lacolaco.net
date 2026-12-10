@@ -319,7 +319,7 @@ export async function registerDeck(
   return purgeAndRespond(saved, 201, deps.purgeCache);
 }
 
-/** Updates a deck's editable metadata (`title`, `slug`, `publishedDate`, `description`, `links`) from a JSON PUT request. */
+/** Updates a deck's editable metadata (`title`, `slug`, `publishedDate`, `description`, `links`, `recording`) from a JSON PUT request. */
 export async function updateDeck(
   request: Request,
   env: Pick<AdminEnv, 'DB'>,
@@ -363,6 +363,7 @@ export async function updateDeck(
     publishedDate?: unknown;
     description?: unknown;
     links?: unknown;
+    recording?: unknown;
   };
 
   const decks = await loadDecks(env.DB);
@@ -380,6 +381,9 @@ export async function updateDeck(
   }
   if (raw.links !== undefined && raw.links !== null && !Array.isArray(raw.links)) {
     return failure([{ field: 'links', message: 'Links must be a list.' }], 400);
+  }
+  if (raw.recording !== undefined && raw.recording !== null && typeof raw.recording !== 'string') {
+    return failure([{ field: 'recording', message: 'Recording must be a URL.' }], 400);
   }
   const rawLinks: unknown[] = Array.isArray(raw.links) ? raw.links : [];
   const links: DeckLink[] = [];
@@ -408,6 +412,7 @@ export async function updateDeck(
     publishedDate: typeof raw.publishedDate === 'string' ? raw.publishedDate : '',
     description: typeof raw.description === 'string' ? raw.description.trim() : '',
     links,
+    recording: typeof raw.recording === 'string' ? raw.recording.trim() : '',
   };
   const errors = validateEditFields(fields);
   if (errors.length > 0) {
@@ -426,6 +431,7 @@ export async function updateDeck(
     source: existing.source,
     ...(fields.description.length > 0 ? { description: fields.description } : {}),
     ...(fields.links.length > 0 ? { links: [...fields.links] } : {}),
+    ...(fields.recording.length > 0 ? { recording: fields.recording } : {}),
   };
   const invalid = validateDecks(decks.map((entry) => (entry.id === id ? updated : entry)));
   if (invalid.length > 0) {
@@ -434,7 +440,7 @@ export async function updateDeck(
 
   try {
     await env.DB.prepare(
-      'UPDATE decks SET slug = ?, title = ?, published_at = ?, description = ?, links = ? WHERE id = ?',
+      'UPDATE decks SET slug = ?, title = ?, published_at = ?, description = ?, links = ?, recording_url = ? WHERE id = ?',
     )
       .bind(
         updated.slug,
@@ -442,6 +448,7 @@ export async function updateDeck(
         updated.publishedAt,
         updated.description ?? null,
         updated.links ? JSON.stringify(updated.links) : null,
+        updated.recording ?? null,
         updated.id,
       )
       .run();

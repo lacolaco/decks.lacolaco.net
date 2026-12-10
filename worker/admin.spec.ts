@@ -19,6 +19,7 @@ const ROWS: DeckRow[] = [
     source: JSON.stringify(EXISTING.source),
     description: null,
     links: null,
+    recording_url: null,
   },
 ];
 
@@ -493,6 +494,7 @@ describe('updateDeck', () => {
     publishedDate: '2026-10-01',
     description: ' Line one\nLine two ',
     links: [{ title: ' Repository ', url: ' https://github.com/lacolaco ' }],
+    recording: ' https://www.youtube.com/watch?v=abc&t=20 ',
     ...overrides,
   });
 
@@ -636,13 +638,14 @@ describe('updateDeck', () => {
     });
     expect(updates).toEqual([
       {
-        sql: 'UPDATE decks SET slug = ?, title = ?, published_at = ?, description = ?, links = ? WHERE id = ?',
+        sql: 'UPDATE decks SET slug = ?, title = ?, published_at = ?, description = ?, links = ?, recording_url = ? WHERE id = ?',
         values: [
           'renamed-deck',
           'Updated title',
           '2026-10-01T00:00:00+09:00',
           'Line one\nLine two',
           JSON.stringify([{ title: 'Repository', url: 'https://github.com/lacolaco' }]),
+          'https://www.youtube.com/watch?v=abc&t=20',
           EXISTING.id,
         ],
       },
@@ -650,11 +653,11 @@ describe('updateDeck', () => {
     expect(purgeCache.mock.calls).toEqual([[['decks']]]);
   });
 
-  it('stores NULL when description and links are empty', async () => {
+  it('stores NULL when description, links and recording are empty', async () => {
     const { env, updates } = createEnv();
     const purgeCache = purger();
     const response = await updateDeck(
-      put(JSON.stringify(validPayload({ description: '  \n ', links: [] }))),
+      put(JSON.stringify(validPayload({ description: '  \n ', links: [], recording: ' ' }))),
       env,
       ORIGIN,
       EXISTING.id,
@@ -667,8 +670,23 @@ describe('updateDeck', () => {
       '2026-10-01T00:00:00+09:00',
       null,
       null,
+      null,
       EXISTING.id,
     ]);
+  });
+
+  it('refuses a recording that is not a YouTube URL and updates nothing', async () => {
+    const { env, updates } = createEnv();
+    const response = await updateDeck(
+      put(JSON.stringify(validPayload({ recording: 'https://vimeo.com/1' }))),
+      env,
+      ORIGIN,
+      EXISTING.id,
+      { purgeCache: purger() },
+    );
+    expect(response.status).toBe(400);
+    expect((await errorsOf(response)).map((error) => error.field)).toEqual(['recording']);
+    expect(updates).toEqual([]);
   });
 
   it('reports cachePurged false when the purge fails after saving', async () => {

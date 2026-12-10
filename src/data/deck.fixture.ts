@@ -1,6 +1,6 @@
 import type { Deck } from './deck';
 
-/** Decks the specs run against, one of each source kind and one with a Google Slides resource key. */
+/** Decks the specs run against, one of each source kind, one with a Google Slides resource key and one with a recording. */
 export const FIXTURE_DECKS: readonly Deck[] = [
   {
     id: '01M28FQ3C0TXES7SP9MH6W7EY1',
@@ -21,6 +21,7 @@ export const FIXTURE_DECKS: readonly Deck[] = [
       kind: 'google-slides',
       presentationId: '15lW3OWzULxR76KboycYViW6ExCfvo9pfDK5w1uEqpJM',
     },
+    recording: 'https://www.youtube.com/watch?v=uLpqAdw1HaU',
   },
   {
     id: '01KS836KC0ETVGCCKC73RMZFJE',
