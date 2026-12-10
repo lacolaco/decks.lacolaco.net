@@ -12,6 +12,7 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 
 ## Styling
 
+- Colours and shadows are always tokens. Add any other token only for a value that two or more places share.
 - An icon button or button-like link uses the global `.control` class, plus `.icon-button` for an icon button, and adds only its own size and transition.
 - No accent hue: the slides bring the only colour.
 - Every movement stops under `prefers-reduced-motion: reduce`.
@@ -19,6 +20,7 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 
 ## PDF Viewer Boundary
 
+- `src/app/pdf-viewer/` is kept ready to move into its own package. Site concerns stay in the host: the viewer emits `pdfDownload`, and the deck page records the site event.
 - The host provides the design tokens the viewer's styles read, the global `.control` class, and the pdfjs worker at `/pdfjs/pdf.worker.min.mjs` (copied by `angular.json`). A different host replaces the worker path through `PDF_LOADER`.
 
 ## Pre-PR Verification

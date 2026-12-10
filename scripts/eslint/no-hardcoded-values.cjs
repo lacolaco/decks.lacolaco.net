@@ -1,8 +1,10 @@
 // @ts-check
-// Flags literal values in CSS where a design token must be used: any colour, any shadow other than
-// a `--shadow-*` token, and any length, weight or transition that equals a token of `:root` in `src/styles.css`.
+// Flags literal values in CSS where a design token of `:root` in `src/styles.css` must be used: any colour, any
+// shadow other than a `--shadow-*` token, any length, weight or duration equal to a token, and any value equal to a
+// composite token. Custom property values and `var()` fallbacks are checked like any other value.
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
+const { parse, walk } = require('@eslint/css-tree');
 
 const TOKEN_FILE = resolve(__dirname, '../../src/styles.css');
 
@@ -21,7 +23,10 @@ const NAMED_COLOURS = new Set(
     'palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple ' +
     'rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue ' +
     'slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white ' +
-    'whitesmoke yellow yellowgreen canvas canvastext'
+    'whitesmoke yellow yellowgreen ' +
+    // CSS Color 4 system colours.
+    'accentcolor accentcolortext activetext buttonborder buttonface buttontext canvas canvastext field fieldtext ' +
+    'graytext highlight highlighttext linktext mark marktext selecteditem selecteditemtext visitedtext'
   ).split(' '),
 );
 const COLOUR_FUNCTIONS = new Set([
@@ -39,30 +44,47 @@ const COLOUR_FUNCTIONS = new Set([
   'light-dark',
 ]);
 
-/** Which properties each token group sizes. */
+/** Which properties each token group sizes. A custom property may hold any of them. */
 const GROUPS = [
   {
     tokens: /^--space-/,
     properties: /^(margin|padding|gap|row-gap|column-gap|inset|top|right|bottom|left)(-|$)/,
   },
-  { tokens: /^--font-size-/, properties: /^font-size$/ },
-  { tokens: /^--font-weight-/, properties: /^font-weight$/ },
+  { tokens: /^--font-size-/, properties: /^font(-size)?$/ },
+  { tokens: /^--font-weight-/, properties: /^font(-weight)?$/ },
   { tokens: /^--radius-/, properties: /^border(-[a-z]+)*-radius$/ },
   {
     tokens: /^--(control-size|icon-size|header-height|container-max)$/,
     properties: /^(min-|max-)?(width|height|inline-size|block-size)$|^flex-basis$/,
   },
+  { tokens: /^--transition-/, properties: /^transition(-duration)?$/ },
 ];
-const SIMPLE_VALUE = /^-?\d*\.?\d+[a-z%]*$/;
+
+/** A number with its unit, compared by value: `.5rem`, `0.50rem` and `0.5REM` are one quantity; seconds become ms. */
+function quantity(/** @type {string} */ text) {
+  const match = /^[-+]?(\d*\.?\d+)([a-z%]*)$/i.exec(text.trim());
+  if (!match) return null;
+  let number = Number(match[1]);
+  let unit = match[2].toLowerCase();
+  if (unit === 's') {
+    number *= 1000;
+    unit = 'ms';
+  }
+  return `${number}${unit}`;
+}
+
+const normalize = (/** @type {string} */ text) => text.trim().replace(/\s+/g, ' ').toLowerCase();
 
 function readTokens() {
   const css = readFileSync(TOKEN_FILE, 'utf8');
-  const root = css.slice(css.indexOf(':root {'), css.indexOf('\n}', css.indexOf(':root {')));
-  const tokens = [];
-  for (const [, name, value] of root.matchAll(/(--[\w-]+):\s*([^;]+);/g)) {
-    tokens.push({ name, value: value.trim().replace(/\s+/g, ' ') });
-  }
-  return tokens;
+  const start = css.indexOf(':root {');
+  const root = css.slice(start, css.indexOf('\n}', start));
+  return [...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => {
+    const text = value.trim().replace(/\s+/g, ' ');
+    // A transition token is its duration and easing; its duration is what a literal can repeat.
+    const first = name.startsWith('--transition-') ? text.split(' ')[0] : text;
+    return { name, text, quantity: quantity(first) };
+  });
 }
 
 /** @type {import('eslint').Rule.RuleModule} */
@@ -70,113 +92,149 @@ module.exports = {
   meta: {
     type: 'problem',
     docs: {
-      description: 'Use design tokens instead of literal colours, shadows and token-valued lengths',
+      description:
+        'Use design tokens instead of literal colours, shadows and token-valued literals',
     },
     messages: {
       colour: 'Use a colour token from `:root` of `src/styles.css` instead of `{{ value }}`.',
-      shadow: 'Relief comes only from the `--shadow-*` tokens; use one of them.',
+      shadow:
+        'Relief comes only from the `--shadow-*` tokens of `:root` in `src/styles.css`; use one of them.',
       token: 'Use {{ tokens }} instead of the literal `{{ value }}`.',
+      redefine:
+        '`{{ name }}` is a design token; define tokens only in `:root` of `src/styles.css`.',
     },
     schema: [],
   },
   create(context) {
     const { sourceCode } = context;
     const tokens = readTokens();
+    const tokenNames = new Set(tokens.map((t) => t.name));
     const isTokenFile = resolve(context.filename) === TOKEN_FILE;
+    /** @type {string[]} */
     const preludes = [];
-    /** @type {any} */
-    let declaration = null;
-    let exempt = false;
+    let atrulePrelude = 0;
 
-    const tokensFor = (/** @type {string} */ value) => {
-      const property = declaration.property.toLowerCase();
-      const groups = GROUPS.filter((group) => group.properties.test(property));
-      return tokens
-        .filter((t) => SIMPLE_VALUE.test(t.value) && t.value === value)
-        .filter((t) => groups.some((group) => group.tokens.test(t.name)))
-        .map((t) => `\`var(${t.name})\``);
-    };
+    const tokenList = (/** @type {{ name: string }[]} */ list) =>
+      list.map((t) => `\`var(${t.name})\``).join(' or ');
+
+    /** Checks one value tree, parsing the `Raw` parts (custom property values, `var()` fallbacks) on the way. */
+    function check(
+      /** @type {any} */ value,
+      /** @type {string} */ property,
+      /** @type {any} */ loc,
+    ) {
+      const groups = property.startsWith('--')
+        ? GROUPS
+        : GROUPS.filter((g) => g.properties.test(property));
+      walk(value, (/** @type {any} */ node) => {
+        const at = node.loc ?? loc;
+        switch (node.type) {
+          case 'Raw': {
+            let tree;
+            try {
+              tree = parse(node.value, { context: 'value' });
+            } catch {
+              return;
+            }
+            check(tree, property, at);
+            return;
+          }
+          case 'Hash':
+            context.report({ loc: at, messageId: 'colour', data: { value: `#${node.value}` } });
+            return;
+          case 'Function': {
+            const name = node.name.toLowerCase();
+            // One report per colour or shadow: its arguments are part of the same literal.
+            if (COLOUR_FUNCTIONS.has(name)) {
+              context.report({ loc: at, messageId: 'colour', data: { value: `${node.name}()` } });
+              return walk.skip;
+            }
+            if (name === 'drop-shadow') {
+              context.report({ loc: at, messageId: 'shadow' });
+              return walk.skip;
+            }
+            return;
+          }
+          case 'Identifier':
+            if (NAMED_COLOURS.has(node.name.toLowerCase())) {
+              context.report({ loc: at, messageId: 'colour', data: { value: node.name } });
+            }
+            return;
+          case 'Dimension':
+          case 'Number': {
+            const literal =
+              node.type === 'Dimension' ? `${node.value}${node.unit}` : String(node.value);
+            const amount = quantity(literal);
+            const matches = tokens.filter(
+              (t) =>
+                t.quantity !== null &&
+                t.quantity === amount &&
+                groups.some((g) => g.tokens.test(t.name)),
+            );
+            if (matches.length > 0) {
+              context.report({
+                loc: at,
+                messageId: 'token',
+                data: { tokens: tokenList(matches), value: literal },
+              });
+            }
+            return;
+          }
+        }
+      });
+    }
 
     return {
       Rule(/** @type {any} */ node) {
-        preludes.push(sourceCode.getText(node.prelude));
+        preludes.push(sourceCode.getText(node.prelude).trim());
       },
       'Rule:exit'() {
         preludes.pop();
       },
+      AtrulePrelude() {
+        atrulePrelude++;
+      },
+      'AtrulePrelude:exit'() {
+        atrulePrelude--;
+      },
       Declaration(/** @type {any} */ node) {
-        declaration = node;
-        // The token definitions themselves: custom properties of `:root` in the token file.
-        exempt =
-          isTokenFile &&
-          node.property.startsWith('--') &&
-          preludes.some((p) => p.startsWith(':root'));
-        if (exempt) return;
+        // A condition such as `@supports (color: oklch(0 0 0))` tests a feature; it styles nothing.
+        if (atrulePrelude > 0) return;
         const property = node.property.toLowerCase();
-        const value = sourceCode.getText(node.value).trim();
-        if (/^(box-shadow|text-shadow)$/.test(property)) {
-          if (!/^(none|var\(--shadow-[\w-]+\)(\s*,\s*var\(--shadow-[\w-]+\))*)$/.test(value)) {
-            context.report({ loc: node.loc, messageId: 'shadow' });
+        if (property.startsWith('--')) {
+          // The token definitions: custom properties of the top-level `:root` rule in the token file.
+          if (isTokenFile && preludes.length === 1 && preludes[0] === ':root') return;
+          if (tokenNames.has(node.property)) {
+            context.report({ loc: node.loc, messageId: 'redefine', data: { name: node.property } });
+            return;
           }
-          exempt = true;
+        }
+        const text = normalize(sourceCode.getText(node.value));
+        // An alias token such as `--focus: var(--text)` names a role; `var(--text)` is not a literal.
+        const same = tokens.filter(
+          (t) =>
+            t.quantity === null && !/^var\(--[\w-]+\)$/.test(t.text) && normalize(t.text) === text,
+        );
+        if (same.length > 0) {
+          context.report({
+            loc: node.loc,
+            messageId: 'token',
+            data: { tokens: tokenList(same), value: text },
+          });
           return;
         }
-        if (property.startsWith('transition')) {
-          for (const t of tokens.filter((t) => t.name.startsWith('--transition-'))) {
-            if (value.includes(t.value)) {
-              context.report({
-                loc: node.loc,
-                messageId: 'token',
-                data: { tokens: `\`var(${t.name})\``, value: t.value },
-              });
-            }
+        if (/(^|-)(box|text)-shadow$/.test(property)) {
+          const parts = text.split(',').map((part) => part.trim());
+          const shadowTokens = parts.map((part) => /^var\((--shadow-[\w-]+)\)$/.exec(part)?.[1]);
+          if (
+            text !== 'none' &&
+            !shadowTokens.every((name) => name !== undefined && tokenNames.has(name))
+          ) {
+            context.report({ loc: node.loc, messageId: 'shadow' });
           }
+          return;
         }
-      },
-      'Declaration:exit'() {
-        declaration = null;
-        exempt = false;
-      },
-      Hash(/** @type {any} */ node) {
-        if (declaration && !exempt) {
-          context.report({ loc: node.loc, messageId: 'colour', data: { value: `#${node.value}` } });
-        }
-      },
-      Function(/** @type {any} */ node) {
-        if (declaration && !exempt && COLOUR_FUNCTIONS.has(node.name.toLowerCase())) {
-          context.report({ loc: node.loc, messageId: 'colour', data: { value: `${node.name}()` } });
-        }
-        if (declaration && !exempt && node.name.toLowerCase() === 'drop-shadow') {
-          context.report({ loc: node.loc, messageId: 'shadow' });
-        }
-      },
-      Identifier(/** @type {any} */ node) {
-        if (declaration && !exempt && NAMED_COLOURS.has(node.name.toLowerCase())) {
-          context.report({ loc: node.loc, messageId: 'colour', data: { value: node.name } });
-        }
-      },
-      Dimension(/** @type {any} */ node) {
-        if (!declaration || exempt) return;
-        const value = `${node.value}${node.unit}`;
-        const matches = tokensFor(value);
-        if (matches.length > 0) {
-          context.report({
-            loc: node.loc,
-            messageId: 'token',
-            data: { tokens: matches.join(' or '), value },
-          });
-        }
-      },
-      Number(/** @type {any} */ node) {
-        if (!declaration || exempt) return;
-        const matches = tokensFor(String(node.value));
-        if (matches.length > 0) {
-          context.report({
-            loc: node.loc,
-            messageId: 'token',
-            data: { tokens: matches.join(' or '), value: node.value },
-          });
-        }
+        check(node.value, property, node.loc);
       },
     };
   },
