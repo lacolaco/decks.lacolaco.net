@@ -5,7 +5,7 @@ import {
   clampPage,
   formatPageIndicator,
   getNextPage,
-  getPageAspectRatio,
+  getFitScale,
   getPreviousPage,
 } from './pdf-viewer-state';
 
@@ -35,10 +35,14 @@ describe('pdf-viewer-state', () => {
     expect(getNextPage(5, 5)).toBe(5);
   });
 
-  it('formats page indicator and aspect ratio', () => {
+  it('formats page indicator', () => {
     expect(formatPageIndicator(1, 0)).toBe('');
     expect(formatPageIndicator(2, 101)).toBe('2 / 101');
-    expect(getPageAspectRatio(756, 567)).toBe('756 / 567');
-    expect(getPageAspectRatio(0, 0)).toBe('16 / 9');
+  });
+
+  it('fits a page inside the stage by its tighter side', () => {
+    expect(getFitScale(1600, 900, 800, 450)).toBe(2);
+    expect(getFitScale(1600, 900, 800, 600)).toBe(1.5);
+    expect(getFitScale(0, 0, 800, 600)).toBe(1);
   });
 });
