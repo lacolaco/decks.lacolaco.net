@@ -41,28 +41,44 @@ const DECKS_STATUSES: readonly number[] = [200, 308, 404];
 // The statuses of a file that is found: the whole file, a range of it and a revalidation.
 const FILE_STATUSES: readonly number[] = [200, 206, 304];
 
-/** The class of a response of the Worker, from the path, the method and the status it answered. */
-export function cacheClassOf(pathname: string, method: string, status: number): CacheClass {
-  if (isAdminPath(pathname)) {
-    return 'admin';
-  }
+/** What decides the class of a response of the Worker. */
+interface ResponseKey {
+  pathname: string;
+  method: string;
+  status: number;
+}
+
+interface CacheRule {
+  cacheClass: CacheClass;
+  applies: (key: ResponseKey) => boolean;
+}
+
+/** The first rule that applies decides the class; `FALLBACK_RULE` decides when none does. */
+const CACHE_RULES: readonly CacheRule[] = [
+  { cacheClass: 'admin', applies: ({ pathname }) => isAdminPath(pathname) },
   // Site events and a method other than GET and HEAD.
-  if (pathname === SITE_EVENTS_PATH || status === 405) {
-    return 'unstored';
-  }
+  {
+    cacheClass: 'unstored',
+    applies: ({ pathname, status }) => pathname === SITE_EVENTS_PATH || status === 405,
+  },
   // A missing file is answered with the not-found page, which is built from the decks; any other status of a file
   // path (a range that cannot be satisfied) falls through to `unstored`.
-  if (isFilePath(pathname) && FILE_STATUSES.includes(status)) {
-    return 'file';
-  }
-  if (status === 304) {
-    return 'decksWithoutBody';
-  }
+  {
+    cacheClass: 'file',
+    applies: ({ pathname, status }) => isFilePath(pathname) && FILE_STATUSES.includes(status),
+  },
+  { cacheClass: 'decksWithoutBody', applies: ({ status }) => status === 304 },
   // The redirect of `/index.html`, which reads no deck, and any failure.
-  if (!DECKS_STATUSES.includes(status)) {
-    return 'unstored';
-  }
-  return method === 'GET' ? 'decks' : 'decksWithoutBody';
+  { cacheClass: 'unstored', applies: ({ status }) => !DECKS_STATUSES.includes(status) },
+  { cacheClass: 'decks', applies: ({ method }) => method === 'GET' },
+];
+
+const FALLBACK_RULE: CacheRule = { cacheClass: 'decksWithoutBody', applies: () => true };
+
+/** The class of a response of the Worker, from the path, the method and the status it answered. */
+export function cacheClassOf(pathname: string, method: string, status: number): CacheClass {
+  const key = { pathname, method, status };
+  return (CACHE_RULES.find((rule) => rule.applies(key)) ?? FALLBACK_RULE).cacheClass;
 }
 
 /** Sets the caching headers of the response's class. */
@@ -76,18 +92,21 @@ export function applyCachePolicy(response: Response, cacheClass: CacheClass): Re
 /** Removes the responses with any of these tags from Workers Cache in every data centre. */
 export type CachePurger = (tags: string[]) => Promise<CachePurgeResult>;
 
+const NOOP_PURGER: CachePurger = () => Promise.resolve({ success: true, errors: [] });
+
+function failedPurge(error: unknown): CachePurgeResult {
+  return { success: false, errors: [{ code: 0, message: String(error) }] };
+}
+
+function purgerOf(cache: CacheContext): CachePurger {
+  return (tags) => cache.purge({ tags }).catch(failedPurge);
+}
+
 /**
  * The purge of the runtime's Workers Cache. A runtime without one (the local `vite preview`) caches nothing, so its
  * purge has nothing to do and reports success. A purge the runtime rejects is reported as a failure, so a deck that is
  * already saved is still answered as saved.
  */
 export function runtimeCachePurger(cache: CacheContext | undefined): CachePurger {
-  if (!cache) {
-    return () => Promise.resolve({ success: true, errors: [] });
-  }
-  return (tags) =>
-    cache.purge({ tags }).catch((error: unknown) => ({
-      success: false,
-      errors: [{ code: 0, message: String(error) }],
-    }));
+  return cache ? purgerOf(cache) : NOOP_PURGER;
 }

@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Component } from '@angular/core';
-import { SiteEvents, providePageViewEvents } from './site-events';
+import { providePageViewEvents } from './page-view-events';
+import { SiteEvents } from './site-events';
 
 @Component({ template: '' })
 class Page {}

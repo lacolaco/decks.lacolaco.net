@@ -1,19 +1,13 @@
-import {
-  Component,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  inject,
-  input,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, ElementRef, Injector, inject, input, signal, viewChild } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { SITE_NAME } from '../../data/deck';
 import { ADMIN_PATH } from '../../data/deck-entry';
 import { AdminSession } from './admin-session';
-import { ThemeService, type ThemeSetting } from './theme';
+import { focusAfterRender } from './focus-after-render';
+import { handleMenuKeydown, menuItems } from './menu-keyboard';
+import { ThemeService } from './theme';
+import type { ThemeSetting } from './theme-setting';
 import { ThemeIcon } from './theme-icon';
 
 const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
@@ -180,13 +174,12 @@ export class SiteHeader {
 
   protected toggleThemeMenu(): void {
     this.themeOpen.update((open) => !open);
+    this.focusCheckedOption();
+  }
+
+  protected focusCheckedOption(): void {
     if (this.themeOpen()) {
-      afterNextRender(
-        () => {
-          this.host.querySelector<HTMLElement>('.theme-option[aria-checked="true"]')?.focus();
-        },
-        { injector: this.injector },
-      );
+      focusAfterRender(this.injector, this.host, '.theme-option[aria-checked="true"]');
     }
   }
 
@@ -196,27 +189,9 @@ export class SiteHeader {
   }
 
   protected onMenuKeydown(event: KeyboardEvent): void {
-    // Keys pressed in the menu belong to it; the PDF viewer turns pages on arrow keys at the window.
-    event.stopPropagation();
-    if (event.key === 'Escape' || event.key === 'Tab') {
-      // The menu stays in the DOM until the next render; inert takes it out of the tab order,
-      // so Tab moves on from the button to what follows the menu.
-      (event.currentTarget as HTMLElement).inert = true;
+    handleMenuKeydown(event, menuItems(this.host, '.theme-option'), () => {
       this.closeThemeMenu();
-      return;
-    }
-    const options = [...this.host.querySelectorAll<HTMLElement>('.theme-option')];
-    const current = options.indexOf(event.target as HTMLElement);
-    const next = {
-      ArrowDown: (current + 1) % options.length,
-      ArrowUp: (current - 1 + options.length) % options.length,
-      Home: 0,
-      End: options.length - 1,
-    }[event.key];
-    if (next !== undefined) {
-      event.preventDefault();
-      options[next].focus();
-    }
+    });
   }
 
   protected closeIfOutside(event: Event): void {
@@ -225,7 +200,7 @@ export class SiteHeader {
     }
   }
 
-  private closeThemeMenu(): void {
+  protected closeThemeMenu(): void {
     this.themeOpen.set(false);
     this.host.querySelector<HTMLElement>('.theme-button')?.focus();
   }

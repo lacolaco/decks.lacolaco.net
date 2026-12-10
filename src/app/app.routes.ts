@@ -21,35 +21,76 @@ function findDeck(route: ActivatedRouteSnapshot): Deck | undefined {
   return inject(DECKS).find((entry) => getDeckRouteSegment(entry) === slugId);
 }
 
-function setCanonicalUrl(doc: Document, url: string | null): void {
-  const existing = doc.head.querySelector('link[rel="canonical"]');
+const CANONICAL_SELECTOR = 'link[rel="canonical"]';
+const STRUCTURED_DATA_SELECTOR = 'script[type="application/ld+json"]';
+
+function canonicalLink(doc: Document): Element {
+  return (
+    doc.head.querySelector(CANONICAL_SELECTOR) ?? doc.head.appendChild(doc.createElement('link'))
+  );
+}
+
+function structuredDataScript(doc: Document): Element {
+  return (
+    doc.head.querySelector(STRUCTURED_DATA_SELECTOR) ??
+    doc.head.appendChild(doc.createElement('script'))
+  );
+}
+
+function removeCanonicalUrl(doc: Document, url: string | null): void {
   if (!url) {
-    existing?.remove();
-    return;
+    doc.head.querySelector(CANONICAL_SELECTOR)?.remove();
   }
-  const link = existing ?? doc.head.appendChild(doc.createElement('link'));
-  link.setAttribute('rel', 'canonical');
-  link.setAttribute('href', url);
+}
+
+function writeCanonicalUrl(doc: Document, url: string | null): void {
+  if (url) {
+    const link = canonicalLink(doc);
+    link.setAttribute('rel', 'canonical');
+    link.setAttribute('href', url);
+  }
+}
+
+function setCanonicalUrl(doc: Document, url: string | null): void {
+  removeCanonicalUrl(doc, url);
+  writeCanonicalUrl(doc, url);
+}
+
+function removeDescription(meta: Meta, content: string | null): void {
+  if (!content) {
+    meta.removeTag('name="description"');
+  }
+}
+
+function writeDescription(meta: Meta, content: string | null): void {
+  if (content) {
+    meta.updateTag({ name: 'description', content }, 'name="description"');
+  }
 }
 
 function setDescription(meta: Meta, content: string | null): void {
-  if (!content) {
-    meta.removeTag('name="description"');
-    return;
+  removeDescription(meta, content);
+  writeDescription(meta, content);
+}
+
+function removeStructuredData(doc: Document, data: object | null): void {
+  if (!data) {
+    doc.head.querySelector(STRUCTURED_DATA_SELECTOR)?.remove();
   }
-  meta.updateTag({ name: 'description', content }, 'name="description"');
+}
+
+function writeStructuredData(doc: Document, data: object | null): void {
+  if (data) {
+    const script = structuredDataScript(doc);
+    script.setAttribute('type', 'application/ld+json');
+    // Escaping `<` keeps a title from closing the element; JSON.parse reads `\u003c` back as `<`.
+    script.textContent = JSON.stringify(data).replace(/</g, '\\u003c');
+  }
 }
 
 function setStructuredData(doc: Document, data: object | null): void {
-  const existing = doc.head.querySelector('script[type="application/ld+json"]');
-  if (!data) {
-    existing?.remove();
-    return;
-  }
-  const script = existing ?? doc.head.appendChild(doc.createElement('script'));
-  script.setAttribute('type', 'application/ld+json');
-  // Escaping `<` keeps a title from closing the element; JSON.parse reads `\u003c` back as `<`.
-  script.textContent = JSON.stringify(data).replace(/</g, '\\u003c');
+  removeStructuredData(doc, data);
+  writeStructuredData(doc, data);
 }
 
 const resolveDeckTitle: ResolveFn<string> = (route: ActivatedRouteSnapshot) => {

@@ -2,6 +2,8 @@ import { booleanAttribute, Component, computed, input } from '@angular/core';
 import { FormField, type FieldTree } from '@angular/forms/signals';
 import { errorOf } from './form-helpers';
 
+type FieldType = 'text' | 'url' | 'date' | 'textarea';
+
 /** A labelled text control bound to one form field, with its hint and its error message. */
 @Component({
   selector: 'deck-admin-field',
@@ -44,7 +46,7 @@ export class AdminField {
   readonly fieldId = input.required<string>();
   readonly label = input.required<string>();
   readonly field = input.required<FieldTree<string>>();
-  readonly type = input<'text' | 'url' | 'date' | 'textarea'>('text');
+  readonly type = input<FieldType>('text');
   readonly hint = input<string>();
   readonly placeholder = input<string>();
   readonly autocomplete = input<'off'>();

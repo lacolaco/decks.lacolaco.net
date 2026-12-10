@@ -1,91 +1,25 @@
 import { isPlatformBrowser } from '@angular/common';
 import {
   Component,
-  DestroyRef,
   ElementRef,
-  InjectionToken,
   PLATFORM_ID,
   computed,
-  effect,
   inject,
   input,
   output,
-  signal,
-  untracked,
   viewChild,
 } from '@angular/core';
+import { handleKeydown, Pager } from './pdf-keyboard';
+import { PDF_LOADER } from './pdf-loader';
+import { PdfSlideView } from './pdf-slide-view';
 import {
   canGoNext,
   canGoPrevious,
+  formatCanvasLabel,
   formatPageIndicator,
   getNextPage,
-  getFitScale,
   getPreviousPage,
 } from './pdf-viewer-state';
-
-export interface PdfRenderTaskHandle {
-  promise: Promise<void>;
-  cancel(): void;
-}
-
-export interface PdfPageHandle {
-  getViewport(params: { scale: number }): { width: number; height: number };
-  render(params: { canvas: HTMLCanvasElement; viewport: unknown }): PdfRenderTaskHandle;
-}
-
-export interface PdfDocumentHandle {
-  readonly numPages: number;
-  getPage(pageNumber: number): Promise<PdfPageHandle>;
-  destroy(): Promise<void>;
-}
-
-export type PdfLoader = (url: string) => Promise<PdfDocumentHandle>;
-
-async function loadPdfWithPdfJs(url: string): Promise<PdfDocumentHandle> {
-  const pdfjs = await import('pdfjs-dist');
-  pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
-  // A PDF from another producer can hold syntax pdfjs repairs with a console warning; only errors are reported.
-  const loadingTask = pdfjs.getDocument({ url, verbosity: pdfjs.VerbosityLevel.ERRORS });
-  try {
-    const doc = await loadingTask.promise;
-    return {
-      numPages: doc.numPages,
-      getPage: (pageNumber: number) => doc.getPage(pageNumber) as unknown as Promise<PdfPageHandle>,
-      destroy: () => loadingTask.destroy(),
-    };
-  } catch (error) {
-    await loadingTask.destroy();
-    throw error;
-  }
-}
-
-export const PDF_LOADER = new InjectionToken<PdfLoader>('PDF_LOADER', {
-  providedIn: 'root',
-  factory: () => loadPdfWithPdfJs,
-});
-
-function isCancelledError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    (error as { name: string }).name === 'RenderingCancelledException'
-  );
-}
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) {
-    return false;
-  }
-  if (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  ) {
-    return true;
-  }
-  return target instanceof HTMLElement && target.isContentEditable;
-}
 
 @Component({
   selector: 'deck-pdf-viewer',
@@ -194,8 +128,6 @@ function isEditableTarget(target: EventTarget | null): boolean {
 })
 export class PdfViewer {
   private readonly platformId = inject(PLATFORM_ID);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly pdfLoader = inject(PDF_LOADER);
 
   readonly pdfUrl = input.required<string>();
   readonly title = input.required<string>();
@@ -204,14 +136,16 @@ export class PdfViewer {
   private readonly stageRef = viewChild<ElementRef<HTMLElement>>('stage');
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('slideCanvas');
 
-  protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
-  protected readonly currentPage = signal(1);
-  protected readonly totalPages = signal(0);
+  private readonly view = new PdfSlideView({
+    loader: inject(PDF_LOADER),
+    pdfUrl: this.pdfUrl,
+    stage: this.stageRef,
+    canvas: this.canvasRef,
+  });
 
-  private readonly stageSize = signal({ width: 0, height: 0 });
-  private readonly loadedDocument = signal<PdfDocumentHandle | null>(null);
-  private activeRenderTask: PdfRenderTaskHandle | null = null;
-  private renderGeneration = 0;
+  protected readonly status = this.view.session.status;
+  protected readonly currentPage = this.view.session.currentPage;
+  protected readonly totalPages = this.view.session.totalPages;
 
   protected readonly previousEnabled = computed(
     () => this.status() === 'ready' && canGoPrevious(this.currentPage(), this.totalPages()),
@@ -227,166 +161,48 @@ export class PdfViewer {
 
   protected readonly toolbarAriaLabel = computed(() => `${this.title()} slide controls`);
 
-  protected readonly canvasAriaLabel = computed(() => {
-    const total = this.totalPages();
-    if (total <= 0) {
-      return `${this.title()} slide`;
-    }
-    return `${this.title()} — Slide ${this.currentPage()} of ${total}`;
-  });
+  protected readonly canvasAriaLabel = computed(() =>
+    formatCanvasLabel(this.title(), this.currentPage(), this.totalPages()),
+  );
+
+  private readonly previousPager: Pager = {
+    enabled: this.previousEnabled,
+    go: () => {
+      this.previousPage();
+    },
+  };
+
+  private readonly nextPager: Pager = {
+    enabled: this.nextEnabled,
+    go: () => {
+      this.nextPage();
+    },
+  };
+
+  private readonly pagerByKey = new Map([
+    ['ArrowLeft', this.previousPager],
+    ['ArrowRight', this.nextPager],
+  ]);
 
   constructor() {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
+    if (isPlatformBrowser(this.platformId)) {
+      this.view.start();
     }
-
-    this.destroyRef.onDestroy(() => {
-      this.activeRenderTask?.cancel();
-      const doc = untracked(this.loadedDocument);
-      if (doc) {
-        void doc.destroy();
-      }
-    });
-
-    effect((onCleanup) => {
-      const stage = this.stageRef()?.nativeElement;
-      if (!stage) {
-        return;
-      }
-      this.stageSize.set({ width: stage.clientWidth, height: stage.clientHeight });
-      if (typeof ResizeObserver === 'undefined') {
-        return;
-      }
-      const observer = new ResizeObserver((entries) => {
-        const width = entries[0]?.contentRect.width ?? stage.clientWidth;
-        const height = entries[0]?.contentRect.height ?? stage.clientHeight;
-        const current = untracked(this.stageSize);
-        if (Math.abs(width - current.width) >= 1 || Math.abs(height - current.height) >= 1) {
-          this.stageSize.set({ width, height });
-        }
-      });
-      observer.observe(stage);
-      onCleanup(() => {
-        observer.disconnect();
-      });
-    });
-
-    effect((onCleanup) => {
-      const url = this.pdfUrl();
-      let cancelled = false;
-      this.status.set('loading');
-      this.currentPage.set(1);
-      this.totalPages.set(0);
-
-      const previousDoc = untracked(this.loadedDocument);
-      if (previousDoc) {
-        this.loadedDocument.set(null);
-        void previousDoc.destroy();
-      }
-
-      void this.pdfLoader(url)
-        .then((doc) => {
-          if (cancelled) {
-            void doc.destroy();
-            return;
-          }
-          this.loadedDocument.set(doc);
-          this.totalPages.set(doc.numPages);
-          this.status.set('ready');
-        })
-        .catch(() => {
-          if (!cancelled) {
-            this.status.set('error');
-          }
-        });
-
-      onCleanup(() => {
-        cancelled = true;
-      });
-    });
-
-    effect(() => {
-      const doc = this.loadedDocument();
-      const pageNumber = this.currentPage();
-      const stageSize = this.stageSize();
-      const canvas = this.canvasRef()?.nativeElement;
-      if (!doc || !canvas) {
-        return;
-      }
-      void this.renderPage(doc, pageNumber, canvas, stageSize);
-    });
   }
 
   previousPage(): void {
-    if (!this.previousEnabled()) {
-      return;
+    if (this.previousEnabled()) {
+      this.currentPage.update((page) => getPreviousPage(page, this.totalPages()));
     }
-    this.currentPage.update((page) => getPreviousPage(page, this.totalPages()));
   }
 
   nextPage(): void {
-    if (!this.nextEnabled()) {
-      return;
+    if (this.nextEnabled()) {
+      this.currentPage.update((page) => getNextPage(page, this.totalPages()));
     }
-    this.currentPage.update((page) => getNextPage(page, this.totalPages()));
   }
 
   protected onWindowKeydown(event: KeyboardEvent): void {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
-      return;
-    }
-    if (isEditableTarget(event.target)) {
-      return;
-    }
-    if (event.key === 'ArrowLeft') {
-      if (this.previousEnabled()) {
-        event.preventDefault();
-        this.previousPage();
-      }
-    } else if (event.key === 'ArrowRight') {
-      if (this.nextEnabled()) {
-        event.preventDefault();
-        this.nextPage();
-      }
-    }
-  }
-
-  private async renderPage(
-    doc: PdfDocumentHandle,
-    pageNumber: number,
-    canvas: HTMLCanvasElement,
-    stageSize: { width: number; height: number },
-  ): Promise<void> {
-    const generation = ++this.renderGeneration;
-    this.activeRenderTask?.cancel();
-    this.activeRenderTask = null;
-
-    try {
-      const page = await doc.getPage(pageNumber);
-      if (generation !== this.renderGeneration) {
-        return;
-      }
-
-      const baseViewport = page.getViewport({ scale: 1 });
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const scale =
-        getFitScale(stageSize.width, stageSize.height, baseViewport.width, baseViewport.height) *
-        dpr;
-      const viewport = page.getViewport({ scale });
-
-      canvas.width = Math.max(1, Math.round(viewport.width));
-      canvas.height = Math.max(1, Math.round(viewport.height));
-
-      const renderTask = page.render({ canvas, viewport });
-      this.activeRenderTask = renderTask;
-      await renderTask.promise;
-      if (this.activeRenderTask === renderTask) {
-        this.activeRenderTask = null;
-      }
-    } catch (error) {
-      if (!isCancelledError(error) && generation === this.renderGeneration) {
-        this.status.set('error');
-      }
-    }
+    handleKeydown(this.pagerByKey, event);
   }
 }

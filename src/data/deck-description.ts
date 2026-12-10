@@ -19,16 +19,35 @@ export function renderDescription(source: string): string {
   return markdown.parse(source) as string;
 }
 
-const tokenText = (token: Token): string => {
-  if (token.type === 'html' || token.type === 'image') return '';
-  if (token.type === 'list') return (token as Tokens.List).items.map(tokenText).join(' ');
-  if (token.type === 'list_item') return (token as Tokens.ListItem).tokens.map(tokenText).join(' ');
-  if ('tokens' in token && Array.isArray(token.tokens)) {
-    return token.tokens.map(tokenText).join('');
-  }
-  if (token.type === 'space' || token.type === 'br' || token.type === 'hr') return ' ';
-  return 'text' in token && typeof token.text === 'string' ? token.text : '';
+const joinTexts = (tokens: readonly Token[], separator: string): string =>
+  tokens.map(tokenText).join(separator);
+
+// Token types whose text is not the concatenation of their children.
+const textOfType: Partial<Record<string, (token: Token) => string>> = {
+  html: () => '',
+  image: () => '',
+  list: (token) => joinTexts((token as Tokens.List).items, ' '),
+  list_item: (token) => joinTexts((token as Tokens.ListItem).tokens, ' '),
+  space: () => ' ',
+  br: () => ' ',
+  hr: () => ' ',
 };
+
+const childTokens = (token: Token): readonly Token[] | undefined =>
+  'tokens' in token && Array.isArray(token.tokens) ? token.tokens : undefined;
+
+const ownText = (token: Token): string =>
+  'text' in token && typeof token.text === 'string' ? token.text : '';
+
+const structuralText = (token: Token): string =>
+  childTokens(token)?.map(tokenText).join('') ?? ownText(token);
+
+const textReader = (token: Token): ((token: Token) => string) =>
+  textOfType[token.type] ?? structuralText;
+
+function tokenText(token: Token): string {
+  return textReader(token)(token);
+}
 
 /** The deck description's Markdown as one line of plain text, for meta tags and structured data. */
 export function descriptionText(source: string): string {

@@ -12,19 +12,28 @@ export interface Timings {
 }
 
 export function createTimings(): Timings {
-  const durations = new Map<TimingName, number>();
-  return {
-    async measure(name, work) {
-      const start = performance.now();
-      const result = await work();
-      durations.set(name, (durations.get(name) ?? 0) + performance.now() - start);
-      return result;
-    },
-    header() {
-      if (durations.size === 0) {
-        return null;
-      }
-      return Array.from(durations, ([name, ms]) => `${name};dur=${ms.toFixed(1)}`).join(', ');
-    },
-  };
+  return new RequestTimings();
+}
+
+class RequestTimings implements Timings {
+  private readonly durations = new Map<TimingName, number>();
+
+  async measure<T>(name: TimingName, work: () => Promise<T>): Promise<T> {
+    const start = performance.now();
+    const result = await work();
+    this.add(name, start);
+    return result;
+  }
+
+  header(): string | null {
+    return this.durations.size === 0 ? null : formatDurations(this.durations);
+  }
+
+  private add(name: TimingName, start: number): void {
+    this.durations.set(name, (this.durations.get(name) ?? 0) + performance.now() - start);
+  }
+}
+
+function formatDurations(durations: ReadonlyMap<TimingName, number>): string {
+  return Array.from(durations, ([name, ms]) => `${name};dur=${ms.toFixed(1)}`).join(', ');
 }

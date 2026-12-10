@@ -1,4 +1,7 @@
 import { Component, input } from '@angular/core';
+import type { SavedDeck } from './admin-form-flow';
+
+type SavedVerb = 'Added' | 'Saved';
 
 /** The status line after a deck is saved, with a warning when the public pages' cache was not purged. */
 @Component({
@@ -14,6 +17,6 @@ import { Component, input } from '@angular/core';
   styleUrl: './admin-form.css',
 })
 export class AdminSavedNotice {
-  readonly verb = input.required<'Added' | 'Saved'>();
-  readonly result = input.required<{ url: string; cachePurged: boolean }>();
+  readonly verb = input.required<SavedVerb>();
+  readonly result = input.required<SavedDeck>();
 }

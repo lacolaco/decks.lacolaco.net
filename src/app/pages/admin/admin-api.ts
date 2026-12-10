@@ -43,50 +43,75 @@ export interface UpdateRequest {
 /** Sends updated metadata for an existing deck to the update API. */
 export type DeckUpdater = (request: UpdateRequest) => Promise<UpdateResult>;
 
+interface MutationError<F extends string> {
+  field: F;
+  message: string;
+}
+
 type MutationResult<F extends string> =
   | { ok: true; path: string; cachePurged: boolean }
-  | { ok: false; errors: readonly { field: F; message: string }[] };
+  | { ok: false; errors: readonly MutationError<F>[] };
+
+interface MutationBody<F extends string> {
+  path?: string;
+  cachePurged?: boolean;
+  errors?: MutationError<F>[];
+}
+
+const SESSION_ENDED = 'Your session has ended. Reload the page and sign in.';
+
+const formErrors = <F extends string>(message: string): MutationError<F>[] => [
+  { field: 'form' as F, message },
+];
+
+function failed<F extends string>(status: number, errors?: MutationError<F>[]): MutationResult<F> {
+  const unexpected = formErrors<F>(`The server answered HTTP ${status}.`);
+  return { ok: false, errors: errors ?? unexpected };
+}
+
+async function readMutationBody<F extends string>(response: Response): Promise<MutationResult<F>> {
+  const { ok, status } = response;
+  const body = (await response.json().catch(() => null)) as MutationBody<F> | null;
+  return ok && body?.path
+    ? { ok: true, path: body.path, cachePurged: body.cachePurged === true }
+    : failed(status, body?.errors);
+}
 
 async function parseMutationResponse<F extends string>(
   response: Response,
 ): Promise<MutationResult<F>> {
-  if (response.status === 403) {
-    return {
-      ok: false,
-      errors: [
-        {
-          field: 'form' as F,
-          message: 'Your session has ended. Reload the page and sign in.',
-        },
-      ],
-    };
-  }
-  const body = (await response.json().catch(() => null)) as {
-    path?: string;
-    cachePurged?: boolean;
-    errors?: { field: F; message: string }[];
-  } | null;
-  if (response.ok && body?.path) {
-    return { ok: true, path: body.path, cachePurged: body.cachePurged === true };
-  }
-  return {
-    ok: false,
-    errors: body?.errors ?? [
-      { field: 'form' as F, message: `The server answered HTTP ${response.status}.` },
-    ],
-  };
+  const { status } = response;
+  return status === 403
+    ? { ok: false, errors: formErrors<F>(SESSION_ENDED) }
+    : readMutationBody<F>(response);
 }
 
-async function postDeck({ fields, pdf }: RegisterRequest): Promise<RegisterResult> {
+const REGISTER_FIELDS = ['title', 'slug', 'publishedDate', 'kind', 'slidesUrl'] as const;
+
+function entryForm(fields: DeckEntryFields): FormData {
   const form = new FormData();
-  for (const name of ['title', 'slug', 'publishedDate', 'kind', 'slidesUrl'] as const) {
+  for (const name of REGISTER_FIELDS) {
     form.set(name, fields[name]);
   }
+  return form;
+}
+
+function attachPdf(form: FormData, pdf: RegisterRequest['pdf']): void {
   if (pdf) {
     form.set('pdf', pdf.file, 'deck.pdf');
     form.set('thumbnail', pdf.thumbnail, 'thumbnail.png');
   }
-  const response = await fetch(ADMIN_DECKS_API_PATH, { method: 'POST', body: form });
+}
+
+function registrationForm({ fields, pdf }: RegisterRequest): FormData {
+  const form = entryForm(fields);
+  attachPdf(form, pdf);
+  return form;
+}
+
+async function postDeck(request: RegisterRequest): Promise<RegisterResult> {
+  const body = registrationForm(request);
+  const response = await fetch(ADMIN_DECKS_API_PATH, { method: 'POST', body });
   return parseMutationResponse<DeckEntryField>(response);
 }
 

@@ -7,6 +7,8 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { focusAfterRender } from '../../shared/focus-after-render';
+import { handleMenuKeydown, menuItems } from '../../shared/menu-keyboard';
 
 interface ShareLink {
   readonly name: string;
@@ -45,6 +47,34 @@ const SHARE_TARGETS: readonly {
       `https://donshare.net/share.html?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`,
   },
 ];
+
+function currentUrl(): string {
+  return location.origin + location.pathname;
+}
+
+function shareLinks(title: string, url: string): readonly ShareLink[] {
+  return SHARE_TARGETS.map((target) => ({
+    name: target.name,
+    icon: target.icon,
+    href: target.href(title, url),
+  }));
+}
+
+// Many share targets ignore `title`; `text` carries the title to them as well.
+function shareData(title: string): ShareData {
+  return { title, text: title, url: currentUrl() };
+}
+
+function isAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
+function ignoreAbort(error: unknown): void {
+  // Closing the share sheet rejects with AbortError; it is not a failure.
+  if (!isAbort(error)) {
+    throw error;
+  }
+}
 
 @Component({
   selector: 'deck-share-button',
@@ -152,45 +182,20 @@ export class ShareButton {
   }
 
   protected toggle(): void {
+    this.menu.update((links) => (links ? null : shareLinks(this.title(), currentUrl())));
+    this.focusFirstTarget();
+  }
+
+  protected focusFirstTarget(): void {
     if (this.menu()) {
-      this.menu.set(null);
-      return;
+      focusAfterRender(this.injector, this.host, '.share-target');
     }
-    const url = location.origin + location.pathname;
-    this.menu.set(
-      SHARE_TARGETS.map((target) => ({
-        name: target.name,
-        icon: target.icon,
-        href: target.href(this.title(), url),
-      })),
-    );
-    afterNextRender(() => this.host.querySelector<HTMLElement>('.share-target')?.focus(), {
-      injector: this.injector,
-    });
   }
 
   protected onMenuKeydown(event: KeyboardEvent): void {
-    // Keys pressed in the menu belong to it; the PDF viewer turns pages on arrow keys at the window.
-    event.stopPropagation();
-    if (event.key === 'Escape' || event.key === 'Tab') {
-      // The menu stays in the DOM until the next render; inert takes it out of the tab order,
-      // so Tab moves on from the button to what follows the menu.
-      (event.currentTarget as HTMLElement).inert = true;
+    handleMenuKeydown(event, menuItems(this.host, '.share-target'), () => {
       this.close();
-      return;
-    }
-    const items = [...this.host.querySelectorAll<HTMLElement>('.share-target')];
-    const current = items.indexOf(event.target as HTMLElement);
-    const next = {
-      ArrowDown: (current + 1) % items.length,
-      ArrowUp: (current - 1 + items.length) % items.length,
-      Home: 0,
-      End: items.length - 1,
-    }[event.key];
-    if (next !== undefined) {
-      event.preventDefault();
-      items[next].focus();
-    }
+    });
   }
 
   protected close(): void {
@@ -207,14 +212,6 @@ export class ShareButton {
   // Called straight from the click, so the browser still counts the share as the visitor's action.
   protected shareNative(): void {
     this.close();
-    // Many share targets ignore `title`; `text` carries the title to them as well.
-    void navigator
-      .share({ title: this.title(), text: this.title(), url: location.origin + location.pathname })
-      .catch((error: unknown) => {
-        // Closing the share sheet rejects with AbortError; it is not a failure.
-        if (!(error instanceof DOMException && error.name === 'AbortError')) {
-          throw error;
-        }
-      });
+    void navigator.share(shareData(this.title())).catch(ignoreAbort);
   }
 }

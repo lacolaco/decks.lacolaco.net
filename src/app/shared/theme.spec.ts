@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { THEME_STORAGE_KEY, ThemeService, parseTheme } from './theme';
+import { ThemeService } from './theme';
+import { THEME_STORAGE_KEY, parseTheme } from './theme-storage';
 
 describe('ThemeService', () => {
   beforeEach(() => {

@@ -12,26 +12,28 @@ export interface SiteEvent {
 
 const MAX_PATH_LENGTH = 200;
 
-/** Parses a request body from the browser; `null` for anything that is not a site event. */
-export function parseSiteEvent(body: string): SiteEvent | null {
-  let value: unknown;
+function parseJson(body: string): unknown {
   try {
-    value = JSON.parse(body);
+    return JSON.parse(body);
   } catch {
     return null;
   }
-  if (typeof value !== 'object' || value === null) {
-    return null;
-  }
-  const { name, path } = value as Record<string, unknown>;
-  if (
-    typeof name !== 'string' ||
-    !(SITE_EVENT_NAMES as readonly string[]).includes(name) ||
-    typeof path !== 'string' ||
-    !path.startsWith('/') ||
-    path.length > MAX_PATH_LENGTH
-  ) {
-    return null;
-  }
-  return { name: name as SiteEventName, path };
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const isSiteEventName = (name: unknown): name is SiteEventName =>
+  typeof name === 'string' && (SITE_EVENT_NAMES as readonly string[]).includes(name);
+
+const isEventPath = (path: unknown): path is string =>
+  typeof path === 'string' && path.startsWith('/') && path.length <= MAX_PATH_LENGTH;
+
+const fromRecord = ({ name, path }: Record<string, unknown>): SiteEvent | null =>
+  isSiteEventName(name) && isEventPath(path) ? { name, path } : null;
+
+/** Parses a request body from the browser; `null` for anything that is not a site event. */
+export function parseSiteEvent(body: string): SiteEvent | null {
+  const value = parseJson(body);
+  return isRecord(value) ? fromRecord(value) : null;
 }

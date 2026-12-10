@@ -1,44 +1,26 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { FormField, form, submit, validate, type FieldTree } from '@angular/forms/signals';
-import {
-  ADMIN_PATH,
-  DECK_SOURCE_KINDS,
-  pdfSizeError,
-  publishedDateError,
-  slidesUrlError,
-  slugError,
-  titleError,
-  type DeckEntryField,
-  type DeckSourceKind,
-} from '../../../data/deck-entry';
+import { FormField, form, submit } from '@angular/forms/signals';
+import { ADMIN_PATH, DECK_SOURCE_KINDS, type DeckSourceKind } from '../../../data/deck-entry';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
-import { DECK_REGISTRAR, type EntryFieldError, type RegisterRequest } from './admin-api';
+import { DECK_REGISTRAR } from './admin-api';
+import { emptyDeckModel, validateDeckForm, type DeckFormModel } from './admin-entry-form';
 import { AdminField } from './admin-field';
+import { clearNotices, type SavedDeck } from './admin-form-flow';
 import { AdminSavedNotice } from './admin-saved-notice';
-import { applyAdminNoindex, errorOf, invalid } from './form-helpers';
+import {
+  focusFirstInvalidUnlessSubmitted,
+  registerDeck,
+  type DeckFormContext,
+} from './admin-register';
+import { applyAdminNoindex, errorOf } from './form-helpers';
 import { PDF_THUMBNAILER } from './pdf-thumbnail';
-
-interface DeckFormModel {
-  title: string;
-  slug: string;
-  publishedDate: string;
-  kind: DeckSourceKind;
-  slidesUrl: string;
-  pdf: File | null;
-}
-
-const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 const SOURCE_LABELS: Record<DeckSourceKind, string> = {
   pdf: 'PDF file',
   'google-slides': 'Google Slides URL',
 };
-
-function isPdfFile(file: File): boolean {
-  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-}
 
 @Component({
   selector: 'deck-admin',
@@ -138,9 +120,6 @@ function isPdfFile(file: File): boolean {
   styleUrl: './admin-form.css',
 })
 export class Admin {
-  private readonly registrar = inject(DECK_REGISTRAR);
-  private readonly thumbnailer = inject(PDF_THUMBNAILER);
-  private readonly origin = inject(DOCUMENT).location.origin;
   private readonly pdfInput = viewChild<ElementRef<HTMLInputElement>>('pdfInput');
 
   // A full load, so the list shows the deck this screen just added.
@@ -148,28 +127,22 @@ export class Admin {
   protected readonly errorOf = errorOf;
   protected readonly sourceKinds = DECK_SOURCE_KINDS;
   protected readonly sourceLabels = SOURCE_LABELS;
-  protected readonly model = signal<DeckFormModel>(this.emptyModel());
-  protected readonly form = form(this.model, (path) => {
-    validate(path.title, ({ value }) => invalid(titleError(value())));
-    validate(path.slug, ({ value }) => invalid(slugError(value())));
-    validate(path.publishedDate, ({ value }) => invalid(publishedDateError(value())));
-    validate(path.slidesUrl, ({ value, valueOf }) =>
-      valueOf(path.kind) === 'google-slides' ? invalid(slidesUrlError(value())) : undefined,
-    );
-    validate(path.pdf, ({ value, valueOf }) => {
-      const file = value();
-      if (valueOf(path.kind) !== 'pdf') {
-        return undefined;
-      }
-      if (file === null) {
-        return invalid('Choose a PDF file.');
-      }
-      return invalid(isPdfFile(file) ? pdfSizeError(file.size) : 'The file is not a PDF.');
-    });
-  });
+  protected readonly model = signal<DeckFormModel>(emptyDeckModel());
+  protected readonly form = form(this.model, validateDeckForm);
   /** The address of the deck added last, and whether the cached public pages were purged; shown until the next submit. */
-  protected readonly created = signal<{ url: string; cachePurged: boolean } | null>(null);
+  protected readonly created = signal<SavedDeck | null>(null);
   protected readonly formError = signal<string | null>(null);
+
+  private readonly context: DeckFormContext = {
+    model: this.model,
+    form: this.form,
+    registrar: inject(DECK_REGISTRAR),
+    thumbnailer: inject(PDF_THUMBNAILER),
+    origin: inject(DOCUMENT).location.origin,
+    created: this.created,
+    formError: this.formError,
+    pdfInput: this.pdfInput,
+  };
 
   constructor() {
     applyAdminNoindex();
@@ -183,88 +156,8 @@ export class Admin {
 
   protected async onSubmit(event: Event): Promise<void> {
     event.preventDefault();
-    this.created.set(null);
-    this.formError.set(null);
-    const submitted = await submit(this.form, () => this.register());
-    if (!submitted) {
-      this.focusFirstInvalid();
-    }
-  }
-
-  private emptyModel(): DeckFormModel {
-    return {
-      title: '',
-      slug: '',
-      // Today in Japan, the day a deck is usually added.
-      publishedDate: new Date(Date.now() + JST_OFFSET_MS).toISOString().slice(0, 10),
-      kind: 'pdf',
-      slidesUrl: '',
-      pdf: null,
-    };
-  }
-
-  /** Sends the deck. The API's field errors become the errors of the fields; the form-wide ones show under the fields. */
-  private async register() {
-    const { pdf, ...fields } = this.model();
-    const request: RegisterRequest = { fields };
-    if (fields.kind === 'pdf' && pdf) {
-      try {
-        request.pdf = { file: pdf, thumbnail: await this.thumbnailer(await pdf.arrayBuffer()) };
-      } catch {
-        return [
-          {
-            kind: 'server',
-            message: 'The first page of this PDF could not be read. Choose another file.',
-            fieldTree: this.form.pdf,
-          },
-        ];
-      }
-    }
-    let result;
-    try {
-      result = await this.registrar(request);
-    } catch {
-      this.formError.set('The server could not be reached. Try again.');
-      return undefined;
-    }
-    if (result.ok) {
-      this.created.set({ url: `${this.origin}${result.path}`, cachePurged: result.cachePurged });
-      this.form().reset(this.emptyModel());
-      const input = this.pdfInput();
-      if (input) {
-        input.nativeElement.value = '';
-      }
-      return undefined;
-    }
-    const fieldTrees: Partial<Record<DeckEntryField, FieldTree<unknown>>> = {
-      title: this.form.title,
-      slug: this.form.slug,
-      publishedDate: this.form.publishedDate,
-      slidesUrl: this.form.slidesUrl,
-      pdf: this.form.pdf,
-    };
-    const formWide = result.errors.filter((error: EntryFieldError) => !fieldTrees[error.field]);
-    if (formWide.length > 0) {
-      this.formError.set(formWide.map((error) => error.message).join(' '));
-    }
-    return result.errors.flatMap((error) => {
-      const fieldTree = fieldTrees[error.field];
-      return fieldTree ? [{ kind: 'server', message: error.message, fieldTree }] : [];
-    });
-  }
-
-  private focusFirstInvalid(): void {
-    const first = [
-      this.form.title,
-      this.form.slug,
-      this.form.publishedDate,
-      this.form.slidesUrl,
-      this.form.pdf,
-    ].find((field) => field().touched() && field().invalid());
-    if (first === this.form.pdf) {
-      this.pdfInput()?.nativeElement.focus();
-    } else {
-      first?.().focusBoundControl();
-    }
+    clearNotices(this.created, this.formError);
+    const submitted = await submit(this.form, () => registerDeck(this.context));
+    focusFirstInvalidUnlessSubmitted(submitted, this.context);
   }
 }
