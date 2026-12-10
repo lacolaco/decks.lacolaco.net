@@ -49,6 +49,8 @@ import { YOUTUBE_ICON_PATH } from '../../shared/youtube-icon';
                   <a
                     class="control recording-link"
                     [href]="recording"
+                    target="_blank"
+                    rel="noopener"
                     aria-label="Watch the recording on YouTube"
                   >
                     <svg

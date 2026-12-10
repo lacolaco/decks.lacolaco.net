@@ -189,6 +189,8 @@ describe('DeckDetail', () => {
         '.deck-header a[aria-label="Watch the recording on YouTube"]',
       );
       expect(link?.getAttribute('href')).toBe('https://www.youtube.com/watch?v=abc&t=20');
+      expect(link?.getAttribute('target')).toBe('_blank');
+      expect(link?.getAttribute('rel')).toBe('noopener');
       const share = element.querySelector('.deck-header deck-share-button');
       expect(
         share && link ? link.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING : 0,
