@@ -4,6 +4,7 @@ const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 const css = require('@eslint/css').default;
+const noHardcodedValues = require('./scripts/eslint/no-hardcoded-values.cjs');
 
 module.exports = defineConfig([
   {
@@ -95,6 +96,10 @@ module.exports = defineConfig([
         {
           paths: [
             {
+              name: '@angular/forms',
+              message: 'Use Signal Forms from `@angular/forms/signals`.',
+            },
+            {
               name: '@angular/common',
               importNames: ['CommonModule'],
               message:
@@ -120,6 +125,10 @@ module.exports = defineConfig([
         'error',
         {
           paths: [
+            {
+              name: '@angular/forms',
+              message: 'Use Signal Forms from `@angular/forms/signals`.',
+            },
             {
               name: '@angular/common',
               importNames: ['CommonModule'],
@@ -154,9 +163,10 @@ module.exports = defineConfig([
   {
     files: ['src/**/*.css'],
     language: 'css/css',
-    plugins: { css },
+    plugins: { css, decks: { rules: { 'no-hardcoded-values': noHardcodedValues } } },
     rules: {
       'css/use-baseline': ['error', { available: 'newly' }],
+      'decks/no-hardcoded-values': 'error',
     },
   },
   {

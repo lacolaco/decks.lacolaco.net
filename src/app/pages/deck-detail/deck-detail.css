@@ -11,7 +11,7 @@
 }
 
 .viewer-frame {
-  box-shadow: 0 0 0 1px var(--slide-edge);
+  box-shadow: var(--shadow-slide-edge);
   overflow: hidden;
   /* Same name as the deck's thumbnail on the list (DECK_MEDIA_TRANSITION_NAME). */
   view-transition-name: deck-media;
