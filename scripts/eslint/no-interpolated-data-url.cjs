@@ -11,7 +11,8 @@ module.exports = {
     type: 'problem',
     docs: { description: 'Disallow `data:` URLs in the text of interpolated attributes' },
     messages: {
-      inline: "Write styles in the component's CSS file, where design tokens are enforced.",
+      inline:
+        'Reference a file instead of a `data:` URL: an inline image can carry colours the design tokens do not hold.',
     },
     schema: [],
   },
@@ -19,7 +20,12 @@ module.exports = {
     return {
       /** @param {any} node */
       Interpolation(node) {
-        if (DATA_URL.test(node.strings.join(''))) context.report({ node, messageId: 'inline' });
+        // Text content is no URL; only an attribute value is.
+        const inAttribute = context.sourceCode
+          .getAncestors(node)
+          .some((n) => n.type === 'BoundAttribute');
+        if (inAttribute && DATA_URL.test(node.strings.join('')))
+          context.report({ node, messageId: 'inline' });
       },
     };
   },
