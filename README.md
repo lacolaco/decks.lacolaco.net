@@ -77,3 +77,7 @@ node .claude/skills/verify-deck/control.mjs http
 node .claude/skills/verify-deck/control.mjs stop
 node .claude/skills/verify-deck/control.mjs http --base https://decks.lacolaco.net
 ```
+
+## License
+
+The source code is under the MIT License (`LICENSE`). The images in `public/` (the site icons and the profile illustration) are not covered by it; all rights to them are reserved.
