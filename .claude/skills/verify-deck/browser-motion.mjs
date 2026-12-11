@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // Drives navigation, presses and the theme menu in Chrome and checks which animations run.
+// Checks the thumbnail and viewer morph in both directions, scroll restoration, press feedback, the menu animation
+// and reduced motion.
 // Usage: node .claude/skills/verify-deck/browser-motion.mjs [--base <url>]
 // Do not run it against the live site: each visit stores page_view events.
 import './help.mjs';

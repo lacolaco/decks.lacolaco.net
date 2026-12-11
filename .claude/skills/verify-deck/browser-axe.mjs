@@ -5,6 +5,7 @@
 // Usage: node .claude/skills/verify-deck/browser-axe.mjs [--base <url>]
 // Writes .verify/evidence/<stamp>-browser-axe.json; exit code 0 only when no run has a violation.
 // Site events are blocked, so a run stores no page_view and may target the live site.
+// The Google Slides iframe's own content is not audited.
 import './help.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

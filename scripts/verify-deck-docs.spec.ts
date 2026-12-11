@@ -33,6 +33,12 @@ describe('verify-deck skill', () => {
     expect(new Set(linked)).toEqual(new Set(featureFiles));
   });
 
+  it.each(featureFiles)('opens %s with a title and the behaviour a visitor sees', (name) => {
+    const text = read(resolve(featuresDir, name));
+    expect(text).toMatch(/^# .+\n\n\S/);
+    expect(text.indexOf('\n## ')).toBeGreaterThan(text.indexOf('\n\n') + 2);
+  });
+
   it.each(featureFiles)('gives %s the four sections of the feature map', (name) => {
     const headings = [...read(resolve(featuresDir, name)).matchAll(/^## (.+)$/gm)].map(
       (match) => match[1],
