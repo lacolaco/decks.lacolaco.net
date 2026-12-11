@@ -222,6 +222,9 @@ importers:
       '@angular-eslint/builder':
         specifier: 22.8.0
         version: 22.8.0(chokidar@6.0.0)(eslint@10.16.0(supports-color@8.1.1))(typescript@6.0.3)
+      '@angular-eslint/eslint-plugin':
+        specifier: 22.8.0
+        version: 22.8.0(@typescript-eslint/utils@8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))(eslint@10.16.0(supports-color@8.1.1))(typescript@6.0.3)
       '@angular/build':
         specifier: ^22.3.0
         version: 22.3.0(e2293191cebd683f08b83ec4029dc78c)
@@ -265,8 +268,8 @@ importers:
         specifier: ^10.14.0
         version: 10.16.0(supports-color@8.1.1)
       eslint-plugin-stoic-angular:
-        specifier: 1.0.0
-        version: 1.0.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
+        specifier: 2.0.0
+        version: 2.0.0(@angular-eslint/eslint-plugin@22.8.0(@typescript-eslint/utils@8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))(eslint@10.16.0(supports-color@8.1.1))(typescript@6.0.3))(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
       jsdom:
         specifier: ^31.0.0
         version: 31.0.1(@napi-rs/canvas@1.2.1)
@@ -2580,10 +2583,11 @@ packages:
     resolution: {integrity: sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==}
     engines: {node: '>=10'}
 
-  eslint-plugin-stoic-angular@1.0.0:
-    resolution: {integrity: sha512-a2zCCr+ZwpRe598XSH81EGyi+NA6R0E9exrti7Kko+3dLiUKn6NxWlrRiwA95jqXfGBTIxT7apdR5LJn94Dclg==}
+  eslint-plugin-stoic-angular@2.0.0:
+    resolution: {integrity: sha512-/LZfl6cfPFzBT98pEuitgF9un/G50jnV6DTqIziBQUGX1ERVPg2uU0BDWVKZr52c1IrpCK8HdbkneO0/T2NS5Q==}
     engines: {node: '>=22'}
     peerDependencies:
+      '@angular-eslint/eslint-plugin': ^22.0.0
       eslint: ^10.0.0
 
   eslint-scope@9.1.2:
@@ -5653,8 +5657,9 @@ snapshots:
 
   escape-string-regexp@4.0.0: {}
 
-  eslint-plugin-stoic-angular@1.0.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3):
+  eslint-plugin-stoic-angular@2.0.0(@angular-eslint/eslint-plugin@22.8.0(@typescript-eslint/utils@8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))(eslint@10.16.0(supports-color@8.1.1))(typescript@6.0.3))(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3):
     dependencies:
+      '@angular-eslint/eslint-plugin': 22.8.0(@typescript-eslint/utils@8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))(eslint@10.16.0(supports-color@8.1.1))(typescript@6.0.3)
       '@eslint-community/eslint-utils': 4.10.1(eslint@10.16.0(supports-color@8.1.1))
       '@typescript-eslint/utils': 8.74.0(eslint@10.16.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
       eslint: 10.16.0(supports-color@8.1.1)
