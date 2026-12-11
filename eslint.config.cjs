@@ -102,7 +102,7 @@ const SCRIPT_SELECTORS = [
 
 /** A route that names its component instead of loading it lazily; tests route to stub components. */
 const EAGER_ROUTE_SELECTOR =
-  "ObjectExpression:has(> Property[key.name='path']) > Property[key.name='component']";
+  "ObjectExpression:has(> Property:matches([key.name='path'], [key.value='path'])) > Property:matches([key.name='component'], [key.value='component'])";
 
 /** Restricted syntax of the app's TypeScript. */
 const TS_RESTRICTED_SYNTAX = [
@@ -258,7 +258,7 @@ module.exports = defineConfig([
               name: '@angular/common',
               importNames: ['CommonModule'],
               message:
-                'Import only the directives and pipes the template uses, such as `AsyncPipe` or `DatePipe`.',
+                'Import only the directives and pipes the template uses, such as `NgOptimizedImage`.',
             },
           ],
           patterns: [
@@ -288,7 +288,7 @@ module.exports = defineConfig([
               name: '@angular/common',
               importNames: ['CommonModule'],
               message:
-                'Import only the directives and pipes the template uses, such as `AsyncPipe` or `DatePipe`.',
+                'Import only the directives and pipes the template uses, such as `NgOptimizedImage`.',
             },
           ],
           patterns: [
