@@ -1,8 +1,5 @@
 export function clampPage(page: number, totalPages: number): number {
-  if (totalPages <= 0) {
-    return 1;
-  }
-  return Math.min(Math.max(Math.trunc(page), 1), totalPages);
+  return totalPages > 0 ? Math.min(Math.max(Math.trunc(page), 1), totalPages) : 1;
 }
 
 export function canGoPrevious(currentPage: number, totalPages: number): boolean {
@@ -25,6 +22,10 @@ export function formatPageIndicator(currentPage: number, totalPages: number): st
   return totalPages > 0 ? `${currentPage} / ${totalPages}` : '';
 }
 
+function hasSize(width: number, height: number): boolean {
+  return width > 0 && height > 0;
+}
+
 /** Scale that fits the whole page inside the stage; 1 while the stage has no size yet. */
 export function getFitScale(
   stageWidth: number,
@@ -32,8 +33,11 @@ export function getFitScale(
   pageWidth: number,
   pageHeight: number,
 ): number {
-  if (stageWidth <= 0 || stageHeight <= 0) {
-    return 1;
-  }
-  return Math.min(stageWidth / pageWidth, stageHeight / pageHeight);
+  return hasSize(stageWidth, stageHeight)
+    ? Math.min(stageWidth / pageWidth, stageHeight / pageHeight)
+    : 1;
+}
+
+export function formatCanvasLabel(title: string, currentPage: number, totalPages: number): string {
+  return totalPages > 0 ? `${title} — Slide ${currentPage} of ${totalPages}` : `${title} slide`;
 }

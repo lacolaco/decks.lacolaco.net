@@ -4,6 +4,7 @@ const { defineConfig } = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 const css = require('@eslint/css').default;
+const stoicAngular = require('eslint-plugin-stoic-angular').default;
 const noHardcodedValues = require('./scripts/eslint/no-hardcoded-values.cjs');
 const noStyleElement = require('./scripts/eslint/no-style-element.cjs');
 const noAngularAlias = require('./scripts/eslint/no-angular-alias.cjs');
@@ -225,6 +226,11 @@ module.exports = defineConfig([
       // Angular components/directives with metadata-only bodies are intentionally empty classes.
       '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
     },
+  },
+  {
+    files: ['src/**/*.ts', 'worker/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    extends: [stoicAngular.defaults()],
   },
   {
     files: ['src/**/*.spec.ts'],

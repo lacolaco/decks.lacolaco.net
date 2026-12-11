@@ -3,6 +3,7 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   formatDeckDate,
+  type Deck,
   getDeckPath,
   getDeckThumbnailPath,
   sortDecksNewestFirst,
@@ -12,6 +13,19 @@ import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { AdminDecks } from './admin-decks';
 import { applyAdminNoindex } from './form-helpers';
+
+function pathsOf(deck: Deck) {
+  return {
+    thumbnail: getDeckThumbnailPath(deck),
+    editPath: getAdminDeckEditPath(deck),
+    publicPath: getDeckPath(deck),
+  };
+}
+
+function rowOf(deck: Deck) {
+  const { id, title, publishedAt } = deck;
+  return { id, title, publishedDate: formatDeckDate(publishedAt), ...pathsOf(deck) };
+}
 
 /** The admin home: every registered deck, with the way to add one and to edit each. */
 @Component({
@@ -68,14 +82,7 @@ export class AdminDeckList {
 
   protected readonly newDeckPath = ADMIN_NEW_DECK_PATH;
   protected readonly decks = computed(() =>
-    sortDecksNewestFirst(this.adminDecks.decks()).map((deck) => ({
-      id: deck.id,
-      title: deck.title,
-      publishedDate: formatDeckDate(deck.publishedAt),
-      thumbnail: getDeckThumbnailPath(deck),
-      editPath: getAdminDeckEditPath(deck),
-      publicPath: getDeckPath(deck),
-    })),
+    sortDecksNewestFirst(this.adminDecks.decks()).map((deck) => rowOf(deck)),
   );
 
   constructor() {

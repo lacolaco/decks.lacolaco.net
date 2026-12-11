@@ -5,6 +5,7 @@ import {
   getDeckEmbedUrl,
   getDeckPdfUrl,
   getDeckRouteSegment,
+  type Deck,
 } from '../../../data/deck';
 import { DECKS } from '../../decks';
 import { SiteFooter } from '../../shared/site-footer';
@@ -15,6 +16,10 @@ import { DeckDescription } from './deck-description';
 import { DeckLinks } from './deck-links';
 import { ShareButton } from './share-button';
 import { YOUTUBE_ICON_PATH } from '../../shared/youtube-icon';
+
+function embedSourceUrl(deck: Deck | undefined): string | null {
+  return deck ? getDeckEmbedUrl(deck.source) : null;
+}
 
 @Component({
   selector: 'deck-detail',
@@ -102,11 +107,7 @@ export class DeckDetail {
   });
 
   protected readonly embedUrl = computed(() => {
-    const current = this.deck();
-    if (!current) {
-      return null;
-    }
-    const url = getDeckEmbedUrl(current.source);
+    const url = embedSourceUrl(this.deck());
     return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
   });
 

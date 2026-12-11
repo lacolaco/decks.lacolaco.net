@@ -5,6 +5,8 @@ import {
   isValidSlug,
   type Deck,
   type DeckLink,
+  type DeckOrId,
+  type DeckRouteKey,
   type DeckSource,
 } from './deck';
 
@@ -18,7 +20,7 @@ export const ADMIN_CACHE_PURGE_API_PATH = '/admin/api/cache/purge';
 /** Answers `{ signedIn }` from behind Cloudflare Access, so a page asks it whether the visitor is signed in. */
 export const ADMIN_SESSION_API_PATH = '/admin/api/session';
 
-export function getAdminDeckEditPath(deckOrId: Pick<Deck, 'id'> | string): string {
+export function getAdminDeckEditPath(deckOrId: DeckOrId): string {
   return `${ADMIN_DECKS_PATH}/${getDeckUrlId(deckOrId)}`;
 }
 
@@ -81,27 +83,48 @@ const CROCKFORD_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
+const isBlank = (text: string): boolean => text.trim().length === 0;
+
+/** Each `check*` function reports at most one message into `errors`; the first one reported is the field's error. */
+const firstOf = (errors: readonly string[]): string | undefined => errors[0];
+
+function checkNotBlank(errors: string[], text: string, message: string): void {
+  if (isBlank(text)) {
+    errors.push(message);
+  }
+}
+
+function checkMaxLength(errors: string[], text: string, max: number): void {
+  if (text.length > max) {
+    errors.push(`Use at most ${max} characters.`);
+  }
+}
+
 export function titleError(title: string): string | undefined {
-  if (title.trim().length === 0) {
-    return 'Enter a title.';
+  const errors: string[] = [];
+  checkNotBlank(errors, title, 'Enter a title.');
+  checkMaxLength(errors, title, MAX_TITLE_LENGTH);
+  return firstOf(errors);
+}
+
+function checkSlugPresent(errors: string[], slug: string): void {
+  if (slug.length === 0) {
+    errors.push('Enter a slug.');
   }
-  if (title.length > MAX_TITLE_LENGTH) {
-    return `Use at most ${MAX_TITLE_LENGTH} characters.`;
+}
+
+function checkSlugFormat(errors: string[], slug: string): void {
+  if (!isValidSlug(slug)) {
+    errors.push('Use lowercase letters, digits and single hyphens, such as why-write-tests.');
   }
-  return undefined;
 }
 
 export function slugError(slug: string): string | undefined {
-  if (slug.length === 0) {
-    return 'Enter a slug.';
-  }
-  if (!isValidSlug(slug)) {
-    return 'Use lowercase letters, digits and single hyphens, such as why-write-tests.';
-  }
-  if (slug.length > MAX_SLUG_LENGTH) {
-    return `Use at most ${MAX_SLUG_LENGTH} characters.`;
-  }
-  return undefined;
+  const errors: string[] = [];
+  checkSlugPresent(errors, slug);
+  checkSlugFormat(errors, slug);
+  checkMaxLength(errors, slug, MAX_SLUG_LENGTH);
+  return firstOf(errors);
 }
 
 /** The published time of a day, in the format the stored decks use. `null` for a day that does not exist. */
@@ -110,81 +133,148 @@ export function publishedAtOfDate(date: string): string | null {
   return DATE_PATTERN.test(date) && isValidPublishedAt(publishedAt) ? publishedAt : null;
 }
 
-export function publishedDateError(date: string): string | undefined {
+function checkDatePresent(errors: string[], date: string): void {
   if (date.length === 0) {
-    return 'Enter the published date.';
+    errors.push('Enter the published date.');
   }
-  return publishedAtOfDate(date) === null
-    ? 'Enter a date that exists, such as 2026-09-12.'
-    : undefined;
 }
+
+function checkDateExists(errors: string[], date: string): void {
+  if (publishedAtOfDate(date) === null) {
+    errors.push('Enter a date that exists, such as 2026-09-12.');
+  }
+}
+
+export function publishedDateError(date: string): string | undefined {
+  const errors: string[] = [];
+  checkDatePresent(errors, date);
+  checkDateExists(errors, date);
+  return firstOf(errors);
+}
+
+/** A Google Slides URL parsed into a deck source, or the reason it is not one. */
+export type GoogleSlidesUrlParse = { source: DeckSource } | { error: string };
+
+function parseUrl(input: string): URL | undefined {
+  try {
+    return new URL(input.trim());
+  } catch {
+    return undefined;
+  }
+}
+
+const isSlidesId = (id: string | undefined): id is string =>
+  id !== undefined && GOOGLE_SLIDES_ID_PATTERN.test(id);
+
+function checkSlidesHost(errors: string[], { protocol, hostname }: URL): void {
+  if (protocol !== 'https:' || hostname !== 'docs.google.com') {
+    errors.push('Use a Google Slides URL that starts with https://docs.google.com/presentation/.');
+  }
+}
+
+function checkSlidesPath(errors: string[], segments: readonly string[]): void {
+  if (segments[0] !== 'presentation' || segments[1] !== 'd') {
+    errors.push('Use the URL of a Google Slides presentation.');
+  }
+}
+
+function checkPublishedId(errors: string[], segments: readonly string[]): void {
+  if (segments[2] === 'e' && !isSlidesId(segments[3])) {
+    errors.push('The published id in the URL is missing or malformed.');
+  }
+}
+
+function checkPresentationId(errors: string[], segments: readonly string[]): void {
+  if (segments[2] !== 'e' && !isSlidesId(segments[2])) {
+    errors.push('The presentation id in the URL is missing or malformed.');
+  }
+}
+
+const pathSegments = ({ pathname }: URL): string[] => pathname.split('/').filter(Boolean);
+
+function checkSlidesSegments(errors: string[], segments: readonly string[]): void {
+  checkSlidesPath(errors, segments);
+  checkPublishedId(errors, segments);
+  checkPresentationId(errors, segments);
+}
+
+function slidesUrlFailures(url: URL): string[] {
+  const errors: string[] = [];
+  checkSlidesHost(errors, url);
+  checkSlidesSegments(errors, pathSegments(url));
+  return errors;
+}
+
+const googleSlidesSource = (presentationId: string, resourceKey: string | null): DeckSource =>
+  resourceKey
+    ? { kind: 'google-slides', presentationId, resourceKey }
+    : { kind: 'google-slides', presentationId };
+
+/** The source of a URL that `slidesUrlFailures` accepted. */
+function slidesSource(url: URL): DeckSource {
+  const segments = pathSegments(url);
+  const { searchParams } = url;
+  return segments[2] === 'e'
+    ? { kind: 'google-slides-published', publishedId: segments[3] }
+    : googleSlidesSource(segments[2], searchParams.get('resourcekey'));
+}
+
+function parseSlidesUrl(url: URL): GoogleSlidesUrlParse {
+  const failures = slidesUrlFailures(url);
+  return failures.length === 0 ? { source: slidesSource(url) } : { error: failures[0] };
+}
+
+const SLIDES_URL_UNPARSABLE =
+  'Enter a URL such as https://docs.google.com/presentation/d/<id>/edit.';
 
 /**
  * Parses a Google Slides URL into a deck source. Supported forms:
  * - https://docs.google.com/presentation/d/<id>/...[?resourcekey=<key>]
  * - https://docs.google.com/presentation/d/e/<publishedId>/pub...
  */
-export function parseGoogleSlidesUrl(input: string): { source: DeckSource } | { error: string } {
-  let url: URL;
-  try {
-    url = new URL(input.trim());
-  } catch {
-    return { error: 'Enter a URL such as https://docs.google.com/presentation/d/<id>/edit.' };
+export function parseGoogleSlidesUrl(input: string): GoogleSlidesUrlParse {
+  const url = parseUrl(input);
+  return url === undefined ? { error: SLIDES_URL_UNPARSABLE } : parseSlidesUrl(url);
+}
+
+function checkSlidesUrlParse(errors: string[], parsed: GoogleSlidesUrlParse): void {
+  if ('error' in parsed) {
+    errors.push(parsed.error);
   }
-  if (url.protocol !== 'https:' || url.hostname !== 'docs.google.com') {
-    return {
-      error: 'Use a Google Slides URL that starts with https://docs.google.com/presentation/.',
-    };
-  }
-  const segments = url.pathname.split('/').filter(Boolean);
-  if (segments[0] !== 'presentation' || segments[1] !== 'd') {
-    return { error: 'Use the URL of a Google Slides presentation.' };
-  }
-  if (segments[2] === 'e') {
-    const publishedId = segments[3];
-    if (!publishedId || !GOOGLE_SLIDES_ID_PATTERN.test(publishedId)) {
-      return { error: 'The published id in the URL is missing or malformed.' };
-    }
-    return { source: { kind: 'google-slides-published', publishedId } };
-  }
-  const presentationId = segments[2];
-  if (!presentationId || !GOOGLE_SLIDES_ID_PATTERN.test(presentationId)) {
-    return { error: 'The presentation id in the URL is missing or malformed.' };
-  }
-  const resourceKey = url.searchParams.get('resourcekey');
-  return {
-    source: resourceKey
-      ? { kind: 'google-slides', presentationId, resourceKey }
-      : { kind: 'google-slides', presentationId },
-  };
 }
 
 export function slidesUrlError(input: string): string | undefined {
-  if (input.trim().length === 0) {
-    return 'Enter the Google Slides URL.';
+  const errors: string[] = [];
+  checkNotBlank(errors, input, 'Enter the Google Slides URL.');
+  checkSlidesUrlParse(errors, parseGoogleSlidesUrl(input));
+  return firstOf(errors);
+}
+
+type FieldErrors = Partial<Record<DeckEntryField, string>>;
+
+function reportField(errors: FieldErrors, field: DeckEntryField, message: string | undefined) {
+  if (message !== undefined) {
+    errors[field] = message;
   }
-  const parsed = parseGoogleSlidesUrl(input);
-  return 'error' in parsed ? parsed.error : undefined;
+}
+
+function reportCommonFields(errors: FieldErrors, fields: DeckEntryFields): void {
+  reportField(errors, 'title', titleError(fields.title));
+  reportField(errors, 'slug', slugError(fields.slug));
+  reportField(errors, 'publishedDate', publishedDateError(fields.publishedDate));
+}
+
+function reportSlidesUrl(errors: FieldErrors, fields: DeckEntryFields): void {
+  if (fields.kind === 'google-slides') {
+    reportField(errors, 'slidesUrl', slidesUrlError(fields.slidesUrl));
+  }
 }
 
 /** The first message of every invalid field among the fields the chosen source uses (the PDF is checked apart, it is a file). */
-export function validateEntryFields(
-  fields: DeckEntryFields,
-): Partial<Record<DeckEntryField, string>> {
-  const checks: [DeckEntryField, string | undefined][] = [
-    ['title', titleError(fields.title)],
-    ['slug', slugError(fields.slug)],
-    ['publishedDate', publishedDateError(fields.publishedDate)],
-  ];
-  if (fields.kind === 'google-slides') {
-    checks.push(['slidesUrl', slidesUrlError(fields.slidesUrl)]);
-  }
-  const errors: Partial<Record<DeckEntryField, string>> = {};
-  for (const [field, message] of checks) {
-    if (message !== undefined) {
-      errors[field] = message;
-    }
-  }
+export function validateEntryFields(fields: DeckEntryFields): FieldErrors {
+  const errors: FieldErrors = {};
+  reportCommonFields(errors, fields);
+  reportSlidesUrl(errors, fields);
   return errors;
 }
 
@@ -192,71 +282,97 @@ export function linkTitleError(title: string): string | undefined {
   return title.trim().length === 0 ? 'Enter a link title.' : undefined;
 }
 
+function checkLinkUrlParsed(errors: string[], url: URL | undefined): void {
+  if (url === undefined) {
+    errors.push('Enter an https:// URL such as https://example.com.');
+  }
+}
+
+function checkHttps(errors: string[], url: URL | undefined): void {
+  if (url !== undefined && url.protocol !== 'https:') {
+    errors.push('Use an https:// URL.');
+  }
+}
+
+function checkHttpsUrl(errors: string[], url: URL | undefined): void {
+  checkLinkUrlParsed(errors, url);
+  checkHttps(errors, url);
+}
+
 export function linkUrlError(url: string): string | undefined {
-  const trimmed = url.trim();
-  if (trimmed.length === 0) {
-    return 'Enter a URL.';
+  const errors: string[] = [];
+  checkNotBlank(errors, url, 'Enter a URL.');
+  checkHttpsUrl(errors, parseUrl(url));
+  return firstOf(errors);
+}
+
+function checkYouTubeUrl(errors: string[], trimmedUrl: string): void {
+  if (!isBlank(trimmedUrl) && !isYouTubeUrl(trimmedUrl)) {
+    errors.push('Use a YouTube URL such as https://www.youtube.com/watch?v=<id>.');
   }
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return 'Enter an https:// URL such as https://example.com.';
-  }
-  return parsed.protocol === 'https:' ? undefined : 'Use an https:// URL.';
 }
 
 /** An empty recording means the deck has none. */
 export function recordingUrlError(url: string): string | undefined {
-  const trimmed = url.trim();
-  if (trimmed.length === 0) {
-    return undefined;
+  const errors: string[] = [];
+  checkYouTubeUrl(errors, url.trim());
+  return firstOf(errors);
+}
+
+function reportEdit(errors: DeckEditError[], field: DeckEditField, message: string | undefined) {
+  if (message !== undefined) {
+    errors.push({ field, message });
   }
-  return isYouTubeUrl(trimmed)
-    ? undefined
-    : 'Use a YouTube URL such as https://www.youtube.com/watch?v=<id>.';
+}
+
+function reportEditLink(errors: DeckEditError[], link: DeckLink, index: number): void {
+  reportEdit(errors, `links.${index}.title`, linkTitleError(link.title));
+  reportEdit(errors, `links.${index}.url`, linkUrlError(link.url));
+}
+
+function reportEditLinks(errors: DeckEditError[], fields: DeckEditFields): void {
+  for (const [index, link] of fields.links.entries()) {
+    reportEditLink(errors, link, index);
+  }
+}
+
+function reportBasicEditFields(errors: DeckEditError[], fields: DeckEditFields): void {
+  reportEdit(errors, 'title', titleError(fields.title));
+  reportEdit(errors, 'slug', slugError(fields.slug));
+  reportEdit(errors, 'publishedDate', publishedDateError(fields.publishedDate));
+}
+
+function reportEditRecording(errors: DeckEditError[], fields: DeckEditFields): void {
+  reportEdit(errors, 'recording', recordingUrlError(fields.recording));
 }
 
 /** Every invalid field of an edit form submission, in field order. */
 export function validateEditFields(fields: DeckEditFields): DeckEditError[] {
   const errors: DeckEditError[] = [];
-  const title = titleError(fields.title);
-  if (title !== undefined) {
-    errors.push({ field: 'title', message: title });
-  }
-  const slug = slugError(fields.slug);
-  if (slug !== undefined) {
-    errors.push({ field: 'slug', message: slug });
-  }
-  const date = publishedDateError(fields.publishedDate);
-  if (date !== undefined) {
-    errors.push({ field: 'publishedDate', message: date });
-  }
-  for (const [index, link] of fields.links.entries()) {
-    const lTitle = linkTitleError(link.title);
-    if (lTitle !== undefined) {
-      errors.push({ field: `links.${index}.title`, message: lTitle });
-    }
-    const lUrl = linkUrlError(link.url);
-    if (lUrl !== undefined) {
-      errors.push({ field: `links.${index}.url`, message: lUrl });
-    }
-  }
-  const recording = recordingUrlError(fields.recording);
-  if (recording !== undefined) {
-    errors.push({ field: 'recording', message: recording });
-  }
+  reportBasicEditFields(errors, fields);
+  reportEditLinks(errors, fields);
+  reportEditRecording(errors, fields);
   return errors;
+}
+
+function checkPdfNotEmpty(errors: string[], size: number): void {
+  if (size === 0) {
+    errors.push('The file is empty.');
+  }
+}
+
+function checkPdfNotLarge(errors: string[], size: number): void {
+  if (size > MAX_PDF_BYTES) {
+    errors.push(`The PDF is larger than ${MAX_PDF_BYTES / 1024 / 1024} MB.`);
+  }
 }
 
 /** The message for a PDF of `size` bytes, or `undefined` when the size is acceptable. */
 export function pdfSizeError(size: number): string | undefined {
-  if (size === 0) {
-    return 'The file is empty.';
-  }
-  return size > MAX_PDF_BYTES
-    ? `The PDF is larger than ${MAX_PDF_BYTES / 1024 / 1024} MB.`
-    : undefined;
+  const errors: string[] = [];
+  checkPdfNotEmpty(errors, size);
+  checkPdfNotLarge(errors, size);
+  return firstOf(errors);
 }
 
 function startsWith(bytes: Uint8Array, prefix: readonly number[]): boolean {
@@ -267,39 +383,44 @@ export const isPdf = (bytes: Uint8Array): boolean => startsWith(bytes, PDF_MAGIC
 export const isPng = (bytes: Uint8Array): boolean => startsWith(bytes, PNG_SIGNATURE);
 
 /** The R2 file name of a PDF deck, derived from its slug and id and never from a client's file name. */
-export function pdfFileName(deck: Pick<Deck, 'slug' | 'id'>): string {
-  return `${deck.slug}-${getDeckUrlId(deck)}.pdf`;
+export function pdfFileName(deck: DeckRouteKey): string {
+  const { slug } = deck;
+  return `${slug}-${getDeckUrlId(deck)}.pdf`;
+}
+
+const TIME_CHAR_COUNT = 10;
+const RANDOM_BYTE_COUNT = 10;
+
+/** The 48-bit timestamp as `TIME_CHAR_COUNT` Crockford base 32 characters, most significant first. */
+const encodeTime = (timestampMs: number): string =>
+  Array.from(
+    { length: TIME_CHAR_COUNT },
+    (_, index) =>
+      CROCKFORD_ALPHABET[Math.floor(timestampMs / 32 ** (TIME_CHAR_COUNT - 1 - index)) % 32],
+  ).join('');
+
+const toBits = (byte: number): string => byte.toString(2).padStart(8, '0');
+
+/** The random bytes as a bit string cut into 5-bit groups; leftover bits are dropped. */
+function encodeRandom(random: Uint8Array): string {
+  const bits = Array.from(random.subarray(0, RANDOM_BYTE_COUNT), toBits).join('');
+  return (bits.match(/.{5}/g) ?? [])
+    .map((group) => CROCKFORD_ALPHABET[parseInt(group, 2)])
+    .join('');
 }
 
 /** Generates a ULID: 48 bits of `timestampMs` and 80 random bits, in Crockford base 32. */
 export function generateUlid(timestampMs: number, random: Uint8Array): string {
-  let time = timestampMs;
-  const timeChars = new Array<string>(10);
-  for (let i = 9; i >= 0; i--) {
-    timeChars[i] = CROCKFORD_ALPHABET[time % 32];
-    time = Math.floor(time / 32);
-  }
-  let bitBuffer = 0;
-  let bitCount = 0;
-  const randomChars: string[] = [];
-  for (const byte of random.subarray(0, 10)) {
-    bitBuffer = ((bitBuffer << 8) | byte) & 0xffff;
-    bitCount += 8;
-    while (bitCount >= 5) {
-      bitCount -= 5;
-      randomChars.push(CROCKFORD_ALPHABET[(bitBuffer >> bitCount) & 31]);
-    }
-  }
-  return `${timeChars.join('')}${randomChars.join('')}`;
+  return `${encodeTime(timestampMs)}${encodeRandom(random)}`;
+}
+
+function generateUlidWhere(timestampMs: number, accepts: (id: string) => boolean): string {
+  const id = generateUlid(timestampMs, crypto.getRandomValues(new Uint8Array(RANDOM_BYTE_COUNT)));
+  return accepts(id) ? id : generateUlidWhere(timestampMs, accepts);
 }
 
 /** Generates a ULID whose URL id (the last 8 characters) no existing deck uses. */
 export function generateUniqueUlid(timestampMs: number, existing: readonly Deck[]): string {
   const usedUrlIds = new Set(existing.map((deck) => getDeckUrlId(deck)));
-  for (;;) {
-    const id = generateUlid(timestampMs, crypto.getRandomValues(new Uint8Array(10)));
-    if (!usedUrlIds.has(getDeckUrlId(id))) {
-      return id;
-    }
-  }
+  return generateUlidWhere(timestampMs, (id) => !usedUrlIds.has(getDeckUrlId(id)));
 }

@@ -1,12 +1,5 @@
-import {
-  Component,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  inject,
-  input,
-  signal,
-} from '@angular/core';
+import { Component, ElementRef, afterNextRender, inject, input, signal } from '@angular/core';
+import { injectPopupMenu } from '../../shared/popup-menu';
 
 interface ShareLink {
   readonly name: string;
@@ -46,13 +39,41 @@ const SHARE_TARGETS: readonly {
   },
 ];
 
+function currentUrl(): string {
+  return location.origin + location.pathname;
+}
+
+function shareLinks(title: string, url: string): readonly ShareLink[] {
+  return SHARE_TARGETS.map((target) => ({
+    name: target.name,
+    icon: target.icon,
+    href: target.href(title, url),
+  }));
+}
+
+// Many share targets ignore `title`; `text` carries the title to them as well.
+function shareData(title: string): ShareData {
+  return { title, text: title, url: currentUrl() };
+}
+
+function isAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
+function ignoreAbort(error: unknown): void {
+  // Closing the share sheet rejects with AbortError; it is not a failure.
+  if (!isAbort(error)) {
+    throw error;
+  }
+}
+
 @Component({
   selector: 'deck-share-button',
   host: {
     '(document:click)': 'closeIfOutside($event)',
     '(document:focusin)': 'closeIfOutside($event)',
     // A click or focus inside the cross-origin slide iframe reaches the document as neither.
-    '(window:blur)': 'menu.set(null)',
+    '(window:blur)': 'dismiss()',
   },
   template: `
     @if (canShare() !== null) {
@@ -62,7 +83,7 @@ const SHARE_TARGETS: readonly {
         class="control icon-button share-button"
         aria-label="Share"
         aria-haspopup="menu"
-        [attr.aria-expanded]="menu() !== null"
+        [attr.aria-expanded]="menu.isOpen()"
         (click)="toggle()"
         (keydown)="$event.stopPropagation()"
       >
@@ -82,13 +103,13 @@ const SHARE_TARGETS: readonly {
           <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
         </svg>
       </button>
-      @if (menu(); as links) {
+      @if (menu.content(); as links) {
         <ul
           class="share-menu"
           role="menu"
           tabindex="-1"
           aria-label="Share"
-          (keydown)="onMenuKeydown($event)"
+          (keydown)="menu.onKeydown($event)"
         >
           @if (canShare()) {
             <li role="none">
@@ -119,7 +140,7 @@ const SHARE_TARGETS: readonly {
                 target="_blank"
                 rel="noopener"
                 [href]="link.href"
-                (click)="close()"
+                (click)="menu.close()"
               >
                 <svg aria-hidden="true" class="target-icon" viewBox="0 0 24 24" fill="currentColor">
                   <path [attr.d]="link.icon" />
@@ -136,14 +157,17 @@ const SHARE_TARGETS: readonly {
 })
 export class ShareButton {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly injector = inject(Injector);
   readonly title = input.required<string>();
 
   // Null on the server and until the first browser render, so both render the same markup (no button).
   // True where the Web Share API exists: the menu then starts with an item that opens the OS share sheet.
   protected readonly canShare = signal<boolean | null>(null);
-  /** The open menu's links, or null while it is closed. */
-  protected readonly menu = signal<readonly ShareLink[] | null>(null);
+  /** The open menu's links. */
+  protected readonly menu = injectPopupMenu<readonly ShareLink[]>({
+    button: '.share-button',
+    items: '.share-target',
+    initial: '.share-target',
+  });
 
   constructor() {
     afterNextRender(() => {
@@ -152,69 +176,20 @@ export class ShareButton {
   }
 
   protected toggle(): void {
-    if (this.menu()) {
-      this.menu.set(null);
-      return;
-    }
-    const url = location.origin + location.pathname;
-    this.menu.set(
-      SHARE_TARGETS.map((target) => ({
-        name: target.name,
-        icon: target.icon,
-        href: target.href(this.title(), url),
-      })),
-    );
-    afterNextRender(() => this.host.querySelector<HTMLElement>('.share-target')?.focus(), {
-      injector: this.injector,
-    });
+    this.menu.toggle(() => shareLinks(this.title(), currentUrl()));
   }
 
-  protected onMenuKeydown(event: KeyboardEvent): void {
-    // Keys pressed in the menu belong to it; the PDF viewer turns pages on arrow keys at the window.
-    event.stopPropagation();
-    if (event.key === 'Escape' || event.key === 'Tab') {
-      // The menu stays in the DOM until the next render; inert takes it out of the tab order,
-      // so Tab moves on from the button to what follows the menu.
-      (event.currentTarget as HTMLElement).inert = true;
-      this.close();
-      return;
-    }
-    const items = [...this.host.querySelectorAll<HTMLElement>('.share-target')];
-    const current = items.indexOf(event.target as HTMLElement);
-    const next = {
-      ArrowDown: (current + 1) % items.length,
-      ArrowUp: (current - 1 + items.length) % items.length,
-      Home: 0,
-      End: items.length - 1,
-    }[event.key];
-    if (next !== undefined) {
-      event.preventDefault();
-      items[next].focus();
-    }
-  }
-
-  protected close(): void {
-    this.menu.set(null);
-    this.host.querySelector<HTMLElement>('.share-button')?.focus();
+  protected dismiss(): void {
+    this.menu.dismiss();
   }
 
   protected closeIfOutside(event: Event): void {
-    if (this.menu() && !this.host.contains(event.target as Node)) {
-      this.menu.set(null);
-    }
+    this.menu.dismissIfOutside(event, this.host);
   }
 
   // Called straight from the click, so the browser still counts the share as the visitor's action.
   protected shareNative(): void {
-    this.close();
-    // Many share targets ignore `title`; `text` carries the title to them as well.
-    void navigator
-      .share({ title: this.title(), text: this.title(), url: location.origin + location.pathname })
-      .catch((error: unknown) => {
-        // Closing the share sheet rejects with AbortError; it is not a failure.
-        if (!(error instanceof DOMException && error.name === 'AbortError')) {
-          throw error;
-        }
-      });
+    this.menu.close();
+    void navigator.share(shareData(this.title())).catch(ignoreAbort);
   }
 }

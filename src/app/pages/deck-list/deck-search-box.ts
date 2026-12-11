@@ -1,4 +1,5 @@
-import { Component, ElementRef, Injector, afterNextRender, inject, model } from '@angular/core';
+import { Component, ElementRef, Injector, inject, model } from '@angular/core';
+import { focusAfterRender } from '../../shared/focus-after-render';
 
 /** The list page's search control: a button in the site header that turns into the search field in place. */
 @Component({
@@ -76,30 +77,23 @@ export class DeckSearchBox {
 
   protected openField(): void {
     this.open.set(true);
-    this.focusAfterRender('.search-input');
+    focusAfterRender(this.injector, this.host, '.search-input');
   }
 
   /** Ends the search: the list shows every deck again. */
   protected close(): void {
     this.query.set('');
     this.open.set(false);
-    this.focusAfterRender('.search-open');
+    focusAfterRender(this.injector, this.host, '.search-open');
   }
 
   /** The focus leaving an empty field and its close button closes it; moving between the two does not. */
   protected closeIfLeftEmpty(event: FocusEvent): void {
-    const field = event.currentTarget as HTMLElement;
-    if (this.query() === '' && !field.contains(event.relatedTarget as Node | null)) {
+    if (
+      this.query() === '' &&
+      !(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)
+    ) {
       this.open.set(false);
     }
-  }
-
-  private focusAfterRender(selector: string): void {
-    afterNextRender(
-      () => {
-        this.host.querySelector<HTMLElement>(selector)?.focus();
-      },
-      { injector: this.injector },
-    );
   }
 }

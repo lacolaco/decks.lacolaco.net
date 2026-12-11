@@ -7,8 +7,8 @@ import {
   withViewTransitions,
 } from '@angular/router';
 import { routes } from './app.routes';
-import { trackDeckTransition } from './shared/deck-transition';
-import { providePageViewEvents } from './shared/site-events';
+import { trackDeckTransition } from './shared/track-deck-transition';
+import { providePageViewEvents } from './shared/page-view-events';
 
 export const appConfig: ApplicationConfig = {
   providers: [

@@ -1,19 +1,12 @@
-import {
-  Component,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  inject,
-  input,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, ElementRef, inject, input, viewChild } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { SITE_NAME } from '../../data/deck';
 import { ADMIN_PATH } from '../../data/deck-entry';
 import { AdminSession } from './admin-session';
-import { ThemeService, type ThemeSetting } from './theme';
+import { injectPopupMenu } from './popup-menu';
+import { ThemeService } from './theme';
+import type { ThemeSetting } from './theme-setting';
 import { ThemeIcon } from './theme-icon';
 
 const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
@@ -28,7 +21,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
     '(document:click)': 'closeIfOutside($event)',
     '(document:focusin)': 'closeIfOutside($event)',
     // A click or focus inside the cross-origin slide iframe reaches the document as neither.
-    '(window:blur)': 'themeOpen.set(false)',
+    '(window:blur)': 'dismissThemeMenu()',
   },
   imports: [NgOptimizedImage, RouterLink, ThemeIcon],
   template: `
@@ -78,13 +71,13 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
               <circle cx="5" cy="19" r="1" />
             </svg>
           </a>
-          <div class="theme-menu" #themeMenu>
+          <div class="theme-menu" #themeMenuArea>
             <button
               type="button"
               class="control icon-button header-action theme-button"
               aria-label="Theme"
               aria-haspopup="menu"
-              [attr.aria-expanded]="themeOpen()"
+              [attr.aria-expanded]="themeMenu.isOpen()"
               (click)="toggleThemeMenu()"
             >
               <svg
@@ -106,13 +99,13 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
                 <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
               </svg>
             </button>
-            @if (themeOpen()) {
+            @if (themeMenu.isOpen()) {
               <ul
                 class="theme-options"
                 role="menu"
                 tabindex="-1"
                 aria-label="Theme"
-                (keydown)="onMenuKeydown($event)"
+                (keydown)="themeMenu.onKeydown($event)"
               >
                 @for (option of themeOptions; track option.value) {
                   <li role="none">
@@ -165,68 +158,35 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
   styleUrl: './site-header.css',
 })
 export class SiteHeader {
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly injector = inject(Injector);
   protected readonly siteName = SITE_NAME;
   protected readonly theme = inject(ThemeService);
   protected readonly adminSession = inject(AdminSession);
   protected readonly adminPath = ADMIN_PATH;
   protected readonly themeOptions = THEME_OPTIONS;
-  protected readonly themeOpen = signal(false);
-  private readonly themeMenu = viewChild.required<ElementRef<HTMLElement>>('themeMenu');
+  protected readonly themeMenu = injectPopupMenu<true>({
+    button: '.theme-button',
+    items: '.theme-option',
+    initial: '.theme-option[aria-checked="true"]',
+  });
+  private readonly themeMenuArea = viewChild.required<ElementRef<HTMLElement>>('themeMenuArea');
   readonly isHome = input(false);
   /** Set while the projected page action is expanded; on a narrow screen it then takes the whole row. */
   readonly pageActionExpanded = input(false);
 
   protected toggleThemeMenu(): void {
-    this.themeOpen.update((open) => !open);
-    if (this.themeOpen()) {
-      afterNextRender(
-        () => {
-          this.host.querySelector<HTMLElement>('.theme-option[aria-checked="true"]')?.focus();
-        },
-        { injector: this.injector },
-      );
-    }
+    this.themeMenu.toggle(() => true);
   }
 
   protected selectTheme(setting: ThemeSetting): void {
     this.theme.select(setting);
-    this.closeThemeMenu();
+    this.themeMenu.close();
   }
 
-  protected onMenuKeydown(event: KeyboardEvent): void {
-    // Keys pressed in the menu belong to it; the PDF viewer turns pages on arrow keys at the window.
-    event.stopPropagation();
-    if (event.key === 'Escape' || event.key === 'Tab') {
-      // The menu stays in the DOM until the next render; inert takes it out of the tab order,
-      // so Tab moves on from the button to what follows the menu.
-      (event.currentTarget as HTMLElement).inert = true;
-      this.closeThemeMenu();
-      return;
-    }
-    const options = [...this.host.querySelectorAll<HTMLElement>('.theme-option')];
-    const current = options.indexOf(event.target as HTMLElement);
-    const next = {
-      ArrowDown: (current + 1) % options.length,
-      ArrowUp: (current - 1 + options.length) % options.length,
-      Home: 0,
-      End: options.length - 1,
-    }[event.key];
-    if (next !== undefined) {
-      event.preventDefault();
-      options[next].focus();
-    }
+  protected dismissThemeMenu(): void {
+    this.themeMenu.dismiss();
   }
 
   protected closeIfOutside(event: Event): void {
-    if (this.themeOpen() && !this.themeMenu().nativeElement.contains(event.target as Node)) {
-      this.themeOpen.set(false);
-    }
-  }
-
-  private closeThemeMenu(): void {
-    this.themeOpen.set(false);
-    this.host.querySelector<HTMLElement>('.theme-button')?.focus();
+    this.themeMenu.dismissIfOutside(event, this.themeMenuArea().nativeElement);
   }
 }
