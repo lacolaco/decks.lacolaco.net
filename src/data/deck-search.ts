@@ -105,10 +105,20 @@ function searchByTerms<T extends Pick<Deck, 'title'>>(
   return [...decksRanked(ranked, 'exact'), ...decksRanked(ranked, 'approximate')];
 }
 
+const isEmpty = (terms: readonly string[]): boolean => terms.length === 0;
+
+// A query with no terms filters nothing, so no title is read.
+function filterByTerms<T extends Pick<Deck, 'title'>>(
+  decks: readonly T[],
+  terms: readonly string[],
+): T[] {
+  return isEmpty(terms) ? [...decks] : searchByTerms(decks, terms);
+}
+
 /** Filters decks by title. Exact matches come first, approximate ones after, each in input order. */
 export function searchDecks<T extends Pick<Deck, 'title'>>(
   decks: readonly T[],
   query: string,
 ): T[] {
-  return searchByTerms(decks, normalize(query).split(/\s+/).filter(Boolean));
+  return filterByTerms(decks, normalize(query).split(/\s+/).filter(Boolean));
 }

@@ -127,6 +127,7 @@ function assertDeclaredLength(length: number, maxBytes: number): void {
   }
 }
 
+/** Copies `chunk` into `bytes` at `offset` and returns the offset after it. */
 function placeAt(bytes: Uint8Array, chunk: Uint8Array, offset: number): number {
   const { byteLength } = chunk;
   bytes.set(chunk, offset);
@@ -153,8 +154,15 @@ class BodyBuffer {
 
   toBytes(): Uint8Array<ArrayBuffer> {
     const bytes = new Uint8Array(this.size);
-    this.chunks.reduce((offset, chunk) => placeAt(bytes, chunk, offset), 0);
+    this.copyInto(bytes);
     return bytes;
+  }
+
+  private copyInto(bytes: Uint8Array): void {
+    let offset = 0;
+    for (const chunk of this.chunks) {
+      offset = placeAt(bytes, chunk, offset);
+    }
   }
 
   private add(chunk: Uint8Array): void {

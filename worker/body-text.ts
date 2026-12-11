@@ -38,7 +38,14 @@ class BoundedText {
   private add(chunk: Uint8Array): void {
     const { byteLength } = chunk;
     this.size += byteLength;
-    this.text += this.decoder.decode(chunk, { stream: true });
+    this.decodeWithinLimit(chunk);
+  }
+
+  // A chunk past the limit is not decoded; the body is answered with `null`.
+  private decodeWithinLimit(chunk: Uint8Array): void {
+    if (this.size <= this.maxBytes) {
+      this.text += this.decoder.decode(chunk, { stream: true });
+    }
   }
 
   private wantsMore(result: ReadableStreamReadResult<Uint8Array>): boolean {
