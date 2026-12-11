@@ -7,6 +7,7 @@
 // `--compare` exits 0 only when every element in every state has the same computed style as the baseline.
 // Elements are keyed by their position in the DOM, so class renames do not count as a difference.
 // Custom properties are skipped, so adding or renaming a token does not count; the values they produce do.
+import './help.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';

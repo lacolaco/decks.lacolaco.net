@@ -3,6 +3,7 @@
 // the validation messages, the result link, the registered deck and the console. Local instances only: it signs in with
 // a token from the test Access issuer that `launch` starts, and it removes the decks it adds.
 // Usage: node .claude/skills/verify-deck/browser-admin.mjs [--shots <dir>]
+import './help.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

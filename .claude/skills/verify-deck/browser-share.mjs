@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // Drives the share button of the deck page in a real Chrome (playwright-core, channel `chrome`) against a local instance:
 // its menu of share targets, which starts with the OS share sheet where navigator.share exists.
+// Checks the server render without it; the menu with a stubbed navigator.share, 5 items whose first passes
+// { title, text, url }, and without it, 4 items: links, every way to close it, keys, menu edge and overflow, glyph
+// alignment to the viewer edge and unchanged layout in both.
 // Usage: node .claude/skills/verify-deck/browser-share.mjs [--base <url>] [--shots <dir>]
 // Writes .verify/evidence/<stamp>-browser-share.json; exit code 0 only when every check passed.
 // --shots saves the open menu (4 and 5 items) of the Google Slides deck at each width in light and dark.
+import './help.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';

@@ -36,5 +36,4 @@ The maintained source for verifying what a visitor can do. Read this, then the m
 - Record the feature ID and the base URL with every artifact.
 - A proof of one feature that has both an HTTP and a browser part is incomplete with only one of them.
 - Report a step that could not run with the command tried and the unmet precondition.
-- Each feature file has an H1, the behaviour a visitor sees (and where its state lives, when that matters for driving it), then exactly four H2 sections: `Sub-features`, `How to get to it (user POV)`, `Driving it with <harness>`, `Gotchas`.
 - A feature whose page has controls or menus is not proven without `browser-axe.mjs` (0 violations).
