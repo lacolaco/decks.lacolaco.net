@@ -100,9 +100,17 @@ const SCRIPT_SELECTORS = [
   DATA_URL_SELECTOR,
 ];
 
+/** A route that names its component instead of loading it lazily; tests route to stub components. */
+const EAGER_ROUTE_SELECTOR =
+  "ObjectExpression:has(> Property[key.name='path']) > Property[key.name='component']";
+
 /** Restricted syntax of the app's TypeScript. */
 const TS_RESTRICTED_SYNTAX = [
   'error',
+  {
+    selector: EAGER_ROUTE_SELECTOR,
+    message: 'Lazy-load the route with `loadComponent: () => import(...)`.',
+  },
   {
     // `import()` and `require()` reach the modules `no-restricted-imports` checks.
     selector:
@@ -229,7 +237,9 @@ module.exports = defineConfig([
       'stoic-angular/no-template-url': 'error',
       'stoic-angular/no-inline-styles': 'error',
       'no-restricted-syntax': TS_RESTRICTED_SYNTAX.filter(
-        (entry) => typeof entry !== 'object' || entry.selector !== DATA_URL_SELECTOR,
+        (entry) =>
+          typeof entry !== 'object' ||
+          ![DATA_URL_SELECTOR, EAGER_ROUTE_SELECTOR].includes(entry.selector),
       ),
     },
   },
