@@ -30,30 +30,32 @@ function nextColumn(column: readonly number[], term: readonly string[], char: st
 }
 
 /**
- * Sellers' algorithm: the edit distance from `term` to the best substring of the text that ends at the
- * last character read, kept as the last column of the edit-distance table.
+ * Sellers' algorithm: whether some substring of `text` is within `maxEdits` edits of `term`. Each column of the
+ * edit-distance table holds, in its last cell, the distance to the best substring ending at that character.
  */
-class SubstringDistance {
-  private column: number[];
+class ApproximateSearch {
+  constructor(
+    private readonly text: readonly string[],
+    private readonly term: readonly string[],
+    private readonly maxEdits: number,
+  ) {}
 
-  constructor(private readonly term: readonly string[]) {
-    this.column = initialColumn(term);
+  /** Reads the text from `index` on with `column` as the current column, and stops at the first match. */
+  matchesFrom(column: readonly number[], index: number): boolean {
+    return this.isWithin(column) || (index < this.text.length && this.matchesNext(column, index));
   }
 
-  isWithin(maxEdits: number): boolean {
-    return this.column[this.column.length - 1] <= maxEdits;
+  private matchesNext(column: readonly number[], index: number): boolean {
+    return this.matchesFrom(nextColumn(column, this.term, this.text[index]), index + 1);
   }
 
-  readIsWithin(char: string, maxEdits: number): boolean {
-    this.column = nextColumn(this.column, this.term, char);
-    return this.isWithin(maxEdits);
+  private isWithin(column: readonly number[]): boolean {
+    return column[column.length - 1] <= this.maxEdits;
   }
 }
 
-/** True when some substring of `text` is within `maxEdits` edits of `term`. `some` stops at the first such end. */
 function matchesApproximately(text: readonly string[], term: readonly string[], maxEdits: number) {
-  const distance = new SubstringDistance(term);
-  return distance.isWithin(maxEdits) || text.some((char) => distance.readIsWithin(char, maxEdits));
+  return new ApproximateSearch(text, term, maxEdits).matchesFrom(initialColumn(term), 0);
 }
 
 type Match = 'exact' | 'approximate' | 'none';
