@@ -8,7 +8,7 @@ allowBuilds:
   msgpackr-extract: false
   workerd: true
 
-# The owner's own package, adopted on the day of its release.
+# The owner's own package, adopted on the day of its release. Remove once 2.0.0 is older than minimumReleaseAge.
 minimumReleaseAgeExclude:
   - eslint-plugin-stoic-angular@2.0.0
 

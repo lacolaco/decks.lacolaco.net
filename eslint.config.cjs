@@ -104,16 +104,6 @@ const SCRIPT_SELECTORS = [
 const TS_RESTRICTED_SYNTAX = [
   'error',
   {
-    selector:
-      "Decorator[expression.callee.name='Component'] Property:matches([key.name='templateUrl'], [key.value='templateUrl'])",
-    message: 'Write the template inline.',
-  },
-  {
-    selector:
-      "Decorator[expression.callee.name='Component'] Property:matches([key.name='styles'], [key.value='styles'])",
-    message: 'Write styles in a CSS file referenced by styleUrl.',
-  },
-  {
     // `import()` and `require()` reach the modules `no-restricted-imports` checks.
     selector:
       "ImportExpression[source.type!='Literal'], ImportExpression[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], ImportDeclaration[source.value=/^@angular\\/forms\\/(?!signals$)/], ExportNamedDeclaration[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], ExportAllDeclaration[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], CallExpression[callee.name='require'], TSImportType[argument.literal.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], TSImportType[argument.literal.value=/(^|\\/)node_modules(\\/|$)/], :matches(ImportDeclaration, ImportExpression, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/(^|\\/)node_modules(\\/|$)/]",
@@ -234,7 +224,10 @@ module.exports = defineConfig([
   },
   {
     files: ['src/**/*.spec.ts'],
+    plugins: { 'stoic-angular': stoicAngular },
     rules: {
+      'stoic-angular/no-template-url': 'error',
+      'stoic-angular/no-inline-styles': 'error',
       'no-restricted-syntax': TS_RESTRICTED_SYNTAX.filter(
         (entry) => typeof entry !== 'object' || entry.selector !== DATA_URL_SELECTOR,
       ),
