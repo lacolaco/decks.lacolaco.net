@@ -5,6 +5,7 @@
 //   seed   applies migrations/ to the local D1 and puts the cached objects into the local R2
 //   remove-deck <url id>  deletes one deck's row from the local D1 and its files from the local R2 (a deck the admin journey added)
 // The local state lives in .cloudflare/state, where the Cloudflare Vite plugin reads it.
+import './help.mjs';
 import { spawn } from 'node:child_process';
 import {
   existsSync,

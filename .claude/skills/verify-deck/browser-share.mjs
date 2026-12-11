@@ -4,6 +4,7 @@
 // Usage: node .claude/skills/verify-deck/browser-share.mjs [--base <url>] [--shots <dir>]
 // Writes .verify/evidence/<stamp>-browser-share.json; exit code 0 only when every check passed.
 // --shots saves the open menu (4 and 5 items) of the Google Slides deck at each width in light and dark.
+import './help.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';

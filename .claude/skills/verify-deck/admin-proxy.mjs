@@ -3,6 +3,7 @@
 // from the test Access issuer, as Cloudflare Access does for the signed-in owner. `launch` starts it; local targets only.
 // Usage: node .claude/skills/verify-deck/admin-proxy.mjs --target <instance url> --token-url <issuer token url>
 //   (prints {"url":"http://localhost:<port>"} and keeps running)
+import './help.mjs';
 import { createServer, request } from 'node:http';
 
 const option = (name) => process.argv[process.argv.indexOf(`--${name}`) + 1];

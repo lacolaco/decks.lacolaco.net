@@ -2,6 +2,7 @@
 // Drives the search of the list page in Chrome the way a visitor does and checks what shows:
 // the header button, the field it opens in the header row, the filtering and the ways to close it.
 // Usage: node .claude/skills/verify-deck/browser-search.mjs [--base <url>] [--width <px>] [--shots <dir>]
+import './help.mjs';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';

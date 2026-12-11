@@ -2,6 +2,19 @@
 // Launches, checks, drives and stops a decks.lacolaco.net instance for verification.
 // `launch` serves the build with a local D1 and R2 (see assets.mjs).
 // Usage: node .claude/skills/verify-deck/control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <id>]
+//   launch  fills .cache/r2/ with `assets.mjs fetch` when its manifest is missing, seeds the local D1 and R2, starts
+//           `vite preview`, the test Access issuer and the admin proxy detached, and waits up to 60s until the list
+//           answers 200 with deck cards. Prints {"ready":true,"pid":…,"url":…,"adminUrl":…}. The port is Vite's
+//           (4173 or the next free one), remembered in .verify/instance.json: one instance per checkout.
+//           /admin on `url` answers 403, as without Cloudflare Access; `adminUrl` adds a test token to every request.
+//   doctor  read-only. "healthy": true when the launched process is alive (local only) and the list answers 200 with
+//           the site title and deck cards; an unreachable target reports false with the fetch error.
+//   http    runs every HTTP journey, or one with --feature, and writes one JSON per journey with every check, its
+//           status, headers and result to .verify/evidence/. Exit 0 only when every check passed.
+//   stop    kills only the process groups `launch` started, waits until they are gone, and removes instance.json
+//           and the logs. .verify/evidence/ survives.
+//   --base <url>  targets another instance, such as https://decks.lacolaco.net, instead of the launched one.
+import './help.mjs';
 import { Blob } from 'node:buffer';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -1675,7 +1688,7 @@ async function stop() {
 const commands = { launch, doctor, http, stop };
 if (!commands[command]) {
   console.error(
-    'Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <list|redirect|pdf|seo|cache|security|feed|brand|footer|social|notfound|theme|events|admin>]',
+    `Usage: control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <${Object.keys(journeys).join('|')}>]`,
   );
   process.exit(2);
 }

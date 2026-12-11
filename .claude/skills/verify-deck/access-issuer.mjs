@@ -6,6 +6,7 @@
 //     aud      the audience of the token
 //     expires  seconds until `exp` (default 3600; negative for an expired token)
 //     signer   `other` signs with a key the certs do not list
+import './help.mjs';
 import { createServer } from 'node:http';
 import { generateKeyPairSync, sign } from 'node:crypto';
 
