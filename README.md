@@ -4,6 +4,17 @@ Source of <https://decks.lacolaco.net>, the list of lacolaco's slide decks. Each
 
 The site is an Angular application rendered per request on a Cloudflare Worker (`worker/`). The decks live in a Cloudflare D1 database and the PDFs and thumbnails in a Cloudflare R2 bucket, so adding a deck needs neither a build nor a deploy. The Worker serves the built JS, CSS and icons from static assets and answers every other request itself.
 
+The repository is public as an example of an Angular application. Pull requests are not accepted.
+
+## Reading the code
+
+- Server rendering on a Cloudflare Worker: `worker/index.ts` passes each request to `AngularAppEngine` (`src/server.ts`) with the decks as the request context. `src/app/app.routes.server.ts` renders the list, the deck pages, the admin pages and the not-found page per request.
+- Handing data from the server render to the browser: `DECKS` (`src/app/decks.ts`) reads `REQUEST_CONTEXT` on the server and `TransferState` in the browser.
+- Signal Forms: the admin forms under `src/app/pages/admin/` use `@angular/forms/signals`.
+- View transitions between the list and a deck page: `withViewTransitions` in `src/app/app.config.ts` and `src/app/shared/track-deck-transition.ts`.
+- A PDF viewer on pdf.js: `src/app/pdf-viewer/`. The rest of the application imports it only through `index.ts`, which the lint enforces.
+- Lint rules: `eslint.config.cjs`, with angular-eslint and `eslint-plugin-stoic-angular`.
+
 ## Requirements
 
 - Node.js in the version of `.node-version`
@@ -41,7 +52,7 @@ pnpm run check        # lint, type-check and format check
 pnpm test             # unit tests of the application and the Worker
 ```
 
-Run both before opening a pull request.
+Both run in Cloudflare Workers Builds before every deploy.
 
 ## Build
 
