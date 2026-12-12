@@ -4,17 +4,15 @@ import { RouterLink } from '@angular/router';
 import { sortDecksNewestFirst } from '../../../data/deck';
 import { searchDecks } from '../../../data/deck-search';
 import { DECKS } from '../../decks';
-import { DECK_MEDIA_TRANSITION_NAME } from '../../shared/deck-media-transition-name';
-import { DeckTransition } from '../../shared/deck-transition';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
+import { injectDeckCardTransition } from '../../shared/view-transition';
 import { YOUTUBE_ICON_PATH } from '../../shared/youtube-icon';
 import { LIST_DESCRIPTION } from '../../social-tags';
 import { settleAnnouncedCount } from './announced-count';
 import { type DeckCardView, toCardView } from './deck-card-view';
 import { DeckSearchBox } from './deck-search-box';
 import { fitThumbnails } from './thumbnail-fit';
-import { keepTransitionCardVisible } from './transition-scroll';
 
 @Component({
   selector: 'deck-list',
@@ -39,9 +37,7 @@ import { keepTransitionCardVisible } from './transition-scroll';
                 <a class="deck-card" [routerLink]="deck.path">
                   <div
                     class="thumbnail-frame"
-                    [style.view-transition-name]="
-                      deck.path === transitionPath() ? mediaTransitionName : null
-                    "
+                    [style.view-transition-name]="thumbnailTransitionName(deck.path)"
                   >
                     <img
                       [ngSrc]="deck.thumbnailPath"
@@ -86,13 +82,8 @@ export class DeckList {
   protected readonly description = LIST_DESCRIPTION;
   protected readonly query = signal('');
   protected readonly searchOpen = signal(false);
-  protected readonly mediaTransitionName = DECK_MEDIA_TRANSITION_NAME;
   protected readonly youtubeIconPath = YOUTUBE_ICON_PATH;
-  private readonly deckTransition = inject(DeckTransition);
-  protected readonly transitionPath = computed(() => {
-    const segment = this.deckTransition.segment();
-    return segment === null ? null : `/${segment}`;
-  });
+  protected readonly thumbnailTransitionName = injectDeckCardTransition();
 
   protected readonly cards = computed<readonly DeckCardView[]>(() =>
     sortDecksNewestFirst(this.decks).map(toCardView),
@@ -107,7 +98,6 @@ export class DeckList {
     afterNextRender(() => {
       fitThumbnails(host);
     });
-    keepTransitionCardVisible(host, this.transitionPath);
     settleAnnouncedCount(this.visibleCards, this.announcedCount);
   }
 }

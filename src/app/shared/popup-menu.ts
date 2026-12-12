@@ -1,6 +1,4 @@
-import { ElementRef, Injector, computed, inject, signal } from '@angular/core';
-import { focusAfterRender } from './focus-after-render';
-import { handleMenuKeydown, menuItems } from './menu-keyboard';
+import { ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 
 /** Where a popup menu lives inside its component. */
 export interface PopupMenuSelectors {
@@ -10,6 +8,67 @@ export interface PopupMenuSelectors {
   readonly items: string;
   /** The item that takes the focus when the menu opens. */
   readonly initial: string;
+}
+
+/** Focuses the first match of `selector` in `host` once the next render has put it in the DOM. */
+export function focusAfterRender(injector: Injector, host: HTMLElement, selector: string): void {
+  afterNextRender(
+    () => {
+      host.querySelector<HTMLElement>(selector)?.focus();
+    },
+    { injector },
+  );
+}
+
+type MenuKeyHandler = (event: KeyboardEvent, items: HTMLElement[], close: () => void) => void;
+
+const leaveMenu: MenuKeyHandler = (event, _items, close) => {
+  // The menu stays in the DOM until the next render; inert takes it out of the tab order,
+  // so Tab moves on from the button to what follows the menu.
+  (event.currentTarget as HTMLElement).inert = true;
+  close();
+};
+
+/** Moves the focus to the item at the index `indexFor` gives for the focused item's index and the item count. */
+function focusItem(indexFor: (current: number, count: number) => number): MenuKeyHandler {
+  return (event, items) => {
+    event.preventDefault();
+    items[indexFor(items.indexOf(event.target as HTMLElement), items.length)].focus();
+  };
+}
+
+const MENU_KEY_HANDLERS: Record<string, MenuKeyHandler> = {
+  Escape: leaveMenu,
+  Tab: leaveMenu,
+  ArrowDown: focusItem((current, count) => (current + 1) % count),
+  ArrowUp: focusItem((current, count) => (current - 1 + count) % count),
+  Home: focusItem(() => 0),
+  End: focusItem((_current, count) => count - 1),
+};
+
+function keyHandlerFor(event: KeyboardEvent): MenuKeyHandler | undefined {
+  return MENU_KEY_HANDLERS[event.key];
+}
+
+function claimKey(event: KeyboardEvent): void {
+  event.stopPropagation();
+}
+
+function runKeyHandler(
+  handler: MenuKeyHandler | undefined,
+  event: KeyboardEvent,
+  items: HTMLElement[],
+  close: () => void,
+): void {
+  if (handler) {
+    handler(event, items, close);
+  }
+}
+
+/** Keys pressed in the menu belong to it; the PDF viewer turns pages on arrow keys at the window. */
+function handleMenuKeydown(event: KeyboardEvent, items: HTMLElement[], close: () => void): void {
+  claimKey(event);
+  runKeyHandler(keyHandlerFor(event), event, items, close);
 }
 
 /** The open state of a component's popup menu and the focus moves that go with opening and closing it. */
@@ -48,10 +107,15 @@ export class PopupMenu<T> {
     }
   }
 
+  /** Arrow keys, Home and End move between the items and wrap; Escape and Tab close the menu. */
   onKeydown(event: KeyboardEvent): void {
-    handleMenuKeydown(event, menuItems(this.host, this.selectors.items), () => {
-      this.close();
-    });
+    handleMenuKeydown(
+      event,
+      [...this.host.querySelectorAll<HTMLElement>(this.selectors.items)],
+      () => {
+        this.close();
+      },
+    );
   }
 
   private focusInitialItem(): void {

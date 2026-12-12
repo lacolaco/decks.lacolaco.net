@@ -1,5 +1,5 @@
 import { Component, ElementRef, Injector, inject, model } from '@angular/core';
-import { focusAfterRender } from '../../shared/focus-after-render';
+import { focusAfterRender } from '../../shared/popup-menu';
 
 /** The list page's search control: a button in the site header that turns into the search field in place. */
 @Component({
