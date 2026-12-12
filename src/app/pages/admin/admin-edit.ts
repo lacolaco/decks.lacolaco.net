@@ -1,7 +1,7 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { form } from '@angular/forms/signals';
+import { FormRoot, form } from '@angular/forms/signals';
 import { ActivatedRoute, convertToParamMap, RouterLink } from '@angular/router';
 import { of } from 'rxjs';
 import { getDeckThumbnailPath } from '../../../data/deck';
@@ -10,7 +10,13 @@ import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { DECK_UPDATER, type UpdateResult } from './admin-api';
 import { AdminDecks } from './admin-decks';
-import { editFieldsOf, editFormFields, editModelOf, validateEditForm } from './admin-edit-form';
+import {
+  editFieldsOf,
+  editFormFields,
+  editModelOf,
+  validateEditForm,
+  type EditFormModel,
+} from './admin-edit-form';
 import { AdminField } from './admin-field';
 import { AdminSavedNotice } from './admin-saved-notice';
 import { DeckFormSubmit } from './deck-form-submit';
@@ -23,7 +29,15 @@ const DECK_NOT_FOUND: UpdateResult = {
 
 @Component({
   selector: 'deck-admin-edit',
-  imports: [AdminField, AdminSavedNotice, NgOptimizedImage, RouterLink, SiteFooter, SiteHeader],
+  imports: [
+    AdminField,
+    AdminSavedNotice,
+    FormRoot,
+    NgOptimizedImage,
+    RouterLink,
+    SiteFooter,
+    SiteHeader,
+  ],
   template: `
     <div class="page-shell">
       <deck-site-header />
@@ -45,7 +59,7 @@ const DECK_NOT_FOUND: UpdateResult = {
                 <deck-admin-saved-notice verb="Saved" [result]="result" />
               }
             </div>
-            <form class="form" novalidate (submit)="submission.submit($event)">
+            <form class="form" [formRoot]="form">
               <deck-admin-field
                 class="field"
                 fieldId="title"
@@ -129,8 +143,8 @@ const DECK_NOT_FOUND: UpdateResult = {
               @if (submission.formError(); as message) {
                 <p class="error" id="form-error" role="alert">{{ message }}</p>
               }
-              <button class="control submit" type="submit" [disabled]="submission.pending()">
-                {{ submission.pending() ? 'Saving…' : 'Save' }}
+              <button class="control submit" type="submit" [disabled]="form().submitting()">
+                {{ form().submitting() ? 'Saving…' : 'Save' }}
               </button>
             </form>
           }
@@ -160,13 +174,11 @@ export class AdminEdit {
     return id ? this.adminDecks.byUrlId(id) : undefined;
   });
   readonly model = linkedSignal(() => editModelOf(this.deck()));
-  readonly form = form(this.model, validateEditForm);
   readonly updater = inject(DECK_UPDATER);
 
   readonly submission = new DeckFormSubmit({
-    form: this.form,
     fields: editFormFields,
-    send: (model) => {
+    send: (model: EditFormModel) => {
       const current = this.deck();
       return current
         ? this.updater({ id: current.id, fields: editFieldsOf(model) })
@@ -177,6 +189,7 @@ export class AdminEdit {
       this.form().reset(editModelOf(deck));
     },
   });
+  readonly form = form(this.model, validateEditForm, { submission: this.submission.submission });
 
   constructor() {
     applyAdminNoindex();

@@ -1,142 +1,145 @@
-.header-row {
-  /* Positioned for a projected action that covers the row, such as the search field on a narrow screen. */
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  height: var(--header-height);
-}
+@layer components {
+  .header-row {
+    /* Positioned for a projected action that covers the row, such as the search field on a narrow screen. */
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-md);
+    height: var(--header-height);
+  }
 
-.site-title {
-  margin: 0;
-  font-family: var(--font-site-name);
-  font-size: var(--font-size-base);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.4;
-  white-space: nowrap;
-}
+  .site-title {
+    margin: 0;
+    font-family: var(--font-site-name);
+    font-size: var(--font-size-base);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
 
-.site-title-link {
-  display: inline-block;
-  padding-block: var(--space-xs);
-  text-decoration: none;
-  border-radius: var(--radius-sm);
-}
+  .site-title-link {
+    display: inline-block;
+    padding-block: var(--space-xs);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+  }
 
-.site-title-link:hover {
-  text-decoration: underline;
-}
+  .site-title-link:hover {
+    text-decoration: underline;
+  }
 
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2xs);
-  /* The icons' own padding would push them in from the page edge; the margin lines the glyphs up with it. */
-  margin-right: calc(-1 * var(--space-xs));
-}
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    /* The icons' own padding would push them in from the page edge; the margin lines the glyphs up with it. */
+    margin-right: calc(-1 * var(--space-xs));
+  }
 
-.header-action {
-  flex-shrink: 0;
-  width: var(--control-size);
-  height: var(--control-size);
-  padding: 0;
-}
+  .header-action {
+    flex-shrink: 0;
+    width: var(--control-size);
+    height: var(--control-size);
+    padding: 0;
+  }
 
-.action-icon {
-  flex-shrink: 0;
-  width: var(--icon-size);
-  height: var(--icon-size);
-}
+  .action-icon {
+    flex-shrink: 0;
+    width: var(--icon-size);
+    height: var(--icon-size);
+  }
 
-/* The image is wider than an icon glyph; the margin keeps its right edge on the page edge. */
-.profile-link {
-  margin-right: 2px;
-}
+  /* The image is wider than an icon glyph; the margin keeps its right edge on the page edge. */
+  .profile-link {
+    margin-right: 2px;
+  }
 
-.profile-icon {
-  border: 1px solid var(--border-control);
-  border-radius: 50%;
-}
+  .profile-icon {
+    border: 1px solid var(--border-control);
+    border-radius: 50%;
+  }
 
-@media (max-width: 640px) {
-  /* The page's expanded action covers the row; the controls it covers leave the tab order and the accessibility tree. */
-  .page-action-expanded :is(.header-action, .theme-menu) {
+  @media (max-width: 640px) {
+    /* The page's expanded action covers the row; the controls it covers leave the tab order and the accessibility tree. */
+    .page-action-expanded :is(.header-action, .theme-menu) {
+      visibility: hidden;
+    }
+
+    /* Only the list page expands an action, where the title is its h1: it stays the page's heading, unseen. */
+    .page-action-expanded .site-title {
+      opacity: 0;
+    }
+  }
+
+  .theme-menu {
+    position: relative;
+    display: flex;
+  }
+
+  .theme-options {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 1;
+    min-width: 10rem;
+    margin: 0;
+    padding: var(--space-2xs);
+    list-style: none;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-md);
+    background-color: var(--surface);
+    box-shadow: var(--shadow-menu);
+    transform-origin: top right;
+    animation: theme-options-in 120ms ease-out;
+  }
+
+  /* Angular keeps a keyframes name inside a layer as written, so it must be unique across the site. */
+  @keyframes theme-options-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(-4px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .theme-options {
+      animation: none;
+    }
+  }
+
+  .theme-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    width: 100%;
+    min-height: var(--control-size);
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .theme-option:hover {
+    background-color: var(--surface-subtle);
+  }
+
+  .theme-option[aria-checked='true'] {
+    font-weight: var(--font-weight-strong);
+  }
+
+  .option-check {
+    margin-left: auto;
     visibility: hidden;
   }
 
-  /* Only the list page expands an action, where the title is its h1: it stays the page's heading, unseen. */
-  .page-action-expanded .site-title {
-    opacity: 0;
+  .theme-option[aria-checked='true'] .option-check {
+    visibility: visible;
   }
-}
-
-.theme-menu {
-  position: relative;
-  display: flex;
-}
-
-.theme-options {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 1;
-  min-width: 10rem;
-  margin: 0;
-  padding: var(--space-2xs);
-  list-style: none;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  background-color: var(--surface);
-  box-shadow: var(--shadow-menu);
-  transform-origin: top right;
-  animation: theme-options-in 120ms ease-out;
-}
-
-@keyframes theme-options-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96) translateY(-4px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .theme-options {
-    animation: none;
-  }
-}
-
-.theme-option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  width: 100%;
-  min-height: var(--control-size);
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  text-align: left;
-  cursor: pointer;
-}
-
-.theme-option:hover {
-  background-color: var(--surface-subtle);
-}
-
-.theme-option[aria-checked='true'] {
-  font-weight: var(--font-weight-strong);
-}
-
-.option-check {
-  margin-left: auto;
-  visibility: hidden;
-}
-
-.theme-option[aria-checked='true'] .option-check {
-  visibility: visible;
 }

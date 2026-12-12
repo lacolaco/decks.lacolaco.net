@@ -666,9 +666,9 @@ function contains(/** @type {string[]} */ haystack, /** @type {string[]} */ need
 
 function readTokens() {
   const css = readFileSync(TOKEN_FILE, 'utf8');
-  // The first top-level `:root` rule of the token file holds the tokens.
+  // The first `:root` rule of the token file holds the tokens; no token value contains a brace.
   const start = css.indexOf(':root {');
-  const root = css.slice(start, css.indexOf('\n}', start));
+  const root = css.slice(start, css.indexOf('}', start));
   return [...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => {
     const text = value.trim().replace(/\s+/g, ' ');
     // A transition token is its duration and easing; its duration is what a literal can repeat.
@@ -723,7 +723,9 @@ module.exports = {
     const tokenOffset = sourceCode.text.indexOf(':root {');
     /** @type {any[]} */
     const rules = [];
-    let atrules = 0;
+    /** The names of the enclosing at-rules, outermost first. */
+    /** @type {string[]} */
+    const atrules = [];
     let atrulePrelude = 0;
     /** The custom property each enclosing `@property` registers; its `initial-value` is that property's value. */
     /** @type {(string | null)[]} */
@@ -1037,7 +1039,7 @@ module.exports = {
         rules.pop();
       },
       Atrule(/** @type {any} */ node) {
-        atrules++;
+        atrules.push(node.name.toLowerCase());
         const head = node.prelude ? `${node.name} ${sourceCode.getText(node.prelude)}` : node.name;
         if (outsideStrings(head).includes('\\')) {
           context.report({ loc: node.loc, messageId: 'escape' });
@@ -1047,11 +1049,11 @@ module.exports = {
             ? sourceCode.getText(node.prelude).trim()
             : null;
         registered.push(name);
-        // A stylesheet is imported from a package by name only (`'@fontsource/inter/700.css'`); a URL or a file
-        // path could bring in one the lint never reads.
+        // A stylesheet is imported from a package by name only (`'@fontsource/inter/700.css'`), into a named cascade
+        // layer or none; a URL or a file path could bring in one the lint never reads.
         if (
           node.name.toLowerCase() === 'import' &&
-          !/^(['"])(@[\w-]+\/)?[\w-]+(\/[\w-]+(\.[\w-]+)*)*\.css\1$/.test(
+          !/^(['"])(@[\w-]+\/)?[\w-]+(\/[\w-]+(\.[\w-]+)*)*\.css\1(\s+layer\([\w-]+\))?$/.test(
             sourceCode.getText(node.prelude ?? node).trim(),
           )
         ) {
@@ -1062,7 +1064,7 @@ module.exports = {
         }
       },
       'Atrule:exit'() {
-        atrules--;
+        atrules.pop();
         registered.pop();
       },
       AtrulePrelude() {
@@ -1088,10 +1090,11 @@ module.exports = {
         // `-webkit-box-shadow` paints what `box-shadow` paints.
         const property = node.property.toLowerCase().replace(/^-(webkit|moz|ms|o)-/, '');
         if (property.startsWith('--')) {
-          // The token definitions: custom properties of the first top-level `:root` rule in the token file.
+          // The token definitions: custom properties of the first `:root` rule in the token file, at the top level or
+          // in a cascade layer.
           if (
             isTokenFile &&
-            atrules === 0 &&
+            atrules.every((name) => name === 'layer') &&
             rules.length === 1 &&
             rules[0].loc.start.offset === tokenOffset
           ) {

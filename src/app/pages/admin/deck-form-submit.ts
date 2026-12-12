@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
-import { computed, inject, signal } from '@angular/core';
-import { submit, type FieldTree, type ValidationError } from '@angular/forms/signals';
+import { afterNextRender, inject, Injector, signal } from '@angular/core';
+import type { FieldTree, FormSubmitOptions, ValidationError } from '@angular/forms/signals';
 import type { FieldError, Saved, SaveResult } from './admin-api';
 
 /** The address of the deck saved last, and whether the cached public pages were purged. */
@@ -17,7 +17,6 @@ export interface NamedField<F extends string> {
 }
 
 export interface DeckFormSubmitOptions<M, F extends string, S extends Saved> {
-  form: FieldTree<M>;
   /** The fields in the order the screen shows them. An error under any other name shows under the fields. */
   fields: (form: FieldTree<M>) => readonly NamedField<F>[];
   /** Sends the form's value. It rejects only when the server cannot be reached. */
@@ -99,9 +98,13 @@ const savedDeckOf = (origin: string, { path, cachePurged }: Saved): SavedDeck =>
   cachePurged,
 });
 
-/** Sends a deck form, puts the API's errors on its fields, focuses the first invalid one and keeps the result to show. */
+/**
+ * The `submission` option of a deck form, which `[formRoot]` runs on submit: it sends the form, puts the API's errors
+ * on its fields, focuses the first invalid one and keeps the result to show.
+ */
 export class DeckFormSubmit<M, F extends string, S extends Saved> {
   private readonly origin = inject(DOCUMENT).location.origin;
+  private readonly injector = inject(Injector);
   private readonly savedDeck = signal<SavedDeck | null>(null);
   private readonly error = signal<string | null>(null);
   private readonly options: DeckFormSubmitOptions<M, F, S>;
@@ -110,17 +113,17 @@ export class DeckFormSubmit<M, F extends string, S extends Saved> {
   readonly saved = this.savedDeck.asReadonly();
   /** The errors no field shows, or the unreachable server; cleared by the next submit. */
   readonly formError = this.error.asReadonly();
-  readonly pending = computed(() => this.options.form().submitting());
+  /** Pass as `submission` to `form()`. Signal Forms runs `action` on a valid submit and `onInvalid` otherwise. */
+  readonly submission: FormSubmitOptions<M, unknown> = {
+    action: (form) => this.action(form),
+    onInvalid: (form) => {
+      this.clearNotices();
+      this.focusFirstInvalid(form);
+    },
+  };
 
   constructor(options: DeckFormSubmitOptions<M, F, S>) {
     this.options = options;
-  }
-
-  async submit(event: Event): Promise<void> {
-    event.preventDefault();
-    this.clearNotices();
-    const submitted = await submit(this.options.form, () => this.action());
-    this.focusFirstInvalidUnless(submitted);
   }
 
   private clearNotices(): void {
@@ -128,22 +131,24 @@ export class DeckFormSubmit<M, F extends string, S extends Saved> {
     this.error.set(null);
   }
 
-  private async action(): Promise<Outcome> {
-    const result = await this.sent();
-    return result ? this.applied(result) : this.unreachable();
+  private async action(form: FieldTree<M>): Promise<Outcome> {
+    this.clearNotices();
+    const result = await this.sent(form);
+    const outcome = result ? this.applied(form, result) : this.unreachable();
+    this.focusAfterRejection(form, outcome);
+    return outcome;
   }
 
-  private async sent(): Promise<SaveResult<F, S> | undefined> {
-    const { form, send } = this.options;
+  private async sent(form: FieldTree<M>): Promise<SaveResult<F, S> | undefined> {
     try {
-      return await send(form().value());
+      return await this.options.send(form().value());
     } catch {
       return undefined;
     }
   }
 
-  private applied(result: SaveResult<F, S>): Outcome {
-    return isStored(result) ? this.stored(result) : this.rejected(result);
+  private applied(form: FieldTree<M>, result: SaveResult<F, S>): Outcome {
+    return isStored(result) ? this.stored(result) : this.rejected(form, result);
   }
 
   private stored(result: Stored<S>): Outcome {
@@ -152,8 +157,8 @@ export class DeckFormSubmit<M, F extends string, S extends Saved> {
     return undefined;
   }
 
-  private rejected({ errors }: Rejected<F>): ServerErrors {
-    const fields = this.fields();
+  private rejected(form: FieldTree<M>, { errors }: Rejected<F>): ServerErrors {
+    const fields = this.options.fields(form);
     this.error.set(formWideMessage(errors, fields));
     return serverErrorsOf(errors, fields);
   }
@@ -163,14 +168,19 @@ export class DeckFormSubmit<M, F extends string, S extends Saved> {
     return undefined;
   }
 
-  private fields(): readonly NamedField<F>[] {
-    const { form, fields } = this.options;
-    return fields(form);
+  /** Signal Forms puts the returned errors on the fields after the action ends; the focus waits until they show. */
+  private focusAfterRejection(form: FieldTree<M>, outcome: Outcome): void {
+    if (outcome?.length) {
+      afterNextRender(
+        () => {
+          this.focusFirstInvalid(form);
+        },
+        { injector: this.injector },
+      );
+    }
   }
 
-  private focusFirstInvalidUnless(submitted: boolean): void {
-    if (!submitted) {
-      focusField(this.fields().find(isTouchedInvalid));
-    }
+  private focusFirstInvalid(form: FieldTree<M>): void {
+    focusField(this.options.fields(form).find(isTouchedInvalid));
   }
 }

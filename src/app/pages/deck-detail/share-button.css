@@ -1,71 +1,74 @@
-.share-button {
-  width: var(--control-size);
-  height: var(--control-size);
-  padding: 0;
-}
-
-.share-icon {
-  width: var(--icon-size);
-  height: var(--icon-size);
-}
-
-/* The host's box reaches past the viewer's edge by --share-overhang; the menu's right edge stays on the viewer's. */
-.share-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: var(--share-overhang, 0px);
-  z-index: 1;
-  min-width: 10rem;
-  margin: 0;
-  padding: var(--space-2xs);
-  list-style: none;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  background-color: var(--surface);
-  box-shadow: var(--shadow-menu);
-  transform-origin: top right;
-  animation: share-menu-in 120ms ease-out;
-}
-
-@keyframes share-menu-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96) translateY(-4px);
+@layer components {
+  .share-button {
+    width: var(--control-size);
+    height: var(--control-size);
+    padding: 0;
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
+  .share-icon {
+    width: var(--icon-size);
+    height: var(--icon-size);
+  }
+
+  /* The host's box reaches past the viewer's edge by --share-overhang; the menu's right edge stays on the viewer's. */
   .share-menu {
-    animation: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: var(--share-overhang, 0px);
+    z-index: 1;
+    min-width: 10rem;
+    margin: 0;
+    padding: var(--space-2xs);
+    list-style: none;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-md);
+    background-color: var(--surface);
+    box-shadow: var(--shadow-menu);
+    transform-origin: top right;
+    animation: share-menu-in 120ms ease-out;
   }
-}
 
-.share-target {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  width: 100%;
-  min-height: var(--control-size);
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
+  /* Angular keeps a keyframes name inside a layer as written, so it must be unique across the site. */
+  @keyframes share-menu-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(-4px);
+    }
+  }
 
-.share-target:hover {
-  background-color: var(--surface-subtle);
-}
+  @media (prefers-reduced-motion: reduce) {
+    .share-menu {
+      animation: none;
+    }
+  }
 
-/* Simple Icons fill their whole box; at 1rem they weigh about as much as a 20px Lucide icon. The Web Share item's
-   Lucide icon takes the same size so the labels line up. */
-.target-icon {
-  flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
+  .share-target {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    width: 100%;
+    min-height: var(--control-size);
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--font-size-sm);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .share-target:hover {
+    background-color: var(--surface-subtle);
+  }
+
+  /* Simple Icons fill their whole box; at 1rem they weigh about as much as a 20px Lucide icon. The Web Share item's
+     Lucide icon takes the same size so the labels line up. */
+  .target-icon {
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+  }
 }
