@@ -1,5 +1,5 @@
 import { getDeckPath, getDeckUrlId, type Deck, type DeckRequestContext } from '../src/data/deck';
-import { loadDecks } from './decks';
+import { deckStore } from './deck-store';
 import { buildFeedXml } from './feed';
 import { isFilePath, serveFile, type FileSource } from './files';
 import { isReadMethod, notFound, pageResponse, renderableRequest } from './page-response';
@@ -67,7 +67,7 @@ function bufferedRender(renderPage: RenderPage, timings: Timings): RenderPage {
 }
 
 function readDecks({ timings, env }: PublicInput): Promise<readonly Deck[]> {
-  return timings.measure('db', () => loadDecks(env.DB));
+  return timings.measure('db', () => deckStore(env).readAll());
 }
 
 function routesOf(decks: readonly Deck[]): Record<string, string> {

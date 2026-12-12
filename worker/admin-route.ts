@@ -10,15 +10,16 @@ import { getDeckUrlId, type Deck } from '../src/data/deck';
 import { verifyAccessToken } from './access';
 import { purgeDecksCache, registerDeck, updateDeck, type AdminDeps } from './admin';
 import { runtimeCachePurger } from './cache-policy';
-import { loadDecks } from './decks';
+import { deckStore, type DeckStore } from './deck-store';
 import { isReadMethod, notFound, pageResponse, renderableRequest } from './page-response';
 import { respondWith, type Route } from './route';
 import type { RouteInput } from './route-input';
 import { SECURITY_HEADERS } from './security-headers';
 
-/** What the admin routes are answered with: the request's input, the admin dependencies and the Access verdict. */
+/** What the admin routes are answered with: the request's input, the admin dependencies, the deck store and the Access verdict. */
 interface AdminInput extends RouteInput {
   adminDeps: AdminDeps;
+  store: DeckStore;
   signedIn: boolean;
 }
 
@@ -68,6 +69,14 @@ function adminDepsOf({ deps, ctx }: RouteInput): AdminDeps {
   return { fetch: deps.fetch, purgeCache: runtimeCachePurger(ctx.cache) };
 }
 
+function storeOf({ env }: RouteInput): DeckStore {
+  return deckStore(env);
+}
+
+function adminInput(input: RouteInput, signedIn: boolean): AdminInput {
+  return { ...input, signedIn, adminDeps: adminDepsOf(input), store: storeOf(input) };
+}
+
 /** The admin page is never cached, so it carries no validator and is never answered with 304. */
 async function adminPageResponse(page: Response, request: Request): Promise<Response> {
   const response = await pageResponse(page, new Request(request.url, { method: request.method }));
@@ -89,8 +98,8 @@ function renderAdminScreen(input: AdminInput, decks: readonly Deck[]): Promise<R
 }
 
 async function respondAdminPage(input: AdminInput): Promise<Response> {
-  const { request, env, renderPage } = input;
-  const decks = await loadDecks(env.DB);
+  const { request, store, renderPage } = input;
+  const decks = await store.readAll();
   return (await renderAdminScreen(input, decks)) ?? notFound(request, renderPage, decks);
 }
 
@@ -109,13 +118,13 @@ const ADMIN_ROUTES: readonly Route<AdminInput>[] = [
   },
   {
     matches: ({ url }) => url.pathname === ADMIN_DECKS_API_PATH,
-    respond: ({ request, env, url, adminDeps }) =>
-      registerDeck(request, env, url.origin, adminDeps),
+    respond: ({ request, store, url, adminDeps }) =>
+      registerDeck(request, store, url.origin, adminDeps),
   },
   {
     matches: ({ url }) => isDeckApiPath(url.pathname),
-    respond: ({ request, env, url, adminDeps }) =>
-      updateDeck(request, env, url.origin, deckIdOf(url.pathname), adminDeps),
+    respond: ({ request, store, url, adminDeps }) =>
+      updateDeck(request, store, url.origin, deckIdOf(url.pathname), adminDeps),
   },
   {
     matches: ({ url }) => url.pathname === ADMIN_CACHE_PURGE_API_PATH,
@@ -129,9 +138,5 @@ const ADMIN_PAGE_ROUTE: Route<AdminInput> = { matches: () => true, respond: resp
 /** The admin screen and its API. Cloudflare Access is the first gate; the token it adds to the request is checked again here. */
 export async function handleAdmin(input: RouteInput): Promise<Response> {
   const signedIn = await isSignedIn(input);
-  return respondWith(ADMIN_ROUTES, ADMIN_PAGE_ROUTE, {
-    ...input,
-    signedIn,
-    adminDeps: adminDepsOf(input),
-  });
+  return respondWith(ADMIN_ROUTES, ADMIN_PAGE_ROUTE, adminInput(input, signedIn));
 }
