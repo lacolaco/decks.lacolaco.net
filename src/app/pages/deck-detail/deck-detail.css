@@ -13,7 +13,7 @@
 .viewer-frame {
   box-shadow: var(--shadow-slide-edge);
   overflow: hidden;
-  /* Same name as the deck's thumbnail on the list (DECK_MEDIA_TRANSITION_NAME). */
+  /* Same name as the deck's thumbnail on the list (DECK_MEDIA_TRANSITION_NAME in shared/view-transition.ts). */
   view-transition-name: deck-media;
 }
 
