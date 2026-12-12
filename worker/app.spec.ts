@@ -5,7 +5,7 @@ import { FIXTURE_DECKS } from '../src/data/deck.fixture';
 import { clearAccessKeyCache } from './access';
 import { certsBody, generateKeyPair, signToken } from './access-test-issuer';
 import { createWorker, type Env, type RenderPage } from './app';
-import { loadDecks } from './decks';
+import { deckStore } from './deck-store';
 import type { FileCache } from './files';
 import { SECURITY_HEADERS } from './security-headers';
 import { useTestStorage } from './test-storage';
@@ -25,7 +25,7 @@ const storage = useTestStorage();
 let seededDecks: number;
 
 beforeEach(async () => {
-  seededDecks = (await loadDecks(storage.DB)).length;
+  seededDecks = (await deckStore(storage).readAll()).length;
 });
 
 interface FileFixture {
