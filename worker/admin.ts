@@ -40,15 +40,15 @@ function logPurgeFailure(success: boolean, errors: PurgeErrors): void {
 }
 
 /** The deck is saved whatever the purge reports; the form tells the owner when the public pages may still show the old list. */
-async function purgeAndRespond(
-  deck: Deck,
-  status: number,
-  purgeCache: CachePurger,
-): Promise<Response> {
-  const { id } = deck;
+async function purged(purgeCache: CachePurger): Promise<boolean> {
   const { success, errors } = await purgeCache([DECKS_CACHE_TAG]);
   logPurgeFailure(success, errors);
-  return json({ id, path: getDeckPath(deck), cachePurged: success }, status);
+  return success;
+}
+
+function savedBody(deck: Deck) {
+  const { id } = deck;
+  return { id, path: getDeckPath(deck) };
 }
 
 function assertConsistent(invalid: readonly string[]): void {
@@ -170,7 +170,7 @@ async function register(
   assertAllowedRequest(request, 'POST', origin);
   const entry = await readEntry(request);
   const deck = await saveDeck(store, entry, deps.fetch);
-  return purgeAndRespond(deck, 201, deps.purgeCache);
+  return json({ ...savedBody(deck), cachePurged: await purged(deps.purgeCache) }, 201);
 }
 
 /** Registers a deck from the multipart form the `/admin` screen submits. */
@@ -220,11 +220,11 @@ async function update(
 ): Promise<Response> {
   assertAllowedRequest(request, 'PUT', origin);
   const body = await readEditBody(request);
-  const updated = await applyEdit(store, id, body);
-  return purgeAndRespond(updated, 200, deps.purgeCache);
+  const deck = await applyEdit(store, id, body);
+  return json({ ...savedBody(deck), deck, cachePurged: await purged(deps.purgeCache) }, 200);
 }
 
-/** Updates a deck's editable metadata (`title`, `slug`, `publishedDate`, `description`, `links`, `recording`) from a JSON PUT request. */
+/** Updates a deck's editable metadata (`title`, `slug`, `publishedDate`, `description`, `links`, `recording`) from a JSON PUT request, and answers the deck as stored. */
 export function updateDeck(
   request: Request,
   store: DeckStore,

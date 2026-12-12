@@ -574,7 +574,7 @@ describe('updateDeck', () => {
     expect(purgeCache).not.toHaveBeenCalled();
   });
 
-  it('updates D1 with trimmed values and JSON links, keeps immutable fields, and purges the decks tag', async () => {
+  it('updates D1 with trimmed values and JSON links, keeps immutable fields, purges the decks tag and answers the stored deck', async () => {
     const purgeCache = purger();
     const response = await updateDeck(
       put(JSON.stringify(validPayload())),
@@ -584,12 +584,14 @@ describe('updateDeck', () => {
       { purgeCache },
     );
     expect(response.status).toBe(200);
+    const stored = await storedDeck(EXISTING.id);
     expect(await response.json()).toEqual({
       id: EXISTING.id,
       path: '/renamed-deck-mh6w7ey1',
+      deck: stored,
       cachePurged: true,
     });
-    expect(await storedDeck(EXISTING.id)).toEqual({
+    expect(stored).toEqual({
       id: EXISTING.id,
       slug: 'renamed-deck',
       title: 'Updated title',
@@ -612,13 +614,15 @@ describe('updateDeck', () => {
       { purgeCache },
     );
     expect(response.status).toBe(200);
-    expect(await storedDeck(EXISTING.id)).toEqual({
+    const stored = await storedDeck(EXISTING.id);
+    expect(stored).toEqual({
       id: EXISTING.id,
       slug: 'renamed-deck',
       title: 'Updated title',
       publishedAt: '2026-10-01T00:00:00+09:00',
       source: EXISTING.source,
     });
+    expect((await response.json<{ deck: Deck }>()).deck).toEqual(stored);
   });
 
   it('refuses a recording that is not a YouTube URL and updates nothing', async () => {
