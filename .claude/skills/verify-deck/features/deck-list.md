@@ -16,7 +16,7 @@ The front page shows every deck as a card with thumbnail, title and publish date
 ## Driving it with control.mjs
 
 - **Cards and thumbnails.** Run `C http --feature list`. It requires 200 for the list, one distinct thumbnail per card, 200 for every card's page and an `image/*` response for every thumbnail.
-- **Count.** Compare the `decks` number from `C doctor` with the number of rows in the local D1 (`pnpm exec cf d1 raw --local --persist-to .cloudflare/state deck-lacolaco-net 'select count(*) from decks'`; the `cf` local commands may not exit, so run them with output to a file).
+- **Count.** Compare the `decks` number from `C doctor` with the number of rows in the local D1 (`pnpm exec cf d1 raw --local --persist-to .cloudflare/state decks-lacolaco-net 'select count(*) from decks'`; the `cf` local commands may not exit, so run them with output to a file).
 - **Order.** In the browser, read the `datetime` attribute of each `time.card-date` in document order. The values never increase.
 - **Layout proof.** Take a screenshot at 1280px and at 390px width. No card image is cropped: 4:3 thumbnails sit inside the 16:9 frame.
 

@@ -15,9 +15,9 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
-      DB: bindings.d1({ id: '22aa54ba-36a5-4dc6-b20f-649bee815498', name: 'deck-lacolaco-net' }),
-      FILES: bindings.r2({ name: 'deck-lacolaco-net-assets' }),
-      EVENTS: bindings.analyticsEngineDataset({ name: 'deck_lacolaco_net_events' }),
+      DB: bindings.d1({ id: '40e606fb-676d-4514-98a5-0aca8d6c53a8', name: 'decks-lacolaco-net' }),
+      FILES: bindings.r2({ name: 'decks-lacolaco-net-assets' }),
+      EVENTS: bindings.analyticsEngineDataset({ name: 'decks_lacolaco_net_events' }),
       // The Access application `decks.lacolaco.net admin` protects /admin, and the Worker checks the token it adds
       // (worker/access/access.ts). Neither value is a secret. A local run sets DECK_LOCAL_ACCESS_ISSUER to the test issuer of
       // the verify-deck skill; a build or deploy does not set it.

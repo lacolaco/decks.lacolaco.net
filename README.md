@@ -25,8 +25,8 @@ Cloudflare is operated with the `cf` CLI, which `pnpm install` provides. This re
 
 ## Data flow
 
-- D1 database `deck-lacolaco-net`, binding `DB`: table `decks`, one row per deck (`migrations/0001_create_decks.sql`). `source` is the JSON of `DeckSource` and `links` the JSON of `DeckLink[]` (`src/data/deck/deck.ts`); `url_id` is the last 8 characters of `id`, lowercased.
-- R2 bucket `deck-lacolaco-net-assets`, binding `FILES`: `pdf/<file>` holds a PDF deck's file and its `<stem>.png` thumbnail, `thumbnails/<url_id>.png` the thumbnail of a Google Slides deck.
+- D1 database `decks-lacolaco-net`, binding `DB`: table `decks`, one row per deck (`migrations/0001_create_decks.sql`). `source` is the JSON of `DeckSource` and `links` the JSON of `DeckLink[]` (`src/data/deck/deck.ts`); `url_id` is the last 8 characters of `id`, lowercased.
+- R2 bucket `decks-lacolaco-net-assets`, binding `FILES`: `pdf/<file>` holds a PDF deck's file and its `<stem>.png` thumbnail, `thumbnails/<url_id>.png` the thumbnail of a Google Slides deck.
 - `worker/storage/deck-store.ts` is the only module that reads and writes the table and the files registration stores; it parses the rows into `Deck` and leaves out an invalid one.
 - On every request the Worker reads the decks once, then answers:
   - `/api/events`: records a site event (unchanged).

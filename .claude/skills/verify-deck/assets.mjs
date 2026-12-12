@@ -23,8 +23,8 @@ const root = resolve(import.meta.dirname, '../../..');
 const cacheDir = join(root, '.cache/r2');
 const manifestPath = join(cacheDir, 'manifest.json');
 const stateDir = '.cloudflare/state';
-const bucket = 'deck-lacolaco-net-assets';
-const databaseId = '22aa54ba-36a5-4dc6-b20f-649bee815498';
+const bucket = 'decks-lacolaco-net-assets';
+const databaseId = '40e606fb-676d-4514-98a5-0aca8d6c53a8';
 const PER_PAGE = 1000;
 
 const POLL_MS = 100;
