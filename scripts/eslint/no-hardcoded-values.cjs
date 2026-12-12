@@ -666,9 +666,21 @@ function contains(/** @type {string[]} */ haystack, /** @type {string[]} */ need
 
 function readTokens() {
   const css = readFileSync(TOKEN_FILE, 'utf8');
-  // The first `:root` rule of the token file holds the tokens; no token value contains a brace.
-  const start = css.indexOf(':root {');
-  const root = css.slice(start, css.indexOf('}', start));
+  // The first `:root` rule of the token file holds the tokens, wherever it is nested.
+  /** @type {any} */
+  let block = null;
+  walk(parse(css, { positions: true }), {
+    visit: 'Rule',
+    enter(/** @type {any} */ node) {
+      if (!block && generate(node.prelude) === ':root') {
+        block = node.block;
+      }
+    },
+  });
+  if (!block) {
+    throw new Error(`No :root rule in ${TOKEN_FILE}`);
+  }
+  const root = css.slice(block.loc.start.offset, block.loc.end.offset);
   return [...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => {
     const text = value.trim().replace(/\s+/g, ' ');
     // A transition token is its duration and easing; its duration is what a literal can repeat.
