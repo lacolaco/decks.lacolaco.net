@@ -1,6 +1,6 @@
 # Cache headers
 
-Fingerprinted files are cached by the browser without revalidation; pages revalidate. Rules for static files live in `public/_headers`; the Worker's responses get the headers of their class in `worker/cache-policy.ts`.
+Fingerprinted files are cached by the browser without revalidation; pages revalidate. Rules for static files live in `public/_headers`; each route of the Worker chooses the class of the response it builds, and `worker/cache-policy.ts` maps a class to its headers.
 
 ## Sub-features
 

@@ -1,10 +1,9 @@
+import { cacheHeadersOf, classed, type ClassedResponse } from './cache-policy';
 import { setHeaders } from './headers';
 import { SECURITY_HEADERS } from './security-headers';
 import type { Timings } from './timings';
 
 const FILE_PREFIXES = ['/pdf/', '/thumbnails/'];
-// What public/_headers gave these paths when they were static files.
-export const FILE_CACHE_CONTROL = 'public, max-age=86400';
 
 /** The edge cache of the data centre (`caches.default`) that answers file requests before R2. */
 export type FileCache = Pick<Cache, 'match' | 'put'>;
@@ -45,13 +44,17 @@ export function serveFile(
   request: Request,
   source: FileSource,
   timings: Timings,
-): Promise<Response | null> {
+): Promise<ClassedResponse | null> {
   return lookupOf(requestFileKey(request)).serve(request, source, timings);
 }
 
 /** A file the request may name: one with an R2 key, or none when the path has no key. */
 interface FileLookup {
-  serve: (request: Request, source: FileSource, timings: Timings) => Promise<Response | null>;
+  serve: (
+    request: Request,
+    source: FileSource,
+    timings: Timings,
+  ) => Promise<ClassedResponse | null>;
 }
 
 const NO_FILE: FileLookup = { serve: () => Promise.resolve(null) };
@@ -69,12 +72,21 @@ async function serveKey(
   source: FileSource,
   timings: Timings,
   key: string,
-): Promise<Response | null> {
+): Promise<ClassedResponse | null> {
   const cached = await matchCache(request, source, timings);
   const file = cached ?? (await readObject(request, source, timings, key));
   storeMiss(request, source, file, cached !== undefined);
   await discardHeadBody(request, file);
-  return file === null ? null : secured(request, file);
+  return file === null ? null : classedFile(secured(request, file));
+}
+
+// The statuses of a file that is found: the whole file, a range of it and a revalidation.
+const FILE_STATUSES: readonly number[] = [200, 206, 304];
+
+/** Any other answer, such as the edge cache's answer to a range it cannot satisfy, is not stored. */
+function classedFile(file: Response): ClassedResponse {
+  const { status } = file;
+  return classed(file, FILE_STATUSES.includes(status) ? 'file' : 'unstored');
 }
 
 function matchCache(
@@ -141,11 +153,12 @@ function metadataHeaders(object: R2Object): Headers {
   return headers;
 }
 
+/** The headers of the object; the copy `caches.default` stores keeps the lifetime of the `file` class. */
 function objectHeaders(object: R2Object): Headers {
   const { httpEtag } = object;
   return setHeaders(metadataHeaders(object), {
+    ...cacheHeadersOf('file'),
     ETag: httpEtag,
-    'Cache-Control': FILE_CACHE_CONTROL,
     'Accept-Ranges': 'bytes',
   });
 }

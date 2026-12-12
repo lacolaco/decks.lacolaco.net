@@ -1,5 +1,6 @@
 import { parseSiteEvent, type SiteEvent } from '../src/data/site-event';
 import { readText } from './body-text';
+import { classed, type ClassedResponse } from './cache-policy';
 import type { Env } from './route-input';
 import { respondWith, type Route } from './route';
 import { SECURITY_HEADERS } from './security-headers';
@@ -48,7 +49,11 @@ async function storeEvent({ request, env }: EventInput): Promise<Response> {
 
 const STORE: Route<EventInput> = { matches: () => true, respond: storeEvent };
 
-/** Stores a site event the browser reported. */
-export function recordSiteEvent(request: Request, env: Env, origin: string): Promise<Response> {
-  return respondWith(REJECTIONS, STORE, { request, env, origin });
+/** Stores a site event the browser reported. Every answer depends on the request, so none is stored. */
+export async function recordSiteEvent(
+  request: Request,
+  env: Env,
+  origin: string,
+): Promise<ClassedResponse> {
+  return classed(await respondWith(REJECTIONS, STORE, { request, env, origin }), 'unstored');
 }

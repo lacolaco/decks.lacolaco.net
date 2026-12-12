@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cacheClassOf, runtimeCachePurger } from './cache-policy';
+import { runtimeCachePurger } from './cache-policy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FIXTURE_DECKS } from '../src/data/deck.fixture';
 import { clearAccessKeyCache } from './access';
@@ -902,7 +902,9 @@ describe('worker cache policy', () => {
     ['the list', '/', 200],
     ['a deck page', DECK_PATH, 200],
     ['the sitemap', '/sitemap.xml', 200],
+    ['the feed', '/feed.xml', 200],
     ['an unknown page', '/no-such-page', 404],
+    ['a missing file', '/thumbnails/zzzzzzzz.png', 404],
     ['another spelling of a deck', '/wrong-slug-mh6w7ey1', 308],
   ])('answers HEAD of %s with the browser header only', async (_label, path, status) => {
     const response = await fetchWith(path, { method: 'HEAD' });
@@ -923,17 +925,51 @@ describe('worker cache policy', () => {
     },
   );
 
-  it('forbids storing a page the application failed to render', async () => {
+  it.each([
+    ['a failed render', 500, 'GET', noStore],
+    ['a failed render', 500, 'HEAD', noStore],
+    ['a temporary redirect', 302, 'GET', noStore],
+    ['a not-found page', 404, 'GET', decks],
+    ['a not-found page', 404, 'HEAD', withoutBody],
+  ])(
+    'decides the headers of %s the application rendered with %i by its status (%s)',
+    async (_label, status, method, expected) => {
+      const { env } = await createEnv();
+      const render: RenderPage = () =>
+        Promise.resolve(new Response('<!doctype html><title>page</title>', { status }));
+      const response = await createWorker(render, createCache().deps).fetch(
+        request(DECK_PATH, { method }),
+        env,
+        ctx,
+      );
+      expect(response.status).toBe(status);
+      expect(cacheHeaders(response)).toEqual(expected);
+    },
+  );
+
+  it('forbids storing a range of a file the edge cache cannot satisfy', async () => {
     const { env } = await createEnv();
-    const render: RenderPage = () =>
-      Promise.resolve(new Response('<!doctype html><title>error</title>', { status: 500 }));
-    const response = await createWorker(render, createCache().deps).fetch(
-      request(DECK_PATH),
+    const cache: FileCache = {
+      match: () => Promise.resolve(new Response(null, { status: 416 })),
+      put: () => Promise.resolve(),
+    };
+    const response = await createWorker(createRender().render, { fetch, cache }).fetch(
+      request('/thumbnails/mh6w7ey1.png', { headers: { Range: 'bytes=100-200' } }),
       env,
       ctx,
     );
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(416);
     expect(cacheHeaders(response)).toEqual(noStore);
+  });
+
+  it('keeps the admin screen out of every cache', async () => {
+    const response = await fetchWith('/admin');
+    expect(response.status).toBe(403);
+    expect(cacheHeaders(response)).toEqual({
+      'Cache-Control': 'private, no-store',
+      'Cloudflare-CDN-Cache-Control': null,
+      'Cache-Tag': null,
+    });
   });
 
   it.each([
@@ -956,7 +992,10 @@ describe('worker cache policy', () => {
 
   it.each([
     ['POST to a page', '/', { method: 'POST' }, 405],
+    ['PUT to a deck page', DECK_PATH, { method: 'PUT' }, 405],
+    ['DELETE of a file', '/thumbnails/mh6w7ey1.png', { method: 'DELETE' }, 405],
     ['the redirect of /index.html', '/index.html', undefined, 307],
+    ['HEAD of the redirect of /index.html', '/index.html', { method: 'HEAD' }, 307],
     ['GET of the events API', '/api/events', undefined, 405],
     [
       'an event report',
@@ -975,11 +1014,7 @@ describe('worker cache policy', () => {
   });
 });
 
-describe('cache policy edges', () => {
-  it('forbids storing a file answer other than the file, a range of it or a revalidation', () => {
-    expect(cacheClassOf('/thumbnails/a.png', 'GET', 416)).toBe('unstored');
-  });
-
+describe('runtime cache purge', () => {
   it('reports a purge the runtime rejects as a failed purge', async () => {
     const purge = runtimeCachePurger({
       purge: () => Promise.reject(new Error('unreachable')),
