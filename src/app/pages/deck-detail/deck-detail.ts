@@ -6,15 +6,15 @@ import {
   getDeckPdfUrl,
   getDeckRouteSegment,
   type Deck,
-} from '../../../data/deck';
+} from '../../../data/deck/deck';
 import { DECKS } from '../../decks';
-import { SiteFooter } from '../../shared/site-footer';
-import { SiteHeader } from '../../shared/site-header';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
+import { SiteHeader } from '../../shared/site-header/site-header';
 import { PdfViewer } from '../../pdf-viewer';
-import { SiteEvents } from '../../shared/site-events';
-import { DeckDescription } from './deck-description';
-import { DeckLinks } from './deck-links';
-import { ShareButton } from './share-button';
+import { SiteEvents } from '../../shared/site-events/site-events';
+import { DeckDescription } from './deck-description/deck-description';
+import { DeckLinks } from './deck-links/deck-links';
+import { ShareButton } from './share-button/share-button';
 import { YOUTUBE_ICON_PATH } from '../../shared/youtube-icon';
 
 function embedSourceUrl(deck: Deck | undefined): string | null {

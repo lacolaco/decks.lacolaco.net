@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto';
-import { runtimeCachePurger } from './cache-policy';
+import { runtimeCachePurger } from './headers/cache-policy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FIXTURE_DECKS } from '../src/data/deck.fixture';
-import { clearAccessKeyCache } from './access';
-import { certsBody, generateKeyPair, signToken } from './access-test-issuer';
+import { FIXTURE_DECKS } from '../src/data/deck/deck.fixture';
+import { clearAccessKeyCache } from './access/access';
+import { certsBody, generateKeyPair, signToken } from './access/access-test-issuer';
 import { createWorker, type Env, type RenderPage } from './app';
-import { deckStore } from './deck-store';
-import type { FileCache } from './files';
-import { SECURITY_HEADERS } from './security-headers';
-import { useTestStorage } from './test-storage';
+import { deckStore } from './storage/deck-store';
+import type { FileCache } from './public-route/files';
+import { SECURITY_HEADERS } from './headers/security-headers';
+import { useTestStorage } from './storage/test-storage';
 
 // A deck of the seeded rows (migrations/0002_seed_decks.sql).
 const DECK_PATH = '/why-write-tests-mh6w7ey1';

@@ -404,7 +404,7 @@ const journeys = {
     check('slug without ID responds 404', bareSlug.status === 404, { status: bareSlug.status });
   },
   // Every PDF deck's page links to its file for download, and the file is served as a PDF. A PDF deck's card thumbnail is /pdf/<stem>.png and its
-  // viewer loads /pdf/<stem>.pdf (getDeckThumbnailPath and the viewer source in src/data/deck.ts).
+  // viewer loads /pdf/<stem>.pdf (getDeckThumbnailPath and the viewer source in src/data/deck/deck.ts).
   async pdf(base, check) {
     const home = await get(base, '/');
     const decks = [

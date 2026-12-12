@@ -8,7 +8,7 @@ export default defineConfig({
     compatibilityDate: '2026-11-20',
     entrypoint: './worker/index.ts',
     // Workers Cache answers GET and HEAD before the Worker runs, as each response's caching headers allow
-    // (worker/cache-policy.ts). A registration purges the responses built from the decks.
+    // (worker/headers/cache-policy.ts). A registration purges the responses built from the decks.
     cache: { enabled: true },
     assets: {
       htmlHandling: 'drop-trailing-slash',
@@ -19,7 +19,7 @@ export default defineConfig({
       FILES: bindings.r2({ name: 'deck-lacolaco-net-assets' }),
       EVENTS: bindings.analyticsEngineDataset({ name: 'deck_lacolaco_net_events' }),
       // The Access application `decks.lacolaco.net admin` protects /admin, and the Worker checks the token it adds
-      // (worker/access.ts). Neither value is a secret. A local run sets DECK_LOCAL_ACCESS_ISSUER to the test issuer of
+      // (worker/access/access.ts). Neither value is a secret. A local run sets DECK_LOCAL_ACCESS_ISSUER to the test issuer of
       // the verify-deck skill; a build or deploy does not set it.
       ACCESS_ISSUER: bindings.text(
         process.env['DECK_LOCAL_ACCESS_ISSUER'] ?? 'https://lacolaco.cloudflareaccess.com',

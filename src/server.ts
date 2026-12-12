@@ -1,5 +1,5 @@
 import { AngularAppEngine } from '@angular/ssr';
-import type { DeckRequestContext } from './data/deck';
+import type { DeckRequestContext } from './data/deck/deck';
 
 const engine = new AngularAppEngine({
   // `*.lacolaco.workers.dev` hosts serve the branch previews.

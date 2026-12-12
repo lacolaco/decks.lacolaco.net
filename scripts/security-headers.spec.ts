@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SECURITY_HEADERS } from '../worker/security-headers.ts';
+import { SECURITY_HEADERS } from '../worker/headers/security-headers.ts';
 
 // The headers of the `/*` rule in public/_headers.
 function readCatchAllHeaders(): Record<string, string> {

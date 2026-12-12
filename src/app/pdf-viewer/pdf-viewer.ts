@@ -10,8 +10,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { handleKeydown, Pager } from './pdf-keyboard';
-import { PDF_LOADER } from './pdf-loader';
-import { PdfSlideView } from './pdf-slide-view';
+import { PDF_LOADER } from './loader/pdf-loader';
+import { PdfSlideView } from './slide-view/pdf-slide-view';
 
 @Component({
   selector: 'deck-pdf-viewer',

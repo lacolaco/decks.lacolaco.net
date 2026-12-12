@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { type Deck, formatDeckDate, getDeckRouteSegment } from '../../../data/deck';
-import { FIXTURE_DECKS } from '../../../data/deck.fixture';
+import { type Deck, formatDeckDate, getDeckRouteSegment } from '../../../data/deck/deck';
+import { FIXTURE_DECKS } from '../../../data/deck/deck.fixture';
 import { DECKS } from '../../decks';
 import { DeckDetail } from './deck-detail';
 import { PDF_LOADER, type PdfDocumentHandle } from '../../pdf-viewer';
-import { SiteEvents } from '../../shared/site-events';
+import { SiteEvents } from '../../shared/site-events/site-events';
 
 function findRequiredDeck(predicate: (deck: Deck) => boolean): Deck {
   const deck = FIXTURE_DECKS.find(predicate);
