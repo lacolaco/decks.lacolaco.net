@@ -77,7 +77,7 @@ Open `https://decks.lacolaco.net/admin` and fill the form: title, slug, publishe
 
 Cloudflare Workers Builds deploys every push to `main` after `pnpm run check`, `pnpm test` and `pnpm run build` pass. No manual step is needed. A deck is not a deploy: it is data in D1 and R2.
 
-Every other pushed branch gets a preview at `https://<branch>-deck-lacolaco-net.lacolaco.workers.dev`, where `<branch>` is the branch name turned into a URL slug. Previews sit behind Cloudflare Access and are removed when the branch is deleted.
+Every other pushed branch gets a preview at `https://<branch>-decks-lacolaco-net.lacolaco.workers.dev`, where `<branch>` is the branch name turned into a URL slug. Previews sit behind Cloudflare Access and are removed when the branch is deleted.
 
 ## Verification
 

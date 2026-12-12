@@ -26,7 +26,7 @@ C doctor              # run it first whenever a drive step looks wrong
 - `launch` serves a copy of `dist/` taken when it ran: after a rebuild, run `C stop` and `C launch` again.
 - Whenever a person is to look at the local `/admin`, give them `adminUrl` (`C doctor` prints it again); never report that it needs a sign-in.
 - Use a second worktree for a second instance.
-- The live site needs no launch: pass `--base https://decks.lacolaco.net`. `https://deck-lacolaco-net.lacolaco.workers.dev` sits behind Cloudflare Access and answers 302 to a login; do not verify there.
+- The live site needs no launch: pass `--base https://decks.lacolaco.net`. `https://decks-lacolaco-net.lacolaco.workers.dev` sits behind Cloudflare Access and answers 302 to a login; do not verify there.
 
 ## Drive
 

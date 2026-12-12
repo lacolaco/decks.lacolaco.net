@@ -4,7 +4,7 @@ export default defineConfig({
   // Personal account. The login can reach several accounts, so a deploy cannot pick one without this.
   accountId: '1b603c7fcf83d8b1d0306c84390c854b',
   worker: {
-    name: 'deck-lacolaco-net',
+    name: 'decks-lacolaco-net',
     compatibilityDate: '2026-11-20',
     entrypoint: './worker/index.ts',
     // Workers Cache answers GET and HEAD before the Worker runs, as each response's caching headers allow
