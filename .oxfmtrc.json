@@ -5,18 +5,9 @@
   "sortPackageJson": false,
   "associations": [
     {
-      "files": [
-        "src/app/**/*.html"
-      ],
+      "files": ["src/app/**/*.html"],
       "language": "angular-html"
     }
   ],
-  "ignorePatterns": [
-    "dist",
-    ".angular",
-    ".cloudflare",
-    ".cache",
-    ".verify",
-    "pnpm-lock.yaml"
-  ]
+  "ignorePatterns": ["dist", ".angular", ".cloudflare", ".cache", ".verify", "pnpm-lock.yaml"]
 }

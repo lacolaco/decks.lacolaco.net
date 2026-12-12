@@ -22,7 +22,8 @@ export interface Saved {
 
 /** What a save answers: the saved deck's `S`, or the errors of the fields named `F`. */
 export type SaveResult<F extends string, S extends Saved = Saved> =
-  ({ ok: true } & S) | { ok: false; errors: readonly FieldError<F>[] };
+  | ({ ok: true } & S)
+  | { ok: false; errors: readonly FieldError<F>[] };
 
 export type RegisterResult = SaveResult<DeckEntryField>;
 
