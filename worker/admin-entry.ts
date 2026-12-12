@@ -4,12 +4,13 @@ import {
   MAX_THUMBNAIL_BYTES,
   isPdf,
   isPng,
-  pdfSizeError,
+  pdfEntryError,
   publishedAtOfDate,
   validateEntryFields,
   type DeckEntryField,
   type DeckEntryFields,
   type DeckSourceKind,
+  type PdfChoice,
 } from '../src/data/deck-entry';
 import {
   assertContentType,
@@ -98,28 +99,19 @@ function reportField(errors: FieldErrors, field: DeckEntryField, message: string
   }
 }
 
-function reportMissingPdf(problems: string[], pdf: Bytes | null): void {
-  if (pdf === null) {
-    problems.push('Choose a PDF file.');
-  }
-}
-
-function reportPdfSize(problems: string[], pdf: Bytes | null): void {
-  if (pdf !== null) {
-    reportProblem(problems, pdfSizeError(pdf.byteLength));
-  }
-}
-
 function reportProblem(problems: string[], message: string | undefined): void {
   if (message !== undefined) {
     problems.push(message);
   }
 }
 
-function reportNotPdf(problems: string[], pdf: Bytes | null): void {
-  if (pdf !== null && !isPdf(pdf)) {
-    problems.push('The file is not a PDF.');
-  }
+function bytesChoiceOf(pdf: Bytes): PdfChoice {
+  const { byteLength } = pdf;
+  return { size: byteLength, isPdf: isPdf(pdf) };
+}
+
+function pdfChoiceOf(pdf: Bytes | null): PdfChoice | null {
+  return pdf === null ? null : bytesChoiceOf(pdf);
 }
 
 function fitsThumbnail({ byteLength }: Bytes): boolean {
@@ -136,15 +128,9 @@ function reportThumbnail(problems: string[], pdf: Bytes | null, thumbnail: Bytes
   }
 }
 
-function reportPdfFile(problems: string[], pdf: Bytes | null): void {
-  reportPdfSize(problems, pdf);
-  reportNotPdf(problems, pdf);
-}
-
 function pdfProblems({ pdf, thumbnail }: Upload): string[] {
   const problems: string[] = [];
-  reportMissingPdf(problems, pdf);
-  reportPdfFile(problems, pdf);
+  reportProblem(problems, pdfEntryError(pdfChoiceOf(pdf)));
   reportThumbnail(problems, pdf, thumbnail);
   return problems;
 }

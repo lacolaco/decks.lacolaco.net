@@ -25,7 +25,7 @@ const DECK_WITH_METADATA: Deck = {
 
 function setup(
   deck: Deck = DECK_WITH_METADATA,
-  result: UpdateResult = { ok: true, path: getDeckPath(deck), cachePurged: true },
+  result: UpdateResult = { ok: true, deck, path: getDeckPath(deck), cachePurged: true },
 ) {
   const requests: UpdateRequest[] = [];
   const updater: DeckUpdater = (request) => {
@@ -88,8 +88,25 @@ describe('AdminEdit', () => {
     expect(element.querySelector('input[type="radio"]')).toBeNull();
   });
 
-  it('saves updated metadata, updates AdminDecks and shows a link to the public page', async () => {
-    const { fixture, element, requests } = setup();
+  it('sends the typed metadata, then shows the deck the server stored in AdminDecks, the form and the link', async () => {
+    const stored: Deck = {
+      ...DECK_WITH_METADATA,
+      title: 'Updated title',
+      slug: 'renamed-deck',
+      publishedAt: '2026-10-01T00:00:00+09:00',
+      description: 'Updated description',
+      links: [
+        { title: 'Repo', url: 'https://example.com/repo' },
+        { title: 'Notes', url: 'https://lacolaco.net/notes' },
+      ],
+      recording: 'https://youtu.be/abc?t=20',
+    };
+    const { fixture, element, requests } = setup(DECK_WITH_METADATA, {
+      ok: true,
+      deck: stored,
+      path: getDeckPath(stored),
+      cachePurged: true,
+    });
     await fixture.whenStable();
 
     type(element, 'title', ' Updated title ');
@@ -97,8 +114,8 @@ describe('AdminEdit', () => {
     type(element, 'published-date', '2026-10-01');
     type(element, 'description', ' Updated description ');
     type(element, 'link-title-0', ' Repo ');
-    type(element, 'link-url-0', ' https://example.com/repo ');
-    type(element, 'recording', ' https://youtu.be/abc?t=20 ');
+    type(element, 'link-url-0', 'https://example.com/repo');
+    type(element, 'recording', 'https://youtu.be/abc?t=20');
     await fixture.whenStable();
     await submit(fixture);
 
@@ -106,12 +123,12 @@ describe('AdminEdit', () => {
       {
         id: DECK_WITH_METADATA.id,
         fields: {
-          title: 'Updated title',
+          title: ' Updated title ',
           slug: 'renamed-deck',
           publishedDate: '2026-10-01',
-          description: 'Updated description',
+          description: ' Updated description ',
           links: [
-            { title: 'Repo', url: 'https://example.com/repo' },
+            { title: ' Repo ', url: 'https://example.com/repo' },
             { title: 'Notes', url: 'https://lacolaco.net/notes' },
           ],
           recording: 'https://youtu.be/abc?t=20',
@@ -120,21 +137,18 @@ describe('AdminEdit', () => {
     ]);
     const status = element.querySelector('[role=status]');
     expect(status?.querySelector('a')?.getAttribute('href')).toMatch(
-      new RegExp(`${getDeckPath(DECK_WITH_METADATA)}$`),
+      new RegExp(`${getDeckPath(stored)}$`),
     );
     expect(status?.textContent).not.toContain('cache');
-    expect(TestBed.inject(AdminDecks).byUrlId(getDeckUrlId(DECK_WITH_METADATA))).toMatchObject({
-      title: 'Updated title',
-      slug: 'renamed-deck',
-      publishedAt: '2026-10-01T00:00:00+09:00',
-      description: 'Updated description',
-      recording: 'https://youtu.be/abc?t=20',
-    });
+    expect(TestBed.inject(AdminDecks).byUrlId(getDeckUrlId(stored))).toEqual(stored);
+    expect(inputOf(element, 'title').value).toBe('Updated title');
+    expect(inputOf(element, 'description').value).toBe('Updated description');
   });
 
   it('shows the cache-not-purged note when purge fails', async () => {
     const { fixture, element } = setup(DECK_WITH_METADATA, {
       ok: true,
+      deck: DECK_WITH_METADATA,
       path: getDeckPath(DECK_WITH_METADATA),
       cachePurged: false,
     });

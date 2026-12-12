@@ -11,7 +11,7 @@ import {
   linkUrlError,
   parseGoogleSlidesUrl,
   pdfFileName,
-  pdfSizeError,
+  pdfEntryError,
   recordingUrlError,
   publishedAtOfDate,
   validateEditFields,
@@ -109,10 +109,14 @@ describe('files', () => {
     expect(isPng(Uint8Array.from([0x89, 0x50, 0x4e, 0x47]))).toBe(false);
   });
 
-  it('limits the PDF size', () => {
-    expect(pdfSizeError(1)).toBeUndefined();
-    expect(pdfSizeError(0)).toBeDefined();
-    expect(pdfSizeError(MAX_PDF_BYTES + 1)).toBeDefined();
+  it('asks for a PDF file, then a PDF, then a size within the limit', () => {
+    expect(pdfEntryError(null)).toBe('Choose a PDF file.');
+    expect(pdfEntryError({ size: 0, isPdf: false })).toBe('The file is not a PDF.');
+    expect(pdfEntryError({ size: 0, isPdf: true })).toBe('The file is empty.');
+    expect(pdfEntryError({ size: MAX_PDF_BYTES + 1, isPdf: true })).toBe(
+      'The PDF is larger than 20 MB.',
+    );
+    expect(pdfEntryError({ size: MAX_PDF_BYTES, isPdf: true })).toBeUndefined();
   });
 
   it('names the PDF after the slug and the url id', () => {

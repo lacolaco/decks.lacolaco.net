@@ -355,23 +355,47 @@ export function validateEditFields(fields: DeckEditFields): DeckEditError[] {
   return errors;
 }
 
-function checkPdfNotEmpty(errors: string[], size: number): void {
-  if (size === 0) {
+/** A chosen file as each side can inspect it: the Worker reads its bytes, the form only its type and name. */
+export interface PdfChoice {
+  size: number;
+  isPdf: boolean;
+}
+
+function checkPdfChosen(errors: string[], choice: PdfChoice | null): void {
+  if (choice === null) {
+    errors.push('Choose a PDF file.');
+  }
+}
+
+function checkIsPdf(errors: string[], choice: PdfChoice | null): void {
+  if (choice !== null && !choice.isPdf) {
+    errors.push('The file is not a PDF.');
+  }
+}
+
+function checkPdfNotEmpty(errors: string[], choice: PdfChoice | null): void {
+  if (choice?.size === 0) {
     errors.push('The file is empty.');
   }
 }
 
-function checkPdfNotLarge(errors: string[], size: number): void {
-  if (size > MAX_PDF_BYTES) {
+function checkPdfNotLarge(errors: string[], choice: PdfChoice | null): void {
+  if (choice !== null && choice.size > MAX_PDF_BYTES) {
     errors.push(`The PDF is larger than ${MAX_PDF_BYTES / 1024 / 1024} MB.`);
   }
 }
 
-/** The message for a PDF of `size` bytes, or `undefined` when the size is acceptable. */
-export function pdfSizeError(size: number): string | undefined {
+function checkPdfSize(errors: string[], choice: PdfChoice | null): void {
+  checkPdfNotEmpty(errors, choice);
+  checkPdfNotLarge(errors, choice);
+}
+
+/** The message for the PDF chosen for a deck (`null` for none), or `undefined` when it is acceptable. */
+export function pdfEntryError(choice: PdfChoice | null): string | undefined {
   const errors: string[] = [];
-  checkPdfNotEmpty(errors, size);
-  checkPdfNotLarge(errors, size);
+  checkPdfChosen(errors, choice);
+  checkIsPdf(errors, choice);
+  checkPdfSize(errors, choice);
   return firstOf(errors);
 }
 

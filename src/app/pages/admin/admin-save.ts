@@ -1,11 +1,7 @@
 import type { Signal, WritableSignal } from '@angular/core';
 import type { FieldTree } from '@angular/forms/signals';
 import type { Deck, DeckLink } from '../../../data/deck';
-import {
-  publishedAtOfDate,
-  type DeckEditField,
-  type DeckEditFields,
-} from '../../../data/deck-entry';
+import type { DeckEditField, DeckEditFields } from '../../../data/deck-entry';
 import type { DeckUpdater, UpdateFieldError, UpdateResult } from './admin-api';
 import type { AdminDecks } from './admin-decks';
 import { editModelOf, type EditFormModel } from './admin-edit-form';
@@ -41,44 +37,6 @@ const deckNotFound: SaveOutcome = ({ formError }) => {
   formError.set('The deck could not be found.');
   return undefined;
 };
-
-function trimmedLink({ title, url }: DeckLink): DeckLink {
-  return { title: title.trim(), url: url.trim() };
-}
-
-function headOf({ title, slug, publishedDate }: EditFormModel) {
-  return { title: title.trim(), slug, publishedDate };
-}
-
-function tailOf({ description, links, recording }: EditFormModel) {
-  return {
-    description: description.trim(),
-    links: links.map((link) => trimmedLink(link)),
-    recording: recording.trim(),
-  };
-}
-
-function editFieldsOf(raw: EditFormModel): DeckEditFields {
-  return { ...headOf(raw), ...tailOf(raw) };
-}
-
-function optionalDeckFieldsOf({ description, links, recording }: DeckEditFields) {
-  return {
-    ...(description.length > 0 ? { description } : {}),
-    ...(links.length > 0 ? { links: [...links] } : {}),
-    ...(recording.length > 0 ? { recording } : {}),
-  };
-}
-
-function coreDeckFieldsOf({ id, source, publishedAt }: Deck, fields: DeckEditFields) {
-  const { slug, title, publishedDate } = fields;
-  const date = publishedAtOfDate(publishedDate) ?? publishedAt;
-  return { id, slug, title, publishedAt: date, source };
-}
-
-function updatedDeck(current: Deck, fields: DeckEditFields): Deck {
-  return { ...coreDeckFieldsOf(current, fields), ...optionalDeckFieldsOf(fields) };
-}
 
 type EditFieldTrees = Partial<Record<DeckEditField, FieldTree<unknown>>>;
 
@@ -116,10 +74,10 @@ function editFieldTreeOf(form: FieldTree<EditFormModel>, field: DeckEditField) {
   return scalarTreeOf(form, field) ?? linkTreeOf(form, field);
 }
 
-function savedOutcome(updated: Deck, path: string, cachePurged: boolean): SaveOutcome {
+function savedOutcome(stored: Deck, path: string, cachePurged: boolean): SaveOutcome {
   return ({ adminDecks, form, origin, saved }) => {
-    adminDecks.replace(updated);
-    form().reset(editModelOf(updated));
+    adminDecks.replace(stored);
+    form().reset(editModelOf(stored));
     saved.set({ url: `${origin}${path}`, cachePurged });
     return undefined;
   };
@@ -133,20 +91,24 @@ function rejected(errors: readonly UpdateFieldError[]): SaveOutcome {
   };
 }
 
-function outcomeOf(current: Deck, fields: DeckEditFields, result: UpdateResult): SaveOutcome {
+function outcomeOf(result: UpdateResult): SaveOutcome {
   return result.ok
-    ? savedOutcome(updatedDeck(current, fields), result.path, result.cachePurged)
+    ? savedOutcome(result.deck, result.path, result.cachePurged)
     : rejected(result.errors);
 }
 
+/** Plain link objects: the form's link rows carry the keys Signal Forms tracks them by. The Worker trims the values. */
+function editFieldsOf({ links, ...rest }: EditFormModel): DeckEditFields {
+  return { ...rest, links: links.map(({ title, url }) => ({ title, url })) };
+}
+
 async function putUpdate(
-  current: Deck,
+  { id }: Deck,
   fields: DeckEditFields,
   updater: DeckUpdater,
 ): Promise<SaveOutcome> {
-  const { id } = current;
   try {
-    return outcomeOf(current, fields, await updater({ id, fields }));
+    return outcomeOf(await updater({ id, fields }));
   } catch {
     return unreachable;
   }

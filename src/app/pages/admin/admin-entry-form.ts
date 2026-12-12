@@ -1,11 +1,12 @@
 import { validate, type SchemaPathTree } from '@angular/forms/signals';
 import {
-  pdfSizeError,
+  pdfEntryError,
   publishedDateError,
   slidesUrlError,
   slugError,
   titleError,
   type DeckSourceKind,
+  type PdfChoice,
 } from '../../../data/deck-entry';
 import { invalid } from './form-helpers';
 
@@ -43,17 +44,18 @@ function slidesUrlProblem(kind: DeckSourceKind, url: string) {
   return invalid(kind === 'google-slides' ? slidesUrlError(url) : undefined);
 }
 
-function pdfFileError(file: File): string | undefined {
+/** What the form can tell synchronously: the declared type and name stand in for the bytes the Worker checks. */
+function fileChoiceOf(file: File): PdfChoice {
   const { size } = file;
-  return isPdfFile(file) ? pdfSizeError(size) : 'The file is not a PDF.';
+  return { size, isPdf: isPdfFile(file) };
 }
 
-function pdfChoiceError(file: File | null): string | undefined {
-  return file === null ? 'Choose a PDF file.' : pdfFileError(file);
+function pdfChoiceOf(file: File | null): PdfChoice | null {
+  return file === null ? null : fileChoiceOf(file);
 }
 
 function pdfProblem(kind: DeckSourceKind, file: File | null) {
-  return invalid(kind === 'pdf' ? pdfChoiceError(file) : undefined);
+  return invalid(kind === 'pdf' ? pdfEntryError(pdfChoiceOf(file)) : undefined);
 }
 
 export function validateDeckForm(path: SchemaPathTree<DeckFormModel>): void {

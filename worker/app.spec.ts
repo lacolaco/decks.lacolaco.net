@@ -771,9 +771,13 @@ describe('worker admin routes', () => {
       { ...ctx, cache: { purge, invalidate: purge } },
     );
     expect(response.status).toBe(200);
+    const stored = (await deckStore(storage).readAll()).find(
+      (deck) => deck.id === FIXTURE_DECKS[0].id,
+    );
     expect(await response.json()).toEqual({
       id: FIXTURE_DECKS[0].id,
       path: DECK_PATH,
+      deck: stored,
       cachePurged: true,
     });
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
