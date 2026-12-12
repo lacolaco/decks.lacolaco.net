@@ -1,7 +1,9 @@
+import { DOCUMENT } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { type Deck } from '../../../data/deck';
 import { FIXTURE_DECKS } from '../../../data/deck.fixture';
+import type { DeckEntryField } from '../../../data/deck-entry';
 import { DECKS } from '../../decks';
 import { Admin } from './admin';
 import {
@@ -10,13 +12,14 @@ import {
   type RegisterRequest,
   type RegisterResult,
 } from './admin-api';
-import { PDF_THUMBNAILER } from './pdf-thumbnail';
+import { PDF_THUMBNAILER, type PdfThumbnailer } from './pdf-thumbnail';
 
 const THUMBNAIL = new Blob(['png'], { type: 'image/png' });
 
 function setup(
   result: RegisterResult = { ok: true, path: '/new-deck-abcd1234', cachePurged: true },
   decks: readonly Deck[] = FIXTURE_DECKS,
+  thumbnailer: PdfThumbnailer = () => Promise.resolve(THUMBNAIL),
 ) {
   const requests: RegisterRequest[] = [];
   const registrar: DeckRegistrar = (request) => {
@@ -29,7 +32,7 @@ function setup(
       provideRouter([]),
       { provide: DECKS, useValue: decks },
       { provide: DECK_REGISTRAR, useValue: registrar },
-      { provide: PDF_THUMBNAILER, useValue: () => Promise.resolve(THUMBNAIL) },
+      { provide: PDF_THUMBNAILER, useValue: thumbnailer },
     ],
   });
   const fixture = TestBed.createComponent(Admin);
@@ -65,11 +68,34 @@ async function submit(fixture: ComponentFixture<Admin>): Promise<void> {
   await fixture.whenStable();
 }
 
+/** Chooses a file the way a browser does: jsdom cannot set the files of a file input, nor clear them through `value`. */
 function selectPdf(element: HTMLElement, file: File): void {
   const input = field(element, 'pdf');
-  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  let files: File[] = [file];
+  Object.defineProperty(input, 'files', { get: () => files, configurable: true });
+  Object.defineProperty(input, 'value', {
+    get: () => (files.length > 0 ? `C:\\fakepath\\${files[0].name}` : ''),
+    set: (value: string) => {
+      if (value === '') {
+        files = [];
+      }
+    },
+    configurable: true,
+  });
   input.dispatchEvent(new Event('change'));
 }
+
+function focusedId(): string | undefined {
+  return TestBed.inject(DOCUMENT).activeElement?.id;
+}
+
+/** Each field of a Google Slides deck under the name the registration API reports errors with, in screen order. */
+const SLIDES_FIELDS: readonly (readonly [DeckEntryField, string])[] = [
+  ['title', 'title'],
+  ['slug', 'slug'],
+  ['publishedDate', 'published-date'],
+  ['slidesUrl', 'slides-url'],
+];
 
 const PDF_FILE = new File(['%PDF-1.7'], 'talk.pdf', { type: 'application/pdf' });
 
@@ -137,6 +163,7 @@ describe('Admin', () => {
     const link = element.querySelector<HTMLAnchorElement>('[role=status] a');
     expect(link?.getAttribute('href')).toMatch(/\/new-deck-abcd1234$/);
     expect(field(element, 'title').value).toBe('');
+    expect(field(element, 'pdf').value).toBe('');
     expect(element.querySelectorAll('.error')).toHaveLength(0);
   });
 
@@ -218,5 +245,65 @@ describe('Admin', () => {
     expect(element.querySelector('[role=alert]')?.textContent.trim()).toBe(
       'The deck could not be saved. Try again.',
     );
+  });
+
+  it.each(SLIDES_FIELDS.map(([, id], index) => ({ id, index })))(
+    'shows each API error next to its field and focuses #$id, the first of them on the screen',
+    async ({ id, index }) => {
+      const named = SLIDES_FIELDS.slice(index);
+      const { fixture, element } = setup({
+        ok: false,
+        errors: [
+          { field: 'pdf', message: 'Fix pdf.' },
+          ...named.map(([name]) => ({ field: name, message: `Fix ${name}.` })).reverse(),
+        ],
+      });
+      await fixture.whenStable();
+      await choose(fixture, 'google-slides');
+      type(element, 'title', 'Slides deck');
+      type(element, 'slug', 'slides-deck');
+      type(element, 'slides-url', 'https://docs.google.com/presentation/d/abc/edit');
+      await fixture.whenStable();
+      await submit(fixture);
+
+      for (const [name, fieldId] of named) {
+        expect(element.querySelector(`#${fieldId}-error`)?.textContent.trim()).toBe(`Fix ${name}.`);
+      }
+      expect(focusedId()).toBe(id);
+    },
+  );
+
+  it('focuses the file input when the API rejects the PDF', async () => {
+    const { fixture, element } = setup({
+      ok: false,
+      errors: [{ field: 'pdf', message: 'This file is not a PDF.' }],
+    });
+    await fixture.whenStable();
+    type(element, 'title', 'New deck');
+    type(element, 'slug', 'new-deck');
+    selectPdf(element, PDF_FILE);
+    await fixture.whenStable();
+    await submit(fixture);
+
+    expect(element.querySelector('#pdf-error')?.textContent.trim()).toBe('This file is not a PDF.');
+    expect(focusedId()).toBe('pdf');
+  });
+
+  it('sends nothing when the first page of the PDF cannot be read and says so at the file', async () => {
+    const { fixture, element, requests } = setup(undefined, undefined, () =>
+      Promise.reject(new Error('Invalid PDF structure')),
+    );
+    await fixture.whenStable();
+    type(element, 'title', 'New deck');
+    type(element, 'slug', 'new-deck');
+    selectPdf(element, PDF_FILE);
+    await fixture.whenStable();
+    await submit(fixture);
+
+    expect(requests).toEqual([]);
+    expect(element.querySelector('#pdf-error')?.textContent.trim()).toBe(
+      'The first page of this PDF could not be read. Choose another file.',
+    );
+    expect(focusedId()).toBe('pdf');
   });
 });

@@ -126,6 +126,20 @@ describe('DeckFormSubmit', () => {
     expect(submission.pending()).toBe(true);
   });
 
+  it('focuses nothing after a save, even when a field turned invalid while it was sent', async () => {
+    let answer: (result: SaveResult<Field>) => void = () => undefined;
+    const { deckForm, submit, focused } = setup(
+      () => new Promise<SaveResult<Field>>((resolve) => (answer = resolve)),
+    );
+    const submitted = submit();
+    deckForm.title().value.set('');
+    answer({ ok: true, path: '/deck-abcd1234', cachePurged: true });
+    await submitted;
+
+    expect(deckForm.title().invalid()).toBe(true);
+    expect(focused).toEqual([]);
+  });
+
   it('keeps the browser from submitting the form itself', async () => {
     const { submission } = setup(rejected([]));
     const event = new Event('submit', { cancelable: true });
