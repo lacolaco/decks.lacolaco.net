@@ -723,19 +723,24 @@ describe('worker admin routes', () => {
     ]);
   });
 
-  it('answers 404 with the not-found page for another path under /admin, never stored', async () => {
-    const { env } = await createEnv();
-    const { render, calls } = createRender();
-    const response = await createWorker(render).fetch(
-      admin('/admin/other', { 'Cf-Access-Jwt-Assertion': await token() }),
-      env,
-      ctx,
-    );
-    expect(response.status).toBe(404);
-    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
-    expect(response.headers.get('Cache-Tag')).toBeNull();
-    expect(calls).toEqual([{ url: 'https://deck.example/404', method: 'GET', decks: seededDecks }]);
-  });
+  it.each(['/admin/other', '/admin/decks/zzzzzzzz'])(
+    'answers %s with the not-found page and status 404, never stored',
+    async (path) => {
+      const { env } = await createEnv();
+      const { render, calls } = createRender();
+      const response = await createWorker(render).fetch(
+        admin(path, { 'Cf-Access-Jwt-Assertion': await token() }),
+        env,
+        ctx,
+      );
+      expect(response.status).toBe(404);
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+      expect(response.headers.get('Cache-Tag')).toBeNull();
+      expect(calls).toEqual([
+        { url: 'https://deck.example/404', method: 'GET', decks: seededDecks },
+      ]);
+    },
+  );
 
   it('hands a valid PUT to the update API and purges the decks tag', async () => {
     const { env } = await createEnv();
