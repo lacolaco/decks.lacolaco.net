@@ -119,16 +119,16 @@ import { PdfSlideView } from './pdf-slide-view';
   styleUrl: './pdf-viewer.css',
 })
 export class PdfViewer {
-  private readonly platformId = inject(PLATFORM_ID);
+  readonly platformId = inject(PLATFORM_ID);
 
   readonly pdfUrl = input.required<string>();
   readonly title = input.required<string>();
   readonly pdfDownload = output();
 
-  private readonly stageRef = viewChild<ElementRef<HTMLElement>>('stage');
-  private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('slideCanvas');
+  readonly stageRef = viewChild<ElementRef<HTMLElement>>('stage');
+  readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('slideCanvas');
 
-  private readonly view = new PdfSlideView({
+  readonly view = new PdfSlideView({
     loader: inject(PDF_LOADER),
     pdfUrl: this.pdfUrl,
     title: this.title,
@@ -136,25 +136,25 @@ export class PdfViewer {
     canvas: this.canvasRef,
   });
 
-  protected readonly session = this.view.session;
+  readonly session = this.view.session;
 
-  protected readonly toolbarAriaLabel = computed(() => `${this.title()} slide controls`);
+  readonly toolbarAriaLabel = computed(() => `${this.title()} slide controls`);
 
-  private readonly previousPager: Pager = {
+  readonly previousPager: Pager = {
     enabled: this.session.canGoPrevious,
     go: () => {
       this.session.previous();
     },
   };
 
-  private readonly nextPager: Pager = {
+  readonly nextPager: Pager = {
     enabled: this.session.canGoNext,
     go: () => {
       this.session.next();
     },
   };
 
-  private readonly pagerByKey = new Map([
+  readonly pagerByKey = new Map([
     ['ArrowLeft', this.previousPager],
     ['ArrowRight', this.nextPager],
   ]);
@@ -165,7 +165,7 @@ export class PdfViewer {
     }
   }
 
-  protected onWindowKeydown(event: KeyboardEvent): void {
+  onWindowKeydown(event: KeyboardEvent): void {
     handleKeydown(this.pagerByKey, event);
   }
 }

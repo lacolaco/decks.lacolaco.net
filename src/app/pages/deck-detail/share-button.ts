@@ -156,14 +156,14 @@ function ignoreAbort(error: unknown): void {
   styleUrl: './share-button.css',
 })
 export class ShareButton {
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   readonly title = input.required<string>();
 
   // Null on the server and until the first browser render, so both render the same markup (no button).
   // True where the Web Share API exists: the menu then starts with an item that opens the OS share sheet.
-  protected readonly canShare = signal<boolean | null>(null);
+  readonly canShare = signal<boolean | null>(null);
   /** The open menu's links. */
-  protected readonly menu = injectPopupMenu<readonly ShareLink[]>({
+  readonly menu = injectPopupMenu<readonly ShareLink[]>({
     button: '.share-button',
     items: '.share-target',
     initial: '.share-target',
@@ -175,20 +175,20 @@ export class ShareButton {
     });
   }
 
-  protected toggle(): void {
+  toggle(): void {
     this.menu.toggle(() => shareLinks(this.title(), currentUrl()));
   }
 
-  protected dismiss(): void {
+  dismiss(): void {
     this.menu.dismiss();
   }
 
-  protected closeIfOutside(event: Event): void {
+  closeIfOutside(event: Event): void {
     this.menu.dismissIfOutside(event, this.host);
   }
 
   // Called straight from the click, so the browser still counts the share as the visitor's action.
-  protected shareNative(): void {
+  shareNative(): void {
     this.menu.close();
     void navigator.share(shareData(this.title())).catch(ignoreAbort);
   }

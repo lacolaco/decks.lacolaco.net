@@ -8,9 +8,9 @@ allowBuilds:
   msgpackr-extract: false
   workerd: true
 
-# The owner's own package, adopted on the day of its release. Remove once 2.0.0 is older than minimumReleaseAge.
+# The owner's own package, adopted on the day of its release. Remove once 4.0.0 is older than minimumReleaseAge.
 minimumReleaseAgeExclude:
-  - eslint-plugin-stoic-angular@2.0.0
+  - eslint-plugin-stoic-angular@4.0.0
 
 # Patched versions of transitive dependencies whose parents pin a vulnerable range; Dependabot cannot raise these.
 # Remove an entry once its parent requires the patched version.

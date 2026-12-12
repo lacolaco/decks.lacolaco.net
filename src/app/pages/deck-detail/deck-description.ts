@@ -11,5 +11,5 @@ import { renderDescription } from '../../../data/deck-description';
 export class DeckDescription {
   readonly source = input.required<string>();
 
-  protected readonly html = computed(() => renderDescription(this.source()));
+  readonly html = computed(() => renderDescription(this.source()));
 }

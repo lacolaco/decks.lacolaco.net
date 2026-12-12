@@ -53,9 +53,9 @@ export class AdminField {
   /** Typed exactly as entered: no automatic capitalization or spelling correction. */
   readonly verbatim = input(false, { transform: booleanAttribute });
 
-  protected readonly message = computed(() => errorOf(this.field()));
+  readonly message = computed(() => errorOf(this.field()));
 
-  protected readonly describedBy = computed(() => {
+  readonly describedBy = computed(() => {
     const ids = [
       this.hint() === undefined ? null : `${this.fieldId()}-hint`,
       this.message() === null ? null : `${this.fieldId()}-error`,

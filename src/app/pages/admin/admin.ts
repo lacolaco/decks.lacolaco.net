@@ -126,20 +126,20 @@ function clearFileInput(input: ElementRef<HTMLInputElement> | undefined): void {
   styleUrl: './admin-form.css',
 })
 export class Admin {
-  private readonly pdfInput = viewChild<ElementRef<HTMLInputElement>>('pdfInput');
+  readonly pdfInput = viewChild<ElementRef<HTMLInputElement>>('pdfInput');
 
   // A full load, so the list shows the deck this screen just added.
-  protected readonly adminPath = ADMIN_PATH;
-  protected readonly errorOf = errorOf;
-  protected readonly sourceKinds = DECK_SOURCE_KINDS;
-  protected readonly sourceLabels = SOURCE_LABELS;
-  protected readonly model = signal<DeckFormModel>(emptyDeckModel());
-  protected readonly form = form(this.model, validateDeckForm);
+  readonly adminPath = ADMIN_PATH;
+  readonly errorOf = errorOf;
+  readonly sourceKinds = DECK_SOURCE_KINDS;
+  readonly sourceLabels = SOURCE_LABELS;
+  readonly model = signal<DeckFormModel>(emptyDeckModel());
+  readonly form = form(this.model, validateDeckForm);
 
-  private readonly registrar = inject(DECK_REGISTRAR);
-  private readonly thumbnailer = inject(PDF_THUMBNAILER);
+  readonly registrar = inject(DECK_REGISTRAR);
+  readonly thumbnailer = inject(PDF_THUMBNAILER);
 
-  protected readonly submission = new DeckFormSubmit({
+  readonly submission = new DeckFormSubmit({
     form: this.form,
     fields: (form) =>
       entryFormFields(form, () => {
@@ -156,7 +156,7 @@ export class Admin {
     applyAdminNoindex();
   }
 
-  protected onPdfChange(event: Event): void {
+  onPdfChange(event: Event): void {
     const file: File | null = (event.target as HTMLInputElement).files?.[0] ?? null;
     this.form.pdf().value.set(file);
     this.form.pdf().markAsTouched();

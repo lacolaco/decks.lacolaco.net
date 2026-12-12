@@ -52,7 +52,7 @@
     "axe-core": "^4.14.1",
     "cf": "1.0.0-beta.12",
     "eslint": "^10.14.0",
-    "eslint-plugin-stoic-angular": "2.0.0",
+    "eslint-plugin-stoic-angular": "4.0.0",
     "jsdom": "^31.0.0",
     "miniflare": "5.20261113.0-beta",
     "oxfmt": "0.82.0",
