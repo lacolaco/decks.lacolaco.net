@@ -1,4 +1,4 @@
-import { signal, untracked } from '@angular/core';
+import { Signal, computed, signal, untracked } from '@angular/core';
 import { PdfDocumentHandle, PdfLoader } from './pdf-types';
 
 export type LoadStatus = 'loading' | 'ready' | 'error';
@@ -9,14 +9,43 @@ function discard(doc: PdfDocumentHandle | null): void {
   }
 }
 
-/** The document being shown, its load status and the page the reader is on. */
+/** The document being shown, its load status and the page the reader is on, kept within 1..total. */
 export class PdfDocumentSession {
   readonly status = signal<LoadStatus>('loading');
-  readonly currentPage = signal(1);
-  readonly totalPages = signal(0);
   readonly document = signal<PdfDocumentHandle | null>(null);
+  private readonly page = signal(1);
+  private readonly total = signal(0);
+  readonly currentPage = this.page.asReadonly();
 
-  constructor(private readonly loader: PdfLoader) {}
+  readonly canGoPrevious = computed(() => this.status() === 'ready' && this.page() > 1);
+  readonly canGoNext = computed(() => this.status() === 'ready' && this.page() < this.total());
+
+  readonly pageIndicator = computed(() =>
+    this.total() > 0 ? `${this.page()} / ${this.total()}` : '',
+  );
+
+  readonly canvasLabel = computed(() =>
+    this.total() > 0
+      ? `${this.title()} — Slide ${this.page()} of ${this.total()}`
+      : `${this.title()} slide`,
+  );
+
+  constructor(
+    private readonly loader: PdfLoader,
+    private readonly title: Signal<string>,
+  ) {}
+
+  previous(): void {
+    if (this.canGoPrevious()) {
+      this.page.update((page) => page - 1);
+    }
+  }
+
+  next(): void {
+    if (this.canGoNext()) {
+      this.page.update((page) => page + 1);
+    }
+  }
 
   /** Starts loading the document at `url`; the returned function cancels the load. */
   open(url: string): () => void {
@@ -34,8 +63,8 @@ export class PdfDocumentSession {
 
   private reset(): void {
     this.status.set('loading');
-    this.currentPage.set(1);
-    this.totalPages.set(0);
+    this.page.set(1);
+    this.total.set(0);
     this.discardLoaded();
   }
 
@@ -75,7 +104,7 @@ export class PdfDocumentSession {
   private ready(doc: PdfDocumentHandle): void {
     const { numPages } = doc;
     this.document.set(doc);
-    this.totalPages.set(numPages);
+    this.total.set(numPages);
     this.status.set('ready');
   }
 

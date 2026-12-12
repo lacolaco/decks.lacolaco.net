@@ -1,6 +1,5 @@
 import { StageSize } from './pdf-stage-size';
 import { PdfDocumentHandle, PdfPageHandle, PdfRenderTaskHandle } from './pdf-types';
-import { getFitScale } from './pdf-viewer-state';
 
 export interface RenderTarget {
   doc: PdfDocumentHandle | null;
@@ -20,10 +19,23 @@ function isCancelledError(error: unknown): boolean {
   );
 }
 
+function hasSize(size: StageSize): boolean {
+  return size.width > 0 && size.height > 0;
+}
+
+function tighterRatio(stageSize: StageSize, page: Viewport): number {
+  return Math.min(stageSize.width / page.width, stageSize.height / page.height);
+}
+
+/** Scale that fits the whole page inside the stage; 1 while the stage has no size yet. */
+function fitScale(stageSize: StageSize, page: Viewport): number {
+  return hasSize(stageSize) ? tighterRatio(stageSize, page) : 1;
+}
+
 function fitViewport(page: PdfPageHandle, stageSize: StageSize): Viewport {
   const base = page.getViewport({ scale: 1 });
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const scale = getFitScale(stageSize.width, stageSize.height, base.width, base.height) * dpr;
+  const scale = fitScale(stageSize, base) * dpr;
   return page.getViewport({ scale });
 }
 

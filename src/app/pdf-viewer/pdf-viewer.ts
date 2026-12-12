@@ -12,14 +12,6 @@ import {
 import { handleKeydown, Pager } from './pdf-keyboard';
 import { PDF_LOADER } from './pdf-loader';
 import { PdfSlideView } from './pdf-slide-view';
-import {
-  canGoNext,
-  canGoPrevious,
-  formatCanvasLabel,
-  formatPageIndicator,
-  getNextPage,
-  getPreviousPage,
-} from './pdf-viewer-state';
 
 @Component({
   selector: 'deck-pdf-viewer',
@@ -33,11 +25,11 @@ import {
           #slideCanvas
           class="pdf-canvas"
           role="img"
-          [attr.aria-label]="canvasAriaLabel()"
+          [attr.aria-label]="session.canvasLabel()"
         ></canvas>
-        @if (status() === 'loading') {
+        @if (session.status() === 'loading') {
           <p class="pdf-status">Loading slides...</p>
-        } @else if (status() === 'error') {
+        } @else if (session.status() === 'error') {
           <p class="pdf-status" role="alert">Failed to load PDF slides.</p>
         }
         <!-- Pointer shortcuts for the toolbar buttons, which keyboard and assistive technology users already have. -->
@@ -46,16 +38,16 @@ import {
           class="stage-zone stage-zone-previous"
           tabindex="-1"
           aria-hidden="true"
-          [disabled]="!previousEnabled()"
-          (click)="previousPage()"
+          [disabled]="!session.canGoPrevious()"
+          (click)="session.previous()"
         ></button>
         <button
           type="button"
           class="stage-zone stage-zone-next"
           tabindex="-1"
           aria-hidden="true"
-          [disabled]="!nextEnabled()"
-          (click)="nextPage()"
+          [disabled]="!session.canGoNext()"
+          (click)="session.next()"
         ></button>
       </div>
 
@@ -65,8 +57,8 @@ import {
             type="button"
             class="control nav-button"
             aria-label="Previous slide"
-            [disabled]="!previousEnabled()"
-            (click)="previousPage()"
+            [disabled]="!session.canGoPrevious()"
+            (click)="session.previous()"
           >
             <svg aria-hidden="true" class="nav-icon" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -81,8 +73,8 @@ import {
             type="button"
             class="control nav-button"
             aria-label="Next slide"
-            [disabled]="!nextEnabled()"
-            (click)="nextPage()"
+            [disabled]="!session.canGoNext()"
+            (click)="session.next()"
           >
             <svg aria-hidden="true" class="nav-icon" viewBox="0 0 20 20" fill="currentColor">
               <path
@@ -94,7 +86,7 @@ import {
           </button>
 
           <span class="page-indicator" aria-live="polite" aria-atomic="true">
-            {{ pageIndicator() }}
+            {{ session.pageIndicator() }}
           </span>
         </div>
 
@@ -139,43 +131,26 @@ export class PdfViewer {
   private readonly view = new PdfSlideView({
     loader: inject(PDF_LOADER),
     pdfUrl: this.pdfUrl,
+    title: this.title,
     stage: this.stageRef,
     canvas: this.canvasRef,
   });
 
-  protected readonly status = this.view.session.status;
-  protected readonly currentPage = this.view.session.currentPage;
-  protected readonly totalPages = this.view.session.totalPages;
-
-  protected readonly previousEnabled = computed(
-    () => this.status() === 'ready' && canGoPrevious(this.currentPage(), this.totalPages()),
-  );
-
-  protected readonly nextEnabled = computed(
-    () => this.status() === 'ready' && canGoNext(this.currentPage(), this.totalPages()),
-  );
-
-  protected readonly pageIndicator = computed(() =>
-    formatPageIndicator(this.currentPage(), this.totalPages()),
-  );
+  protected readonly session = this.view.session;
 
   protected readonly toolbarAriaLabel = computed(() => `${this.title()} slide controls`);
 
-  protected readonly canvasAriaLabel = computed(() =>
-    formatCanvasLabel(this.title(), this.currentPage(), this.totalPages()),
-  );
-
   private readonly previousPager: Pager = {
-    enabled: this.previousEnabled,
+    enabled: this.session.canGoPrevious,
     go: () => {
-      this.previousPage();
+      this.session.previous();
     },
   };
 
   private readonly nextPager: Pager = {
-    enabled: this.nextEnabled,
+    enabled: this.session.canGoNext,
     go: () => {
-      this.nextPage();
+      this.session.next();
     },
   };
 
@@ -187,18 +162,6 @@ export class PdfViewer {
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
       this.view.start();
-    }
-  }
-
-  previousPage(): void {
-    if (this.previousEnabled()) {
-      this.currentPage.update((page) => getPreviousPage(page, this.totalPages()));
-    }
-  }
-
-  nextPage(): void {
-    if (this.nextEnabled()) {
-      this.currentPage.update((page) => getNextPage(page, this.totalPages()));
     }
   }
 
