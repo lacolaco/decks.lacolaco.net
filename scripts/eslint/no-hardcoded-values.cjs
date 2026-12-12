@@ -1,61 +1,14 @@
 // @ts-check
-// Flags literal values in CSS where a design token of `:root` in `src/styles.css` must be used: any colour, any
-// shadow other than a `--shadow-*` token, any length, weight or duration equal to a token, and any value equal to a
-// composite token. Custom property values and `var()` fallbacks are checked like any other value.
+// Flags literal values in CSS where a design token of `:root` in `src/styles.css` must be used: any shadow other than a
+// `--shadow-*` token, any length, weight or duration equal to a token, and any value equal to a composite token.
+// Custom property values and `var()` fallbacks are checked like any other value. Colours are left to
+// `stoic-angular/no-hardcoded-color`.
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
-const { generate, parse, walk } = require('@eslint/css-tree');
+const { generate, lexer, parse, walk } = require('@eslint/css-tree');
 
 const TOKEN_FILE = resolve(__dirname, '../../src/styles.css');
 
-const NAMED_COLOURS = new Set(
-  (
-    'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood ' +
-    'cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray ' +
-    'darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen ' +
-    'darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue ' +
-    'firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew ' +
-    'hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan ' +
-    'lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray ' +
-    'lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue ' +
-    'mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred ' +
-    'midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid ' +
-    'palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple ' +
-    'rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue ' +
-    'slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white ' +
-    'whitesmoke yellow yellowgreen ' +
-    // CSS Color 4 system colours.
-    'accentcolor accentcolortext activetext buttonborder buttonface buttontext canvas canvastext field fieldtext ' +
-    'graytext highlight highlighttext linktext mark marktext selecteditem selecteditemtext visitedtext ' +
-    // Deprecated system colours browsers still paint.
-    'activeborder activecaption appworkspace background buttonhighlight buttonshadow captiontext inactiveborder ' +
-    'inactivecaption inactivecaptiontext infobackground infotext menu menutext scrollbar threeddarkshadow threedface ' +
-    'threedhighlight threedlightshadow threedshadow window windowframe windowtext'
-  ).split(' '),
-);
-/** Where a colour name is another keyword: `transition: background` names a property, `font: menu` a system font. */
-/** @type {Record<string, RegExp>} */
-const NOT_COLOUR = {
-  background: /^(transition(-property)?|will-change)$/,
-  menu: /^font$/,
-};
-const COLOUR_FUNCTIONS = new Set([
-  'rgb',
-  'rgba',
-  'hsl',
-  'hsla',
-  'hwb',
-  'lab',
-  'lch',
-  'oklab',
-  'oklch',
-  'color',
-  'color-mix',
-  'light-dark',
-  'contrast-color',
-  'color-contrast',
-  'device-cmyk',
-]);
 const MATH_FUNCTIONS = new Set(
   'calc min max clamp abs sign round mod rem pow sqrt hypot exp log sin cos tan asin acos atan atan2'.split(
     ' ',
@@ -687,7 +640,8 @@ function readTokens() {
     const first = name.startsWith('--transition-') ? text.split(' ')[0] : text;
     const amount = quantity(first);
     // A composite token (`clamp()`, a font list) is matched by its parts wherever they occur in a value; an alias
-    // such as `--focus: var(--text)` names a role and is not a literal.
+    // such as `--focus: var(--text)` names a role and is not a literal, and a colour token is left to
+    // `stoic-angular/no-hardcoded-color`.
     const tree =
       amount === null && !/^var\(--[\w-]+\)$/.test(text) ? parse(text, { context: 'value' }) : null;
     const only = tree && kids(tree).length === 1 ? kids(tree)[0] : null;
@@ -695,7 +649,8 @@ function readTokens() {
       only?.type === 'Function' && MATH_FUNCTIONS.has(only.name.toLowerCase())
         ? mathKey(only)
         : null;
-    const composite = tree && !formula ? parts(tree) : null;
+    const composite =
+      tree && !formula && !lexer.matchType('color', tree).matched ? parts(tree) : null;
     return { name, text, quantity: amount, composite, formula };
   });
 }
@@ -705,11 +660,9 @@ module.exports = {
   meta: {
     type: 'problem',
     docs: {
-      description:
-        'Use design tokens instead of literal colours, shadows and token-valued literals',
+      description: 'Use design tokens instead of literal shadows and token-valued literals',
     },
     messages: {
-      colour: 'Use a colour token from `:root` of `src/styles.css` instead of `{{ value }}`.',
       shadow:
         'Relief comes only from the `--shadow-*` tokens of `:root` in `src/styles.css`; use one of them.',
       token: 'Use {{ tokens }} instead of the literal `{{ value }}`.',
@@ -998,19 +951,12 @@ module.exports = {
             // An inline image or stylesheet carries colours the lint cannot read.
             if (DATA_URL.test(node.value)) context.report({ loc: at, messageId: 'inline' });
             return;
-          case 'Hash':
-            context.report({ loc: at, messageId: 'colour', data: { value: `#${node.value}` } });
-            return;
           case 'Parentheses':
             return checkFormula(node, groups, at);
           case 'Function': {
             const name = node.name.toLowerCase();
             if (MATH_FUNCTIONS.has(name) && checkFormula(node, groups, at)) return walk.skip;
-            // One report per colour or shadow: its arguments are part of the same literal.
-            if (COLOUR_FUNCTIONS.has(name)) {
-              context.report({ loc: at, messageId: 'colour', data: { value: `${node.name}()` } });
-              return walk.skip;
-            }
+            // One report per shadow: its arguments are part of the same literal.
             if (name === 'drop-shadow') {
               context.report({ loc: at, messageId: 'shadow' });
               return walk.skip;
@@ -1018,10 +964,7 @@ module.exports = {
             return;
           }
           case 'Identifier':
-            const name = node.name.toLowerCase();
-            if (NAMED_COLOURS.has(name) && !NOT_COLOUR[name]?.test(property)) {
-              context.report({ loc: at, messageId: 'colour', data: { value: node.name } });
-            } else if (/^-(webkit|moz|ms|o|apple|khtml)-/.test(name)) {
+            if (/^-(webkit|moz|ms|o|apple|khtml)-/i.test(node.name)) {
               context.report({ loc: at, messageId: 'vendor', data: { value: node.name } });
             }
             return;

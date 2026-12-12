@@ -112,9 +112,11 @@ const TS_RESTRICTED_SYNTAX = [
     message: 'Lazy-load the route with `loadComponent: () => import(...)`.',
   },
   {
-    // `import()` and `require()` reach the modules `no-restricted-imports` checks.
+    // `stoic-angular/no-legacy-forms` reports `@angular/forms` itself; these cover its subpaths other than `signals`,
+    // which that rule leaves alone, and modules that a non-literal `import()`, `require()` or a `node_modules` path
+    // would hide from the static checks.
     selector:
-      "ImportExpression[source.type!='Literal'], ImportExpression[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], ImportDeclaration[source.value=/^@angular\\/forms\\/(?!signals$)/], ExportNamedDeclaration[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], ExportAllDeclaration[source.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], CallExpression[callee.name='require'], TSImportType[argument.literal.value=/^@angular\\/forms(\\/(?!signals$).*)?$/], TSImportType[argument.literal.value=/(^|\\/)node_modules(\\/|$)/], :matches(ImportDeclaration, ImportExpression, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/(^|\\/)node_modules(\\/|$)/]",
+      "ImportExpression[source.type!='Literal'], CallExpression[callee.name='require'], :matches(ImportDeclaration, ImportExpression, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/^@angular\\/forms\\/(?!signals$)/], TSImportType[argument.literal.value=/^@angular\\/forms\\/(?!signals$)/], TSImportType[argument.literal.value=/(^|\\/)node_modules(\\/|$)/], :matches(ImportDeclaration, ImportExpression, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/(^|\\/)node_modules(\\/|$)/]",
     message: 'Use Signal Forms from `@angular/forms/signals`, imported statically.',
   },
   {
@@ -209,12 +211,8 @@ module.exports = defineConfig([
         'error',
         { allowExplicitOnPush: false },
       ],
-      '@angular-eslint/prefer-host-metadata-property': 'error',
-      '@angular-eslint/prefer-signals': 'error',
-      '@angular-eslint/prefer-output-emitter-ref': 'error',
       '@angular-eslint/prefer-output-readonly': 'error',
       '@angular-eslint/prefer-signal-model': 'error',
-      '@angular-eslint/prefer-service-decorator': 'error',
       '@angular-eslint/relative-url-prefix': 'error',
       '@angular-eslint/no-uncalled-signals': 'error',
       '@angular-eslint/computed-must-return': 'error',
@@ -231,11 +229,20 @@ module.exports = defineConfig([
     extends: [stoicAngular.defaults()],
   },
   {
+    // `defaults()` above leaves specs out; their test components follow the same Angular rules.
     files: ['src/**/*.spec.ts'],
-    plugins: { 'stoic-angular': stoicAngular },
+    extends: [
+      stoicAngular.configure({
+        'no-template-url': true,
+        'no-inline-styles': true,
+        'no-legacy-forms': true,
+        '@angular-eslint/prefer-host-metadata-property': true,
+        '@angular-eslint/prefer-signals': true,
+        '@angular-eslint/prefer-output-emitter-ref': true,
+        '@angular-eslint/prefer-service-decorator': true,
+      }),
+    ],
     rules: {
-      'stoic-angular/no-template-url': 'error',
-      'stoic-angular/no-inline-styles': 'error',
       'no-restricted-syntax': TS_RESTRICTED_SYNTAX.filter(
         (entry) =>
           typeof entry !== 'object' ||
@@ -250,10 +257,6 @@ module.exports = defineConfig([
         'error',
         {
           paths: [
-            {
-              name: '@angular/forms',
-              message: 'Use Signal Forms from `@angular/forms/signals`.',
-            },
             {
               name: '@angular/common',
               importNames: ['CommonModule'],
@@ -280,10 +283,6 @@ module.exports = defineConfig([
         'error',
         {
           paths: [
-            {
-              name: '@angular/forms',
-              message: 'Use Signal Forms from `@angular/forms/signals`.',
-            },
             {
               name: '@angular/common',
               importNames: ['CommonModule'],

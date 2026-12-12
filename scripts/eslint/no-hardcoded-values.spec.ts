@@ -23,8 +23,8 @@ tester.run('no-hardcoded-values', rule, {
     '.a { --overhang: calc((var(--control-size) - var(--icon-size)) / 2); right: var(--overhang, 0px); }',
     '.a { outline-color: var(--focus); }',
     '@supports (color: oklch(0.5 0 0)) { .a { color: var(--text); } }',
-    // `background` and `menu` as the keywords they also are.
-    '.a { transition: background 0.2s; will-change: background; font: menu; }',
+    // Colours, including the value of a colour token, are `stoic-angular/no-hardcoded-color`'s.
+    '.a { color: #fff; background: transparent; --c: light-dark(#fff, #000); }',
     // Strings may hold escapes; relative units in a formula are not a token.
     '.a::before { content: "\\201C"; padding: calc(1vw + 10px); }',
     // A backslash or quote in a comment is not an escape.
@@ -43,9 +43,6 @@ tester.run('no-hardcoded-values', rule, {
     },
   ],
   invalid: [
-    { code: '.a { color: #fff; }', errors: [{ messageId: 'colour' }] },
-    { code: '.a { background: white; }', errors: [{ messageId: 'colour' }] },
-    { code: '.a { border-color: oklch(0.5 0 0); }', errors: [{ messageId: 'colour' }] },
     { code: '.a { box-shadow: 0 0 0 1px var(--border); }', errors: [{ messageId: 'shadow' }] },
     { code: '.a { filter: drop-shadow(0 0 1px var(--text)); }', errors: [{ messageId: 'shadow' }] },
     {
@@ -58,14 +55,11 @@ tester.run('no-hardcoded-values', rule, {
     { code: '.a { font-weight: 600; }', errors: [{ messageId: 'token' }] },
     { code: '.a { transition: color 150ms ease; }', errors: [{ messageId: 'token' }] },
     // Custom property values and `var()` fallbacks.
-    { code: '.a { --local: #ff0000; color: var(--local); }', errors: [{ messageId: 'colour' }] },
-    { code: '.a { --c: light-dark(#fff, #000); }', errors: [{ messageId: 'colour' }] },
     {
       code: '.a { --f: drop-shadow(0 2px 4px var(--text)); }',
       errors: [{ messageId: 'literal' }, { messageId: 'shadow' }],
     },
     { code: '.a { --pad: 1rem; }', errors: [{ messageId: 'literal' }, { messageId: 'token' }] },
-    { code: '.a { color: var(--missing, red); }', errors: [{ messageId: 'colour' }] },
     { code: '.a { padding: var(--missing, 1rem); }', errors: [{ messageId: 'token' }] },
     { code: '.a { --shadow-raised: none; }', errors: [{ messageId: 'redefine' }] },
     // Shadows only from tokens that exist, in every shadow property.
@@ -73,11 +67,6 @@ tester.run('no-hardcoded-values', rule, {
     {
       code: '.a { -webkit-box-shadow: 0 4px 8px var(--relief-dark); }',
       errors: [{ messageId: 'shadow' }],
-    },
-    // System colours.
-    {
-      code: '.a { color: Highlight; background: ButtonFace; }',
-      errors: [{ messageId: 'colour' }, { messageId: 'colour' }],
     },
     // Spellings of the same quantity, shorthands and composite tokens.
     { code: '.a { padding: .5rem 0.50rem 1REM; margin-top: -0.5rem; }', errors: 4 },
@@ -101,19 +90,14 @@ tester.run('no-hardcoded-values', rule, {
     { code: '.a { padding-block: clamp(1.25rem,3vw,2.25rem) 0; }', errors: 1 },
     { code: '.a { font: 400 clamp(1.375rem, 1.1rem + 1.1vw, 2rem)/1.2 sans-serif; }', errors: 1 },
     { code: '.a { font-size: var(--x, clamp(1.375rem, 1.1rem + 1.1vw, 2rem)); }', errors: 1 },
-    // Deprecated system colours.
-    {
-      code: '.a { color: WindowText; background: ThreeDFace; border-color: ButtonShadow; }',
-      errors: 3,
-    },
     // Only the first `:root` of the token file, outside any at-rule but a layer, defines tokens.
     {
-      code: ':root { --x: #fff; } @media (prefers-color-scheme: dark) { :root { --y: #fff; } } :root { --z: #fff; }',
+      code: ':root { --x: 1px; } @media (prefers-color-scheme: dark) { :root { --y: 1px; } } :root { --z: 1px; }',
       filename: TOKEN_FILE,
       errors: 2,
     },
     {
-      code: '@media (prefers-color-scheme: dark) { @layer base { :root { --x: #fff; } } }',
+      code: '@media (prefers-color-scheme: dark) { @layer base { :root { --x: 1px; } } }',
       filename: TOKEN_FILE,
       errors: 1,
     },
@@ -140,15 +124,13 @@ tester.run('no-hardcoded-values', rule, {
     },
     // `@property` neither redefines a token nor registers a literal.
     {
-      code: "@property --shadow-raised { syntax: '*'; inherits: false; initial-value: 0 5px 10px red; }",
-      errors: 2,
+      code: "@property --shadow-raised { syntax: '*'; inherits: false; initial-value: 0 5px 10px var(--relief-dark); }",
+      errors: 1,
     },
     {
       code: "@property --pad { syntax: '*'; inherits: false; initial-value: 1rem; } @property --c { syntax: '<length>'; inherits: false; initial-value: 36px; }",
       errors: 2,
     },
-    // Deprecated system colours that are also keywords elsewhere.
-    { code: '.a { color: Background; background-color: Menu; }', errors: 2 },
     // Scientific notation, px for rem, legacy aliases and vendor prefixes.
     { code: '.a { padding: 1e0rem; font-weight: 6e2; transition-duration: 1.5e2ms; }', errors: 3 },
     { code: '.a { padding: 16px; }', errors: 1 },
@@ -194,11 +176,6 @@ tester.run('no-hardcoded-values', rule, {
       code: '.a { grid-template-columns: 36px 1fr; grid-template-rows: 3.5rem 1fr; border-spacing: 0.5rem; }',
       errors: 3,
     },
-    // Newer colour functions.
-    {
-      code: '.a { color: contrast-color(var(--bg)); background-color: device-cmyk(0 1 1 0); }',
-      errors: 2,
-    },
     // Formulas inside custom properties and fallbacks are evaluated without a source location.
     { code: '.a { --pad: calc(0.4rem + 0.6rem); --w: min(36px, 50px); }', errors: 4 },
     {
@@ -231,7 +208,7 @@ tester.run('no-hardcoded-values', rule, {
       errors: 2,
     },
     { code: '.a { margin: calc(var(--x) - -10px); }', errors: 1 },
-    // Vendor colour keywords.
+    // Vendor keywords.
     { code: '.a { outline-color: -webkit-focus-ring-color; color: -webkit-link; }', errors: 2 },
     // Groups, nested formulas, constants and zeros of relative units do not hide constant arithmetic.
     { code: '.a { padding: calc((10px) + (6px) + 0vw); }', errors: 1 },
@@ -285,8 +262,6 @@ tester.run('no-hardcoded-values', rule, {
     { code: '@import "//x.test/a.css";', errors: [{ messageId: 'inline' }] },
     { code: '@import "./local.css";', errors: [{ messageId: 'inline' }] },
     { code: '@import "./local.css" layer(base);', errors: [{ messageId: 'inline' }] },
-    // `transparent` is the `--clear` token.
-    { code: '.a { background: transparent; }', errors: [{ messageId: 'token' }] },
     {
       code: "@import '@fontsource/inter/../../../public/x.css';",
       errors: [{ messageId: 'inline' }],
