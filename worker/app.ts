@@ -1,6 +1,6 @@
 import { SITE_EVENTS_PATH } from '../src/data/site-event';
-import { handleAdmin } from './admin-route';
-import { applyCachePolicy, cacheClassOf, isAdminPath, type CacheClass } from './cache-policy';
+import { handleAdmin, isAdminPath } from './admin-route';
+import { applyCachePolicy, type ClassedResponse } from './cache-policy';
 import { handlePublic } from './public-route';
 import { respondWith, type Route } from './route';
 import type { Env, RequestContext, RouteInput, WorkerDeps } from './route-input';
@@ -8,7 +8,7 @@ import { recordSiteEvent } from './site-event-route';
 
 export type { Env, RenderPage, RequestContext, WorkerDeps } from './route-input';
 
-const REQUEST_ROUTES: readonly Route<RouteInput>[] = [
+const REQUEST_ROUTES: readonly Route<RouteInput, ClassedResponse>[] = [
   {
     matches: ({ url }) => url.pathname === SITE_EVENTS_PATH,
     respond: ({ request, env, url }) => recordSiteEvent(request, env, url.origin),
@@ -16,15 +16,13 @@ const REQUEST_ROUTES: readonly Route<RouteInput>[] = [
   { matches: ({ url }) => isAdminPath(url.pathname), respond: handleAdmin },
 ];
 
-const PUBLIC_ROUTE: Route<RouteInput> = { matches: () => true, respond: handlePublic };
-
-function cacheClassOfResponse({ url, request }: RouteInput, response: Response): CacheClass {
-  return cacheClassOf(url.pathname, request.method, response.status);
-}
+const PUBLIC_ROUTE: Route<RouteInput, ClassedResponse> = {
+  matches: () => true,
+  respond: handlePublic,
+};
 
 async function route(input: RouteInput): Promise<Response> {
-  const response = await respondWith(REQUEST_ROUTES, PUBLIC_ROUTE, input);
-  return applyCachePolicy(response, cacheClassOfResponse(input, response));
+  return applyCachePolicy(await respondWith(REQUEST_ROUTES, PUBLIC_ROUTE, input));
 }
 
 function routeInput(
@@ -56,7 +54,7 @@ const DEFAULT_DEPS: WorkerDeps = {
 /**
  * Creates the Worker. `renderPage` is the Angular server application; it is injected so the Worker can be tested without a build.
  * `deps.fetch` is the Worker's outbound `fetch` and `deps.cache` the data centre's edge cache. Every response gets the
- * caching headers of its class (worker/cache-policy.ts).
+ * caching headers of the class the route that built it chose (worker/cache-policy.ts).
  */
 export function createWorker(
   renderPage: RouteInput['renderPage'],

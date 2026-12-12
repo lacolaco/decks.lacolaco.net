@@ -1,5 +1,6 @@
 import type { Deck, DeckRequestContext } from '../src/data/deck';
 import { resolveDeckPath, type DeckPathVerdict, type DeckRedirect } from '../src/data/deck-path';
+import { classed, type CacheClass, type ClassedResponse } from './cache-policy';
 import { deckStore } from './deck-store';
 import { buildFeedXml } from './feed';
 import { isFilePath, serveFile, type FileSource } from './files';
@@ -70,31 +71,70 @@ function readDecks({ timings, env }: PublicInput): Promise<readonly Deck[]> {
   return timings.measure('db', () => deckStore(env).readAll());
 }
 
-async function respondFile(input: PublicInput): Promise<Response> {
+/**
+ * The class of a response built from the decks. A HEAD answer and a 304 have no body, so Workers Cache must not keep
+ * them as the entry of the URL.
+ */
+function decksClass(request: Request, response: Response): CacheClass {
+  return request.method === 'HEAD' || response.status === 304 ? 'decksWithoutBody' : 'decks';
+}
+
+function decksResponse(request: Request, response: Response): ClassedResponse {
+  return classed(response, decksClass(request, response));
+}
+
+async function notFoundPage(
+  request: Request,
+  render: RenderPage,
+  decks: readonly Deck[],
+): Promise<ClassedResponse> {
+  return decksResponse(request, await notFound(request, render, decks));
+}
+
+// The statuses of a page the application rendered: found, its revalidation, a redirect and not found.
+const RENDERED_STATUSES: readonly number[] = [200, 304, 308, 404];
+
+/** Any other status is a failure of the render, which no cache keeps. */
+function renderedPage(request: Request, response: Response): ClassedResponse {
+  const { status } = response;
+  return RENDERED_STATUSES.includes(status)
+    ? decksResponse(request, response)
+    : classed(response, 'unstored');
+}
+
+async function respondFile(input: PublicInput): Promise<ClassedResponse> {
   const { request, files, timings, render } = input;
   return (
-    (await serveFile(request, files, timings)) ?? notFound(request, render, await readDecks(input))
+    (await serveFile(request, files, timings)) ??
+    notFoundPage(request, render, await readDecks(input))
   );
 }
 
-function xmlRoute(path: string, build: (decks: readonly Deck[]) => string): Route<DecksInput> {
+function xmlRoute(
+  path: string,
+  build: (decks: readonly Deck[]) => string,
+): Route<DecksInput, ClassedResponse> {
   return {
     matches: ({ url }) => url.pathname === path,
-    respond: ({ request, decks }) => Promise.resolve(xml(request, build(decks))),
+    respond: ({ request, decks }) =>
+      Promise.resolve(decksResponse(request, xml(request, build(decks)))),
   };
 }
 
-async function respondPage({ request, render, decks }: DecksInput): Promise<Response> {
+async function respondPage({ request, render, decks }: DecksInput): Promise<ClassedResponse> {
   const page = await render(renderableRequest(request), { decks });
-  return page === null ? notFound(request, render, decks) : pageResponse(page, request);
+  return page === null
+    ? notFoundPage(request, render, decks)
+    : renderedPage(request, await pageResponse(page, request));
 }
 
-const DECKS_ROUTES: readonly Route<DecksInput>[] = [
+const DECKS_ROUTES: readonly Route<DecksInput, ClassedResponse>[] = [
   xmlRoute('/sitemap.xml', buildSitemapXml),
   xmlRoute('/feed.xml', buildFeedXml),
   {
     matches: ({ deckPath }) => deckPath.kind === 'redirect',
-    respond: ({ url, deckPath }) => Promise.resolve(redirectResponse(url, deckPath)),
+    respond: ({ request, url, deckPath }) =>
+      Promise.resolve(decksResponse(request, redirectResponse(url, deckPath))),
   },
   {
     matches: ({ url, deckPath }) => url.pathname === '/' || deckPath.kind === 'deck',
@@ -114,35 +154,42 @@ function redirectResponse(url: URL, verdict: DeckPathVerdict): Response {
   return locationResponse(308, `${location}${url.search}`);
 }
 
-const NOT_FOUND_ROUTE: Route<DecksInput> = {
+const NOT_FOUND_ROUTE: Route<DecksInput, ClassedResponse> = {
   matches: () => true,
-  respond: ({ request, render, decks }) => notFound(request, render, decks),
+  respond: ({ request, render, decks }) => notFoundPage(request, render, decks),
 };
 
-async function respondDecks(input: PublicInput): Promise<Response> {
+async function respondDecks(input: PublicInput): Promise<ClassedResponse> {
   const { url } = input;
   const decks = await readDecks(input);
   const deckPath = resolveDeckPath(url.pathname, decks);
   return respondWith(DECKS_ROUTES, NOT_FOUND_ROUTE, { ...input, decks, deckPath });
 }
 
-const PUBLIC_ROUTES: readonly Route<PublicInput>[] = [
+const PUBLIC_ROUTES: readonly Route<PublicInput, ClassedResponse>[] = [
   {
     matches: ({ request }) => !isReadMethod(request.method),
     respond: () =>
       Promise.resolve(
-        new Response('Method Not Allowed', { status: 405, headers: SECURITY_HEADERS }),
+        classed(
+          new Response('Method Not Allowed', { status: 405, headers: SECURITY_HEADERS }),
+          'unstored',
+        ),
       ),
   },
   { matches: ({ url }) => isFilePath(url.pathname), respond: respondFile },
   // The static site answered this spelling of the list the same way.
   {
     matches: ({ url }) => url.pathname === '/index.html',
-    respond: ({ url }) => Promise.resolve(locationResponse(307, `/${url.search}`)),
+    respond: ({ url }) =>
+      Promise.resolve(classed(locationResponse(307, `/${url.search}`), 'unstored')),
   },
 ];
 
-const DECKS_ROUTE: Route<PublicInput> = { matches: () => true, respond: respondDecks };
+const DECKS_ROUTE: Route<PublicInput, ClassedResponse> = {
+  matches: () => true,
+  respond: respondDecks,
+};
 
 function publicInput(input: RouteInput, timings: Timings): PublicInput {
   const { renderPage } = input;
@@ -158,14 +205,14 @@ function setServerTiming(headers: Headers, value: string | null): void {
 
 // Workers Cache stores this header with the response and replays it on every hit, so on a hit it describes the
 // request that filled the cache, not the one being answered.
-function withServerTiming(response: Response, timings: Timings): Response {
-  setServerTiming(response.headers, timings.header());
-  return response;
+function withServerTiming(answer: ClassedResponse, timings: Timings): ClassedResponse {
+  setServerTiming(answer.response.headers, timings.header());
+  return answer;
 }
 
 /** The pages, feeds and files anyone may read. The time they wait on the edge cache, D1, R2 and the render goes to `Server-Timing`. */
-export async function handlePublic(input: RouteInput): Promise<Response> {
+export async function handlePublic(input: RouteInput): Promise<ClassedResponse> {
   const timings = createTimings();
-  const response = await respondWith(PUBLIC_ROUTES, DECKS_ROUTE, publicInput(input, timings));
-  return withServerTiming(response, timings);
+  const answer = await respondWith(PUBLIC_ROUTES, DECKS_ROUTE, publicInput(input, timings));
+  return withServerTiming(answer, timings);
 }

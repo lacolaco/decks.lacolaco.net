@@ -9,7 +9,7 @@ import type { Deck } from '../src/data/deck';
 import { resolveDeckPath } from '../src/data/deck-path';
 import { verifyAccessToken } from './access';
 import { purgeDecksCache, registerDeck, updateDeck, type AdminDeps } from './admin';
-import { runtimeCachePurger } from './cache-policy';
+import { classed, runtimeCachePurger, type ClassedResponse } from './cache-policy';
 import { deckStore, type DeckStore } from './deck-store';
 import { isReadMethod, notFound, pageResponse, renderableRequest } from './page-response';
 import { respondWith, type Route } from './route';
@@ -21,6 +21,10 @@ interface AdminInput extends RouteInput {
   adminDeps: AdminDeps;
   store: DeckStore;
   signedIn: boolean;
+}
+
+export function isAdminPath(pathname: string): boolean {
+  return pathname === ADMIN_PATH || pathname.startsWith(`${ADMIN_PATH}/`);
 }
 
 const ADMIN_DECK_API_PREFIX = `${ADMIN_DECKS_API_PATH}/`;
@@ -124,8 +128,12 @@ const ADMIN_ROUTES: readonly Route<AdminInput>[] = [
 
 const ADMIN_PAGE_ROUTE: Route<AdminInput> = { matches: () => true, respond: respondAdminPage };
 
-/** The admin screen and its API. Cloudflare Access is the first gate; the token it adds to the request is checked again here. */
-export async function handleAdmin(input: RouteInput): Promise<Response> {
+/**
+ * The admin screen and its API, none of it stored anywhere. Cloudflare Access is the first gate; the token it adds to the
+ * request is checked again here.
+ */
+export async function handleAdmin(input: RouteInput): Promise<ClassedResponse> {
   const signedIn = await isSignedIn(input);
-  return respondWith(ADMIN_ROUTES, ADMIN_PAGE_ROUTE, adminInput(input, signedIn));
+  const response = await respondWith(ADMIN_ROUTES, ADMIN_PAGE_ROUTE, adminInput(input, signedIn));
+  return classed(response, 'admin');
 }
