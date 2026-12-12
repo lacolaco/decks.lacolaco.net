@@ -235,8 +235,8 @@ importers:
         specifier: ^22.3.0
         version: 22.3.2(@angular/compiler@22.3.2)(typescript@6.0.3)
       '@cloudflare/config':
-        specifier: 0.23.0
-        version: 0.23.0
+        specifier: 0.32.1
+        version: 0.32.1
       '@cloudflare/vite-plugin':
         specifier: 2.0.0-beta.v.17
         version: 2.0.0-beta.v.17(@types/node@22.20.7)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(sass-embedded@1.108.2)(sass@1.108.2))(workerd@1.20261113.1)
