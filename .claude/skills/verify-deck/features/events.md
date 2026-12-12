@@ -1,6 +1,6 @@
 # Site events
 
-The browser reports what a visitor did to `POST /api/events`; the Worker stores each report as a data point in the Analytics Engine dataset `deck_lacolaco_net_events` (binding `EVENTS`). No cookie and no visitor identifier is involved.
+The browser reports what a visitor did to `POST /api/events`; the Worker stores each report as a data point in the Analytics Engine dataset `decks_lacolaco_net_events` (binding `EVENTS`). No cookie and no visitor identifier is involved.
 
 ## Sub-features
 
