@@ -90,28 +90,28 @@ function embedSourceUrl(deck: Deck | undefined): string | null {
   styleUrl: './deck-detail.css',
 })
 export class DeckDetail {
-  private readonly sanitizer = inject(DomSanitizer);
-  private readonly decks = inject(DECKS);
-  protected readonly siteEvents = inject(SiteEvents);
-  protected readonly youtubeIconPath = YOUTUBE_ICON_PATH;
+  readonly sanitizer = inject(DomSanitizer);
+  readonly decks = inject(DECKS);
+  readonly siteEvents = inject(SiteEvents);
+  readonly youtubeIconPath = YOUTUBE_ICON_PATH;
 
   readonly deckSlugId = input.required<string>();
 
-  protected readonly deck = computed(() =>
+  readonly deck = computed(() =>
     this.decks.find((entry) => getDeckRouteSegment(entry) === this.deckSlugId()),
   );
 
-  protected readonly publishedDate = computed(() => {
+  readonly publishedDate = computed(() => {
     const current = this.deck();
     return current ? formatDeckDate(current.publishedAt) : '';
   });
 
-  protected readonly embedUrl = computed(() => {
+  readonly embedUrl = computed(() => {
     const url = embedSourceUrl(this.deck());
     return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
   });
 
-  protected readonly pdfUrl = computed(() => {
+  readonly pdfUrl = computed(() => {
     const current = this.deck();
     return current ? getDeckPdfUrl(current.source) : null;
   });

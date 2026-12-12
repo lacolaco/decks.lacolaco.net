@@ -158,35 +158,35 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
   styleUrl: './site-header.css',
 })
 export class SiteHeader {
-  protected readonly siteName = SITE_NAME;
-  protected readonly theme = inject(ThemeService);
-  protected readonly adminSession = inject(AdminSession);
-  protected readonly adminPath = ADMIN_PATH;
-  protected readonly themeOptions = THEME_OPTIONS;
-  protected readonly themeMenu = injectPopupMenu<true>({
+  readonly siteName = SITE_NAME;
+  readonly theme = inject(ThemeService);
+  readonly adminSession = inject(AdminSession);
+  readonly adminPath = ADMIN_PATH;
+  readonly themeOptions = THEME_OPTIONS;
+  readonly themeMenu = injectPopupMenu<true>({
     button: '.theme-button',
     items: '.theme-option',
     initial: '.theme-option[aria-checked="true"]',
   });
-  private readonly themeMenuArea = viewChild.required<ElementRef<HTMLElement>>('themeMenuArea');
+  readonly themeMenuArea = viewChild.required<ElementRef<HTMLElement>>('themeMenuArea');
   readonly isHome = input(false);
   /** Set while the projected page action is expanded; on a narrow screen it then takes the whole row. */
   readonly pageActionExpanded = input(false);
 
-  protected toggleThemeMenu(): void {
+  toggleThemeMenu(): void {
     this.themeMenu.toggle(() => true);
   }
 
-  protected selectTheme(setting: ThemeSetting): void {
+  selectTheme(setting: ThemeSetting): void {
     this.theme.select(setting);
     this.themeMenu.close();
   }
 
-  protected dismissThemeMenu(): void {
+  dismissThemeMenu(): void {
     this.themeMenu.dismiss();
   }
 
-  protected closeIfOutside(event: Event): void {
+  closeIfOutside(event: Event): void {
     this.themeMenu.dismissIfOutside(event, this.themeMenuArea().nativeElement);
   }
 }

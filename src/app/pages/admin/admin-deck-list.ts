@@ -78,10 +78,10 @@ function rowOf(deck: Deck) {
   styleUrl: './admin-deck-list.css',
 })
 export class AdminDeckList {
-  private readonly adminDecks = inject(AdminDecks);
+  readonly adminDecks = inject(AdminDecks);
 
-  protected readonly newDeckPath = ADMIN_NEW_DECK_PATH;
-  protected readonly decks = computed(() =>
+  readonly newDeckPath = ADMIN_NEW_DECK_PATH;
+  readonly decks = computed(() =>
     sortDecksNewestFirst(this.adminDecks.decks()).map((deck) => rowOf(deck)),
   );
 

@@ -65,30 +65,30 @@ import { focusAfterRender } from '../../shared/popup-menu';
   styleUrl: './deck-search-box.css',
 })
 export class DeckSearchBox {
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly injector = inject(Injector);
+  readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  readonly injector = inject(Injector);
   readonly query = model('');
   /** True while the field shows; the page tells the header, which hides what the field covers. */
   readonly open = model(false);
 
-  protected onInput(event: Event): void {
+  onInput(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
   }
 
-  protected openField(): void {
+  openField(): void {
     this.open.set(true);
     focusAfterRender(this.injector, this.host, '.search-input');
   }
 
   /** Ends the search: the list shows every deck again. */
-  protected close(): void {
+  close(): void {
     this.query.set('');
     this.open.set(false);
     focusAfterRender(this.injector, this.host, '.search-open');
   }
 
   /** The focus leaving an empty field and its close button closes it; moving between the two does not. */
-  protected closeIfLeftEmpty(event: FocusEvent): void {
+  closeIfLeftEmpty(event: FocusEvent): void {
     if (
       this.query() === '' &&
       !(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)

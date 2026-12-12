@@ -13,5 +13,5 @@ import { AUTHOR } from '../../data/deck';
   styleUrl: './site-footer.css',
 })
 export class SiteFooter {
-  protected readonly author = AUTHOR;
+  readonly author = AUTHOR;
 }

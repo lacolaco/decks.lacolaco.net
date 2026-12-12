@@ -78,20 +78,20 @@ import { fitThumbnails } from './thumbnail-fit';
   styleUrl: './deck-list.css',
 })
 export class DeckList {
-  private readonly decks = inject(DECKS);
-  protected readonly description = LIST_DESCRIPTION;
-  protected readonly query = signal('');
-  protected readonly searchOpen = signal(false);
-  protected readonly youtubeIconPath = YOUTUBE_ICON_PATH;
-  protected readonly thumbnailTransitionName = injectDeckCardTransition();
+  readonly decks = inject(DECKS);
+  readonly description = LIST_DESCRIPTION;
+  readonly query = signal('');
+  readonly searchOpen = signal(false);
+  readonly youtubeIconPath = YOUTUBE_ICON_PATH;
+  readonly thumbnailTransitionName = injectDeckCardTransition();
 
-  protected readonly cards = computed<readonly DeckCardView[]>(() =>
+  readonly cards = computed<readonly DeckCardView[]>(() =>
     sortDecksNewestFirst(this.decks).map(toCardView),
   );
-  protected readonly visibleCards = computed(() => searchDecks(this.cards(), this.query()));
+  readonly visibleCards = computed(() => searchDecks(this.cards(), this.query()));
 
   /** The count the live region announces: settles after typing pauses so a screen reader speaks it once. */
-  protected readonly announcedCount = signal(this.visibleCards().length);
+  readonly announcedCount = signal(this.visibleCards().length);
 
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

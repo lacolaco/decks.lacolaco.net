@@ -142,28 +142,28 @@ const DECK_NOT_FOUND: UpdateResult = {
   styleUrl: './admin-form.css',
 })
 export class AdminEdit {
-  private readonly adminDecks = inject(AdminDecks);
+  readonly adminDecks = inject(AdminDecks);
 
-  private readonly routeParams = toSignal(
+  readonly routeParams = toSignal(
     inject(ActivatedRoute, { optional: true })?.paramMap ?? of(convertToParamMap({})),
   );
 
   readonly urlId = input<string>();
 
-  protected readonly adminPath = ADMIN_PATH;
-  private readonly resolvedUrlId = computed(
+  readonly adminPath = ADMIN_PATH;
+  readonly resolvedUrlId = computed(
     () => this.urlId() ?? this.routeParams()?.get('urlId') ?? undefined,
   );
-  protected readonly thumbnailOf = getDeckThumbnailPath;
-  protected readonly deck = computed(() => {
+  readonly thumbnailOf = getDeckThumbnailPath;
+  readonly deck = computed(() => {
     const id = this.resolvedUrlId();
     return id ? this.adminDecks.byUrlId(id) : undefined;
   });
-  protected readonly model = linkedSignal(() => editModelOf(this.deck()));
-  protected readonly form = form(this.model, validateEditForm);
-  private readonly updater = inject(DECK_UPDATER);
+  readonly model = linkedSignal(() => editModelOf(this.deck()));
+  readonly form = form(this.model, validateEditForm);
+  readonly updater = inject(DECK_UPDATER);
 
-  protected readonly submission = new DeckFormSubmit({
+  readonly submission = new DeckFormSubmit({
     form: this.form,
     fields: editFormFields,
     send: (model) => {
@@ -182,14 +182,14 @@ export class AdminEdit {
     applyAdminNoindex();
   }
 
-  protected addLink(): void {
+  addLink(): void {
     this.model.update((current) => ({
       ...current,
       links: [...current.links, { title: '', url: '' }],
     }));
   }
 
-  protected removeLink(index: number): void {
+  removeLink(index: number): void {
     this.model.update((current) => ({
       ...current,
       links: current.links.filter((_, i) => i !== index),
