@@ -7,6 +7,7 @@ import { PdfLoader } from './pdf-types';
 export interface PdfSlideSlots {
   loader: PdfLoader;
   pdfUrl: Signal<string>;
+  title: Signal<string>;
   stage: Signal<ElementRef<HTMLElement> | undefined>;
   canvas: Signal<ElementRef<HTMLCanvasElement> | undefined>;
 }
@@ -18,7 +19,7 @@ export class PdfSlideView {
   private readonly stageSize = signal<StageSize>({ width: 0, height: 0 });
 
   constructor(private readonly slots: PdfSlideSlots) {
-    this.session = new PdfDocumentSession(slots.loader);
+    this.session = new PdfDocumentSession(slots.loader, slots.title);
     this.renderer = new PdfSlideRenderer(() => {
       this.session.status.set('error');
     });
