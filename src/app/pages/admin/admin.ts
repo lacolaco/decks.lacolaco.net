@@ -1,19 +1,19 @@
-import { DOCUMENT } from '@angular/common';
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { FormField, form, submit } from '@angular/forms/signals';
+import { FormField, form } from '@angular/forms/signals';
 import { ADMIN_PATH, DECK_SOURCE_KINDS, type DeckSourceKind } from '../../../data/deck-entry';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
 import { DECK_REGISTRAR } from './admin-api';
-import { emptyDeckModel, validateDeckForm, type DeckFormModel } from './admin-entry-form';
-import { AdminField } from './admin-field';
-import { clearNotices, type SavedDeck } from './admin-form-flow';
-import { AdminSavedNotice } from './admin-saved-notice';
 import {
-  focusFirstInvalidUnlessSubmitted,
+  emptyDeckModel,
+  entryFormFields,
   registerDeck,
-  type DeckFormContext,
-} from './admin-register';
+  validateDeckForm,
+  type DeckFormModel,
+} from './admin-entry-form';
+import { AdminField } from './admin-field';
+import { AdminSavedNotice } from './admin-saved-notice';
+import { DeckFormSubmit } from './deck-form-submit';
 import { applyAdminNoindex, errorOf } from './form-helpers';
 import { PDF_THUMBNAILER } from './pdf-thumbnail';
 
@@ -21,6 +21,12 @@ const SOURCE_LABELS: Record<DeckSourceKind, string> = {
   pdf: 'PDF file',
   'google-slides': 'Google Slides URL',
 };
+
+function clearFileInput(input: ElementRef<HTMLInputElement> | undefined): void {
+  if (input) {
+    input.nativeElement.value = '';
+  }
+}
 
 @Component({
   selector: 'deck-admin',
@@ -33,11 +39,11 @@ const SOURCE_LABELS: Record<DeckSourceKind, string> = {
           <a class="back-link" [href]="adminPath">← Decks</a>
           <h1 class="heading">Add a deck</h1>
           <div class="notice" role="status">
-            @if (created(); as deck) {
+            @if (submission.saved(); as deck) {
               <deck-admin-saved-notice verb="Added" [result]="deck" />
             }
           </div>
-          <form class="form" novalidate (submit)="onSubmit($event)">
+          <form class="form" novalidate (submit)="submission.submit($event)">
             <deck-admin-field
               class="field"
               fieldId="title"
@@ -105,11 +111,11 @@ const SOURCE_LABELS: Record<DeckSourceKind, string> = {
               </div>
             }
 
-            @if (formError(); as message) {
+            @if (submission.formError(); as message) {
               <p class="error" id="form-error" role="alert">{{ message }}</p>
             }
-            <button class="control submit" type="submit" [disabled]="form().submitting()">
-              {{ form().submitting() ? 'Adding…' : 'Add deck' }}
+            <button class="control submit" type="submit" [disabled]="submission.pending()">
+              {{ submission.pending() ? 'Adding…' : 'Add deck' }}
             </button>
           </form>
         </div>
@@ -129,20 +135,22 @@ export class Admin {
   protected readonly sourceLabels = SOURCE_LABELS;
   protected readonly model = signal<DeckFormModel>(emptyDeckModel());
   protected readonly form = form(this.model, validateDeckForm);
-  /** The address of the deck added last, and whether the cached public pages were purged; shown until the next submit. */
-  protected readonly created = signal<SavedDeck | null>(null);
-  protected readonly formError = signal<string | null>(null);
 
-  private readonly context: DeckFormContext = {
-    model: this.model,
+  private readonly registrar = inject(DECK_REGISTRAR);
+  private readonly thumbnailer = inject(PDF_THUMBNAILER);
+
+  protected readonly submission = new DeckFormSubmit({
     form: this.form,
-    registrar: inject(DECK_REGISTRAR),
-    thumbnailer: inject(PDF_THUMBNAILER),
-    origin: inject(DOCUMENT).location.origin,
-    created: this.created,
-    formError: this.formError,
-    pdfInput: this.pdfInput,
-  };
+    fields: (form) =>
+      entryFormFields(form, () => {
+        this.pdfInput()?.nativeElement.focus();
+      }),
+    send: (model) => registerDeck(model, this.registrar, this.thumbnailer),
+    onSaved: () => {
+      this.form().reset(emptyDeckModel());
+      clearFileInput(this.pdfInput());
+    },
+  });
 
   constructor() {
     applyAdminNoindex();
@@ -152,12 +160,5 @@ export class Admin {
     const file: File | null = (event.target as HTMLInputElement).files?.[0] ?? null;
     this.form.pdf().value.set(file);
     this.form.pdf().markAsTouched();
-  }
-
-  protected async onSubmit(event: Event): Promise<void> {
-    event.preventDefault();
-    clearNotices(this.created, this.formError);
-    const submitted = await submit(this.form, () => registerDeck(this.context));
-    focusFirstInvalidUnlessSubmitted(submitted, this.context);
   }
 }

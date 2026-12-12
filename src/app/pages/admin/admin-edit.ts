@@ -1,21 +1,25 @@
-import { DOCUMENT, NgOptimizedImage } from '@angular/common';
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { NgOptimizedImage } from '@angular/common';
+import { Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { form, submit } from '@angular/forms/signals';
+import { form } from '@angular/forms/signals';
 import { ActivatedRoute, convertToParamMap, RouterLink } from '@angular/router';
 import { of } from 'rxjs';
 import { getDeckThumbnailPath } from '../../../data/deck';
 import { ADMIN_PATH } from '../../../data/deck-entry';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
-import { DECK_UPDATER } from './admin-api';
+import { DECK_UPDATER, type UpdateResult } from './admin-api';
 import { AdminDecks } from './admin-decks';
-import { editModelOf, validateEditForm } from './admin-edit-form';
+import { editFieldsOf, editFormFields, editModelOf, validateEditForm } from './admin-edit-form';
 import { AdminField } from './admin-field';
-import { clearNotices, type SavedDeck } from './admin-form-flow';
 import { AdminSavedNotice } from './admin-saved-notice';
-import { focusFirstInvalidUnlessSubmitted, saveDeck, type EditFormContext } from './admin-save';
+import { DeckFormSubmit } from './deck-form-submit';
 import { applyAdminNoindex } from './form-helpers';
+
+const DECK_NOT_FOUND: UpdateResult = {
+  ok: false,
+  errors: [{ field: 'form', message: 'The deck could not be found.' }],
+};
 
 @Component({
   selector: 'deck-admin-edit',
@@ -37,11 +41,11 @@ import { applyAdminNoindex } from './form-helpers';
               priority
             />
             <div class="notice" role="status">
-              @if (saved(); as result) {
+              @if (submission.saved(); as result) {
                 <deck-admin-saved-notice verb="Saved" [result]="result" />
               }
             </div>
-            <form class="form" novalidate (submit)="onSubmit($event)">
+            <form class="form" novalidate (submit)="submission.submit($event)">
               <deck-admin-field
                 class="field"
                 fieldId="title"
@@ -122,11 +126,11 @@ import { applyAdminNoindex } from './form-helpers';
                 </button>
               </fieldset>
 
-              @if (formError(); as message) {
+              @if (submission.formError(); as message) {
                 <p class="error" id="form-error" role="alert">{{ message }}</p>
               }
-              <button class="control submit" type="submit" [disabled]="form().submitting()">
-                {{ form().submitting() ? 'Saving…' : 'Save' }}
+              <button class="control submit" type="submit" [disabled]="submission.pending()">
+                {{ submission.pending() ? 'Saving…' : 'Save' }}
               </button>
             </form>
           }
@@ -157,19 +161,22 @@ export class AdminEdit {
   });
   protected readonly model = linkedSignal(() => editModelOf(this.deck()));
   protected readonly form = form(this.model, validateEditForm);
-  protected readonly saved = signal<SavedDeck | null>(null);
-  protected readonly formError = signal<string | null>(null);
+  private readonly updater = inject(DECK_UPDATER);
 
-  private readonly context: EditFormContext = {
-    model: this.model,
+  protected readonly submission = new DeckFormSubmit({
     form: this.form,
-    deck: this.deck,
-    updater: inject(DECK_UPDATER),
-    adminDecks: this.adminDecks,
-    origin: inject(DOCUMENT).location.origin,
-    saved: this.saved,
-    formError: this.formError,
-  };
+    fields: editFormFields,
+    send: (model) => {
+      const current = this.deck();
+      return current
+        ? this.updater({ id: current.id, fields: editFieldsOf(model) })
+        : Promise.resolve(DECK_NOT_FOUND);
+    },
+    onSaved: ({ deck }) => {
+      this.adminDecks.replace(deck);
+      this.form().reset(editModelOf(deck));
+    },
+  });
 
   constructor() {
     applyAdminNoindex();
@@ -187,12 +194,5 @@ export class AdminEdit {
       ...current,
       links: current.links.filter((_, i) => i !== index),
     }));
-  }
-
-  protected async onSubmit(event: Event): Promise<void> {
-    event.preventDefault();
-    clearNotices(this.saved, this.formError);
-    const submitted = await submit(this.form, () => saveDeck(this.context));
-    focusFirstInvalidUnlessSubmitted(submitted, this.form);
   }
 }
