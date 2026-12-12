@@ -1,14 +1,18 @@
-import { validate, type SchemaPathTree } from '@angular/forms/signals';
+import { validate, type FieldTree, type SchemaPathTree } from '@angular/forms/signals';
 import {
   pdfEntryError,
   publishedDateError,
   slidesUrlError,
   slugError,
   titleError,
+  type DeckEntryField,
   type DeckSourceKind,
   type PdfChoice,
 } from '../../../data/deck-entry';
+import type { DeckRegistrar, RegisterRequest, RegisterResult } from './admin-api';
+import { namedFields, type NamedField } from './deck-form-submit';
 import { invalid } from './form-helpers';
+import type { PdfThumbnailer } from './pdf-thumbnail';
 
 export interface DeckFormModel {
   title: string;
@@ -64,4 +68,57 @@ export function validateDeckForm(path: SchemaPathTree<DeckFormModel>): void {
   validate(path.publishedDate, ({ value }) => invalid(publishedDateError(value())));
   validate(path.slidesUrl, ({ value, valueOf }) => slidesUrlProblem(valueOf(path.kind), value()));
   validate(path.pdf, ({ value, valueOf }) => pdfProblem(valueOf(path.kind), value()));
+}
+
+async function pdfPayload(file: File, thumbnailer: PdfThumbnailer) {
+  const bytes = await file.arrayBuffer();
+  const thumbnail = await thumbnailer(bytes);
+  return { file, thumbnail };
+}
+
+async function requestOf(
+  { pdf, ...fields }: DeckFormModel,
+  thumbnailer: PdfThumbnailer,
+): Promise<RegisterRequest> {
+  return fields.kind === 'pdf' && pdf
+    ? { fields, pdf: await pdfPayload(pdf, thumbnailer) }
+    : { fields };
+}
+
+const UNREADABLE_PDF: RegisterResult = {
+  ok: false,
+  errors: [
+    { field: 'pdf', message: 'The first page of this PDF could not be read. Choose another file.' },
+  ],
+};
+
+async function readableRequest(
+  model: DeckFormModel,
+  thumbnailer: PdfThumbnailer,
+): Promise<RegisterRequest | undefined> {
+  try {
+    return await requestOf(model, thumbnailer);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Sends the deck with the thumbnail of its PDF's first page; a PDF the thumbnailer cannot read is the PDF field's error. */
+export async function registerDeck(
+  model: DeckFormModel,
+  registrar: DeckRegistrar,
+  thumbnailer: PdfThumbnailer,
+): Promise<RegisterResult> {
+  const request = await readableRequest(model, thumbnailer);
+  return request ? registrar(request) : UNREADABLE_PDF;
+}
+
+/** The fields under the names the registration API reports errors with, in the order the screen shows them. */
+export function entryFormFields(
+  form: FieldTree<DeckFormModel>,
+  focusPdf: () => void,
+): NamedField<DeckEntryField>[] {
+  const { title, slug, publishedDate, slidesUrl, pdf } = form;
+  const named = namedFields({ title, slug, publishedDate, slidesUrl });
+  return [...named, { name: 'pdf', field: pdf, focus: focusPdf }];
 }
