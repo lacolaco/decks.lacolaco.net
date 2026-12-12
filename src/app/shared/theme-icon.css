@@ -1,10 +1,12 @@
-/* The host adds no box: the icon is laid out in the menu item as if written there. */
-:host {
-  display: contents;
-}
+@layer components {
+  /* The host adds no box: the icon is laid out in the menu item as if written there. */
+  :host {
+    display: contents;
+  }
 
-.action-icon {
-  flex-shrink: 0;
-  width: var(--icon-size);
-  height: var(--icon-size);
+  .action-icon {
+    flex-shrink: 0;
+    width: var(--icon-size);
+    height: var(--icon-size);
+  }
 }

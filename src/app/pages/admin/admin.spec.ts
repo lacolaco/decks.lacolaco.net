@@ -195,6 +195,27 @@ describe('Admin', () => {
     expect(element.querySelector('[role=status]')?.textContent).not.toContain('cache');
   });
 
+  it('keeps the browser from submitting the form and disables the button while the deck is sent', async () => {
+    const { fixture, element } = setup(
+      undefined,
+      undefined,
+      () => new Promise<Blob>(() => undefined),
+    );
+    await fixture.whenStable();
+    type(element, 'title', 'New deck');
+    type(element, 'slug', 'new-deck');
+    selectPdf(element, PDF_FILE);
+    await fixture.whenStable();
+    const event = new Event('submit', { cancelable: true });
+    element.querySelector('form')?.dispatchEvent(event);
+    await fixture.whenStable();
+
+    expect(event.defaultPrevented).toBe(true);
+    const button = element.querySelector<HTMLButtonElement>('button[type=submit]');
+    expect(button?.disabled).toBe(true);
+    expect(button?.textContent.trim()).toBe('Adding…');
+  });
+
   it('sends a Google Slides URL and no file', async () => {
     const { fixture, element, requests } = setup();
     await fixture.whenStable();

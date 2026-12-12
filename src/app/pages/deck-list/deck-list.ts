@@ -1,5 +1,5 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { sortDecksNewestFirst } from '../../../data/deck';
 import { searchDecks } from '../../../data/deck-search';
@@ -12,7 +12,6 @@ import { LIST_DESCRIPTION } from '../../social-tags';
 import { settleAnnouncedCount } from './announced-count';
 import { type DeckCardView, toCardView } from './deck-card-view';
 import { DeckSearchBox } from './deck-search-box';
-import { fitThumbnails } from './thumbnail-fit';
 
 @Component({
   selector: 'deck-list',
@@ -42,7 +41,8 @@ import { fitThumbnails } from './thumbnail-fit';
                     <img
                       [ngSrc]="deck.thumbnailPath"
                       [alt]="deck.title"
-                      fill
+                      width="800"
+                      height="450"
                       [priority]="deck.priority"
                       class="thumbnail-image"
                     />
@@ -94,10 +94,6 @@ export class DeckList {
   readonly announcedCount = signal(this.visibleCards().length);
 
   constructor() {
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    afterNextRender(() => {
-      fitThumbnails(host);
-    });
     settleAnnouncedCount(this.visibleCards, this.announcedCount);
   }
 }

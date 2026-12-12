@@ -80,8 +80,8 @@ const DATA_URL_SELECTOR = `Literal[value=/${DATA_URL}/i], TemplateElement[value.
 
 /** Selectors for scripts: inline scripts of HTML files reach the same DOM and style APIs as TypeScript does. */
 const SCRIPT_SELECTORS = [
-  // Styles set from script: only `<element>.style.aspectRatio`, a slide's own shape, which no token holds.
-  "Identifier[name='style']:not(MemberExpression[property.name='aspectRatio'] > MemberExpression.object > Identifier.property)",
+  // Styles set from script.
+  "Identifier[name='style']",
   ':matches(Literal[value=/^style$|stylesheet/i], TemplateElement[value.raw=/^style$|stylesheet/i])',
   // A template literal without expressions is a string like any other.
   `TemplateElement[value.raw=/^(${STYLE_APIS}|filter)$/i], TemplateElement[value.raw=/^${DOM_METHODS}$/]`,
@@ -303,7 +303,11 @@ module.exports = defineConfig([
   },
   {
     files: ['**/*.html'],
-    extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
+    extends: [
+      angular.configs.templateRecommended,
+      angular.configs.templateAccessibility,
+      stoicAngular.templateDefaults(),
+    ],
     plugins: {
       decks: {
         rules: {
@@ -381,6 +385,7 @@ module.exports = defineConfig([
   {
     files: ['src/**/*.css'],
     language: 'css/css',
+    extends: [stoicAngular.cssDefaults()],
     plugins: { css, decks: { rules: { 'no-hardcoded-values': noHardcodedValues } } },
     rules: {
       'css/use-baseline': ['error', { available: 'newly' }],

@@ -1,5 +1,5 @@
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { FormField, form } from '@angular/forms/signals';
+import { FormField, FormRoot, form } from '@angular/forms/signals';
 import { ADMIN_PATH, DECK_SOURCE_KINDS, type DeckSourceKind } from '../../../data/deck-entry';
 import { SiteFooter } from '../../shared/site-footer';
 import { SiteHeader } from '../../shared/site-header';
@@ -30,7 +30,7 @@ function clearFileInput(input: ElementRef<HTMLInputElement> | undefined): void {
 
 @Component({
   selector: 'deck-admin',
-  imports: [AdminField, AdminSavedNotice, FormField, SiteFooter, SiteHeader],
+  imports: [AdminField, AdminSavedNotice, FormField, FormRoot, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
       <deck-site-header />
@@ -43,7 +43,7 @@ function clearFileInput(input: ElementRef<HTMLInputElement> | undefined): void {
               <deck-admin-saved-notice verb="Added" [result]="deck" />
             }
           </div>
-          <form class="form" novalidate (submit)="submission.submit($event)">
+          <form class="form" [formRoot]="form">
             <deck-admin-field
               class="field"
               fieldId="title"
@@ -114,8 +114,8 @@ function clearFileInput(input: ElementRef<HTMLInputElement> | undefined): void {
             @if (submission.formError(); as message) {
               <p class="error" id="form-error" role="alert">{{ message }}</p>
             }
-            <button class="control submit" type="submit" [disabled]="submission.pending()">
-              {{ submission.pending() ? 'Adding…' : 'Add deck' }}
+            <button class="control submit" type="submit" [disabled]="form().submitting()">
+              {{ form().submitting() ? 'Adding…' : 'Add deck' }}
             </button>
           </form>
         </div>
@@ -134,23 +134,21 @@ export class Admin {
   readonly sourceKinds = DECK_SOURCE_KINDS;
   readonly sourceLabels = SOURCE_LABELS;
   readonly model = signal<DeckFormModel>(emptyDeckModel());
-  readonly form = form(this.model, validateDeckForm);
-
   readonly registrar = inject(DECK_REGISTRAR);
   readonly thumbnailer = inject(PDF_THUMBNAILER);
 
   readonly submission = new DeckFormSubmit({
-    form: this.form,
     fields: (form) =>
       entryFormFields(form, () => {
         this.pdfInput()?.nativeElement.focus();
       }),
-    send: (model) => registerDeck(model, this.registrar, this.thumbnailer),
+    send: (model: DeckFormModel) => registerDeck(model, this.registrar, this.thumbnailer),
     onSaved: () => {
       this.form().reset(emptyDeckModel());
       clearFileInput(this.pdfInput());
     },
   });
+  readonly form = form(this.model, validateDeckForm, { submission: this.submission.submission });
 
   constructor() {
     applyAdminNoindex();

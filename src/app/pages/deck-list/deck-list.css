@@ -1,171 +1,172 @@
-.site-description {
-  margin: 0 0 var(--space-xl);
-  font-size: var(--font-size-sm);
-  color: var(--text-muted);
-}
+@layer components {
+  .site-description {
+    margin: 0 0 var(--space-xl);
+    font-size: var(--font-size-sm);
+    color: var(--text-muted);
+  }
 
-/* Heard, not seen: the query in the header's search field already shows what the list is filtered by. */
-.search-status {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
+  /* Heard, not seen: the query in the header's search field already shows what the list is filtered by. */
+  .search-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 
-.no-results {
-  margin: 0;
-  padding-block: var(--space-xl) 30vh;
-  font-size: 1.125rem;
-}
+  .no-results {
+    margin: 0;
+    padding-block: var(--space-xl) 30vh;
+    font-size: 1.125rem;
+  }
 
-/* Three columns on a wide screen, two in between; each slide stays large enough to read its title. The gap
-   leaves room for the cards' relief shadows. */
-.deck-grid {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2.5rem;
-}
-
-/* Masonry where the browser has it: each card goes into the shortest column, so cards of different heights
-   pack without row gaps. Other browsers keep the plain grid. */
-@supports (display: grid-lanes) {
+  /* Three columns on a wide screen, two in between; each slide stays large enough to read its title. The gap
+     leaves room for the cards' relief shadows. */
   .deck-grid {
-    display: grid-lanes;
-  }
-}
-
-@media (max-width: 1023px) {
-  .deck-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* A card is raised off the well; hover lowers it toward the well and a press sinks it. */
-.deck-card {
-  display: block;
-  padding: var(--space-md);
-  border-radius: var(--radius-card);
-  background-color: var(--bg);
-  box-shadow: var(--shadow-raised);
-  text-decoration: none;
-  transition: box-shadow var(--transition-fast);
-}
-
-.deck-card:hover {
-  box-shadow: var(--shadow-raised-sm);
-}
-
-.deck-card:active {
-  box-shadow: var(--shadow-pressed);
-}
-
-/* A 16:9 box that centres the slide; a 4:3 slide leaves the card surface showing on both sides. */
-.thumbnail-frame {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  aspect-ratio: 16 / 9;
-}
-
-.deck-card:hover .card-title {
-  text-decoration: underline;
-}
-
-/* The image box takes the slide's own aspect (set on load), so its rounded corners are the slide's corners.
-   NgOptimizedImage's `fill` places the image absolutely; the box is laid out in the frame instead. */
-.thumbnail-image {
-  position: static !important;
-  display: block;
-  width: auto !important;
-  max-width: 100%;
-  height: 100% !important;
-  object-fit: contain;
-  border-radius: var(--radius-slide);
-}
-
-.card-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-  padding: var(--space-sm) var(--space-2xs) 0;
-}
-
-.card-title {
-  margin: 0;
-  font-size: var(--font-size-base);
-  font-weight: 700;
-  line-height: 1.5;
-  /* Proportional kana and punctuation, so a Japanese title sets as tightly as the Latin words in it. */
-  font-feature-settings: 'palt';
-}
-
-@supports (text-wrap: pretty) {
-  .card-title {
-    text-wrap: pretty;
-  }
-}
-
-/* Breaks a Japanese title between phrases, never inside a word. */
-@supports (word-break: auto-phrase) {
-  .card-title {
-    word-break: auto-phrase;
-  }
-}
-
-.card-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-}
-
-/* Ink like the date, not YouTube red: the slides bring the only colour. */
-.recording-icon {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  color: var(--text-muted);
-}
-
-.card-date {
-  font-family: var(--font-sans);
-  font-size: var(--font-size-xs);
-  line-height: 1.4;
-  color: var(--text-muted);
-}
-
-/* A phone lists the decks: the thumbnail beside its caption shows several decks per screen
-   instead of one slide and a half. */
-@media (max-width: 599px) {
-  .deck-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .deck-card {
-    --thumbnail-width: 44%;
+    list-style: none;
+    margin: 0;
+    padding: 0;
     display: grid;
-    grid-template-columns: var(--thumbnail-width) minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-sm);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.5rem;
+  }
+
+  /* Masonry where the browser has it: each card goes into the shortest column, so cards of different heights
+     pack without row gaps. Other browsers keep the plain grid. */
+  @supports (display: grid-lanes) {
+    .deck-grid {
+      display: grid-lanes;
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .deck-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* A card is raised off the well; hover lowers it toward the well and a press sinks it. */
+  .deck-card {
+    display: block;
+    padding: var(--space-md);
+    border-radius: var(--radius-card);
+    background-color: var(--bg);
+    box-shadow: var(--shadow-raised);
+    text-decoration: none;
+    transition: box-shadow var(--transition-fast);
+  }
+
+  .deck-card:hover {
+    box-shadow: var(--shadow-raised-sm);
+  }
+
+  .deck-card:active {
+    box-shadow: var(--shadow-pressed);
+  }
+
+  /* A 16:9 box that centres the slide; a 4:3 slide leaves the card surface showing on both sides. */
+  .thumbnail-frame {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    aspect-ratio: 16 / 9;
+  }
+
+  .deck-card:hover .card-title {
+    text-decoration: underline;
+  }
+
+  /* The image box is 16:9 from the width and height attributes until the image loads, then takes the slide's own
+     aspect, so its rounded corners are the slide's corners. */
+  .thumbnail-image {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: var(--radius-slide);
   }
 
   .card-body {
-    padding-top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xs);
+    padding: var(--space-sm) var(--space-2xs) 0;
   }
 
   .card-title {
-    font-size: 0.9375rem;
-    line-height: 1.45;
+    margin: 0;
+    font-size: var(--font-size-base);
+    font-weight: 700;
+    line-height: 1.5;
+    /* Proportional kana and punctuation, so a Japanese title sets as tightly as the Latin words in it. */
+    font-feature-settings: 'palt';
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .deck-card {
-    transition: none;
+  @supports (text-wrap: pretty) {
+    .card-title {
+      text-wrap: pretty;
+    }
+  }
+
+  /* Breaks a Japanese title between phrases, never inside a word. */
+  @supports (word-break: auto-phrase) {
+    .card-title {
+      word-break: auto-phrase;
+    }
+  }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+
+  /* Ink like the date, not YouTube red: the slides bring the only colour. */
+  .recording-icon {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--text-muted);
+  }
+
+  .card-date {
+    font-family: var(--font-sans);
+    font-size: var(--font-size-xs);
+    line-height: 1.4;
+    color: var(--text-muted);
+  }
+
+  /* A phone lists the decks: the thumbnail beside its caption shows several decks per screen
+     instead of one slide and a half. */
+  @media (max-width: 599px) {
+    .deck-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .deck-card {
+      --thumbnail-width: 44%;
+      display: grid;
+      grid-template-columns: var(--thumbnail-width) minmax(0, 1fr);
+      align-items: start;
+      gap: var(--space-sm);
+    }
+
+    .card-body {
+      padding-top: 0;
+    }
+
+    .card-title {
+      font-size: 0.9375rem;
+      line-height: 1.45;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .deck-card {
+      transition: none;
+    }
   }
 }

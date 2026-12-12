@@ -15,7 +15,7 @@ const tester = new RuleTester({ plugins: { css }, language: 'css/css' });
 tester.run('no-hardcoded-values', rule, {
   valid: [
     '.a { color: var(--text); box-shadow: var(--shadow-raised-sm), var(--shadow-menu); }',
-    '.a { box-shadow: none; background: transparent; color: currentColor; }',
+    '.a { box-shadow: none; color: currentColor; }',
     // A literal that equals a token of another group is not that token: 2px is a radius, not a thickness.
     '.a { text-decoration-thickness: 2px; padding: 10px; }',
     '.a { transition: color var(--transition-fast); font-weight: 700; }',
@@ -33,9 +33,14 @@ tester.run('no-hardcoded-values', rule, {
     '.a { width: calc((100dvh - var(--viewer-reserve)) * 16 / 9); aspect-ratio: 16 / 9; }',
     '.a { --w: 44%; --o: calc(var(--control-size) / 2); right: calc(-1 * var(--o)); }',
     "@import '@fontsource/inter/700.css'; .a { background-image: url('/x.png'); }",
+    "@import '@fontsource/inter/700.css' layer(base);",
     '@property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }',
     // The token definitions themselves.
     { code: ':root { --x: #fff; --y: 1rem; }', filename: TOKEN_FILE },
+    {
+      code: '@layer base, components; @layer base { :root { --x: #fff; --y: 1rem; } }',
+      filename: TOKEN_FILE,
+    },
   ],
   invalid: [
     { code: '.a { color: #fff; }', errors: [{ messageId: 'colour' }] },
@@ -101,11 +106,16 @@ tester.run('no-hardcoded-values', rule, {
       code: '.a { color: WindowText; background: ThreeDFace; border-color: ButtonShadow; }',
       errors: 3,
     },
-    // Only the first top-level `:root` of the token file defines tokens.
+    // Only the first `:root` of the token file, outside any at-rule but a layer, defines tokens.
     {
       code: ':root { --x: #fff; } @media (prefers-color-scheme: dark) { :root { --y: #fff; } } :root { --z: #fff; }',
       filename: TOKEN_FILE,
       errors: 2,
+    },
+    {
+      code: '@media (prefers-color-scheme: dark) { @layer base { :root { --x: #fff; } } }',
+      filename: TOKEN_FILE,
+      errors: 1,
     },
     // Flex and scroll spacing.
     {
@@ -274,6 +284,9 @@ tester.run('no-hardcoded-values', rule, {
     { code: '@import "https://x.test/a.css";', errors: [{ messageId: 'inline' }] },
     { code: '@import "//x.test/a.css";', errors: [{ messageId: 'inline' }] },
     { code: '@import "./local.css";', errors: [{ messageId: 'inline' }] },
+    { code: '@import "./local.css" layer(base);', errors: [{ messageId: 'inline' }] },
+    // `transparent` is the `--clear` token.
+    { code: '.a { background: transparent; }', errors: [{ messageId: 'token' }] },
     {
       code: "@import '@fontsource/inter/../../../public/x.css';",
       errors: [{ messageId: 'inline' }],

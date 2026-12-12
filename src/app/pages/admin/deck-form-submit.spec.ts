@@ -1,6 +1,6 @@
 import { DOCUMENT, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { form, validate, type FieldTree } from '@angular/forms/signals';
+import { form, submit, validate, type FieldTree } from '@angular/forms/signals';
 import type { SaveResult } from './admin-api';
 import { DeckFormSubmit, namedFields, type NamedField } from './deck-form-submit';
 
@@ -25,17 +25,9 @@ function setup(answer: () => Promise<SaveResult<Field>>, model: Model = MODEL) {
       ...namedFields({ title, slug }),
       ...[...links].map(({ url }, i) => ({ name: `links.${i}.url` as const, field: url })),
     ]);
-  const deckForm = TestBed.runInInjectionContext(() =>
-    form(signal(model), (path) => {
-      validate(path.title, ({ value }) =>
-        value() ? undefined : { kind: 'invalid', message: 'Enter a title.' },
-      );
-    }),
-  );
   const submission = TestBed.runInInjectionContext(
     () =>
       new DeckFormSubmit<Model, Field, { path: string; cachePurged: boolean }>({
-        form: deckForm,
         fields,
         send: (value) => {
           sent.push(value);
@@ -44,8 +36,23 @@ function setup(answer: () => Promise<SaveResult<Field>>, model: Model = MODEL) {
         onSaved: (result) => saved.push(result),
       }),
   );
-  const submit = () => submission.submit(new Event('submit', { cancelable: true }));
-  return { deckForm, submission, submit, sent, saved, focused };
+  const deckForm = TestBed.runInInjectionContext(() =>
+    form(
+      signal(model),
+      (path) => {
+        validate(path.title, ({ value }) =>
+          value() ? undefined : { kind: 'invalid', message: 'Enter a title.' },
+        );
+      },
+      { submission: submission.submission },
+    ),
+  );
+  /** Submits the way `[formRoot]` does, then renders, as the browser would after the submit. */
+  const submitForm = async () => {
+    await submit(deckForm);
+    TestBed.tick();
+  };
+  return { deckForm, submission, submit: submitForm, sent, saved, focused };
 }
 
 const rejected = (errors: { field: Field; message: string }[]) => () =>
@@ -119,11 +126,33 @@ describe('DeckFormSubmit', () => {
     const origin = TestBed.inject(DOCUMENT).location.origin;
     expect(saved).toEqual([{ ok: true, path: '/deck-abcd1234', cachePurged: false }]);
     expect(submission.saved()).toEqual({ url: `${origin}/deck-abcd1234`, cachePurged: false });
-    expect(submission.pending()).toBe(false);
 
     void submit();
     expect(submission.saved()).toBeNull();
-    expect(submission.pending()).toBe(true);
+  });
+
+  it('clears the saved deck and the error under the fields when the next submit is invalid', async () => {
+    const answers = [
+      () =>
+        Promise.resolve<SaveResult<Field>>({
+          ok: true,
+          path: '/deck-abcd1234',
+          cachePurged: false,
+        }),
+      () => Promise.reject<SaveResult<Field>>(new TypeError('Failed to fetch')),
+    ];
+    const { deckForm, submission, submit, sent } = setup(() => answers[sent.length - 1]());
+    await submit();
+    deckForm.title().value.set('');
+    await submit();
+    expect(submission.saved()).toBeNull();
+
+    deckForm.title().value.set('Deck');
+    await submit();
+    expect(submission.formError()).not.toBeNull();
+    deckForm.title().value.set('');
+    await submit();
+    expect(submission.formError()).toBeNull();
   });
 
   it('focuses nothing after a save, even when a field turned invalid while it was sent', async () => {
@@ -138,12 +167,5 @@ describe('DeckFormSubmit', () => {
 
     expect(deckForm.title().invalid()).toBe(true);
     expect(focused).toEqual([]);
-  });
-
-  it('keeps the browser from submitting the form itself', async () => {
-    const { submission } = setup(rejected([]));
-    const event = new Event('submit', { cancelable: true });
-    await submission.submit(event);
-    expect(event.defaultPrevented).toBe(true);
   });
 });
