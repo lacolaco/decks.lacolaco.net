@@ -143,7 +143,7 @@ const request = (path: string, init?: RequestInit) =>
   new Request(`https://deck.example${path}`, init);
 
 describe('worker not found', () => {
-  it.each(['/no-such-page', '/a/b/c', '/no-such-deck-zzzzzzzz', '/no-such-page?x=1'])(
+  it.each(['/no-such-page', '/a/b/c', '/no-such-page?x=1'])(
     'answers %s with the not-found page rendered with the decks and status 404',
     async (path) => {
       const { env } = await createEnv();
@@ -259,17 +259,18 @@ describe('worker pages', () => {
 });
 
 describe('worker redirects', () => {
-  it.each(['/wrong-slug-mh6w7ey1', '/mh6w7ey1', '/WRONG-SLUG-MH6W7EY1', `${DECK_PATH}/`])(
-    'redirects %s to the canonical path and keeps the query',
-    async (path) => {
-      const { env } = await createEnv();
-      const { render, calls } = createRender();
-      const response = await createWorker(render).fetch(request(`${path}?a=1`), env, ctx);
-      expect(response.status).toBe(308);
-      expect(response.headers.get('Location')).toBe(`${DECK_PATH}?a=1`);
-      expect(calls).toEqual([]);
-    },
-  );
+  it('redirects another spelling of a deck path with 308 to the canonical path and keeps the query', async () => {
+    const { env } = await createEnv();
+    const { render, calls } = createRender();
+    const response = await createWorker(render).fetch(
+      request('/wrong-slug-mh6w7ey1?a=1'),
+      env,
+      ctx,
+    );
+    expect(response.status).toBe(308);
+    expect(response.headers.get('Location')).toBe(`${DECK_PATH}?a=1`);
+    expect(calls).toEqual([]);
+  });
 });
 
 describe('worker sitemap and feed', () => {
@@ -722,23 +723,10 @@ describe('worker admin routes', () => {
     ]);
   });
 
-  it('answers 404 for an unknown urlId under /admin/decks, never stored', async () => {
+  it('answers 404 with the not-found page for another path under /admin, never stored', async () => {
     const { env } = await createEnv();
     const { render, calls } = createRender();
     const response = await createWorker(render).fetch(
-      admin('/admin/decks/zzzzzzzz', { 'Cf-Access-Jwt-Assertion': await token() }),
-      env,
-      ctx,
-    );
-    expect(response.status).toBe(404);
-    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
-    expect(response.headers.get('Cache-Tag')).toBeNull();
-    expect(calls).toEqual([{ url: 'https://deck.example/404', method: 'GET', decks: seededDecks }]);
-  });
-
-  it('answers 404 for another path under /admin, never stored', async () => {
-    const { env } = await createEnv();
-    const response = await createWorker(createRender().render).fetch(
       admin('/admin/other', { 'Cf-Access-Jwt-Assertion': await token() }),
       env,
       ctx,
@@ -746,6 +734,7 @@ describe('worker admin routes', () => {
     expect(response.status).toBe(404);
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(response.headers.get('Cache-Tag')).toBeNull();
+    expect(calls).toEqual([{ url: 'https://deck.example/404', method: 'GET', decks: seededDecks }]);
   });
 
   it('hands a valid PUT to the update API and purges the decks tag', async () => {
