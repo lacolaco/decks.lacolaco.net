@@ -78,12 +78,26 @@ function card(path: string): Element | null {
 describe('deck view transition', () => {
   let started: StartedTransition[];
   const scrollIntoView = vi.fn();
+  /** The window's vertical scroll position. */
+  let scrollY: number;
+  /** Every scroll of the window in order: to a position from the top, or to centre a card. */
+  let scrolls: string[];
 
   beforeEach(() => {
     started = stubViewTransitions();
-    scrollIntoView.mockReset();
+    scrollY = 0;
+    scrolls = [];
     // jsdom implements neither; the router scrolls the window and the list scrolls a card.
-    window.scrollTo = vi.fn();
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scrollY);
+    Object.assign(window, {
+      scrollTo: vi.fn(({ top = 0 }: ScrollToOptions) => {
+        scrollY = top;
+        scrolls.push(`top ${top}`);
+      }),
+    });
+    scrollIntoView.mockReset().mockImplementation(function (this: Element) {
+      scrolls.push(`card ${this.getAttribute('href')}`);
+    });
     Element.prototype.scrollIntoView = scrollIntoView;
     TestBed.configureTestingModule({
       providers: [
@@ -184,13 +198,18 @@ describe('deck view transition', () => {
   });
 
   describe('scroll', () => {
-    function placeCards(offScreen: string): void {
+    /** Lays out 100px-high cards at the top of the viewport, except the card linking to `path`, placed at `top`. */
+    function placeCard(path: string, top: number): void {
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: Element,
       ) {
-        const top = this.getAttribute('href') === offScreen ? window.innerHeight + 100 : 0;
-        return DOMRect.fromRect({ x: 0, y: top, width: 100, height: 100 });
+        const y = this.getAttribute('href') === path ? top : 0;
+        return DOMRect.fromRect({ x: 0, y, width: 100, height: 100 });
       });
+    }
+
+    function placeCards(offScreen: string): void {
+      placeCard(offScreen, window.innerHeight + 100);
     }
 
     /** The router's next Scroll event, once the list has answered it. */
@@ -215,6 +234,18 @@ describe('deck view transition', () => {
       expect(scrollIntoView.mock.contexts[0]).toBe(card('/deck-c'));
     });
 
+    it('centres the card after the router has scrolled the list to the top', async () => {
+      await open('/deck-c');
+      placeCards('/deck-c');
+      scrolls = [];
+
+      const scrolled = nextScroll();
+      await navigate('/');
+      await scrolled;
+
+      expect(scrolls).toEqual(['top 0', 'card /deck-c']);
+    });
+
     it('leaves the list at the top when the card is on screen', async () => {
       await open('/deck-c');
       placeCards('/elsewhere');
@@ -226,9 +257,24 @@ describe('deck view transition', () => {
       expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    it('leaves the restored position alone on history back', async () => {
+    it('leaves the list at the top when the card ends exactly at the bottom of the screen', async () => {
+      await open('/deck-c');
+      placeCard('/deck-c', window.innerHeight - 100);
+
+      const scrolled = nextScroll();
+      await navigate('/');
+      await scrolled;
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('restores the list position on history back and leaves it alone', async () => {
       await open('/');
+      scrollY = 1200;
+      const toDeck = nextScroll();
       await navigate('/deck-c');
+      await toDeck;
+      expect(scrollY).toBe(0);
       placeCards('/deck-c');
 
       const scrolled = nextScroll();
@@ -239,6 +285,7 @@ describe('deck view transition', () => {
       expect((await scrolled).position).not.toBeNull();
       expect(cardNames()).toEqual(names('/deck-c'));
 
+      expect(scrollY).toBe(1200);
       expect(scrollIntoView).not.toHaveBeenCalled();
     });
   });
