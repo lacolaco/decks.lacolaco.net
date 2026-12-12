@@ -22,7 +22,7 @@ The setting is `system`, `light` or `dark`. `light` and `dark` are stored in `lo
 
 ## Gotchas
 
-- The hash covers the exact text of the script in `src/index.html`, whitespace included; prettier formatting is part of it. After editing the script, rebuild and copy the hash that the `security` journey reports into both CSP lists.
+- The hash covers the exact text of the script in `src/index.html`, whitespace included; the formatter (oxfmt) is part of it. After editing the script, rebuild and copy the hash that the `security` journey reports into both CSP lists.
 - The server-rendered page cannot know the setting, so the header prerenders only the palette button; the menu and its checked state are rendered in the browser when it opens.
 - The menu's `keydown` listener sits on the menu element, which is not server-rendered, so it does not enter Angular's inline event-replay script and its CSP hash.
 - The Google Slides embed is third-party and keeps its own light chrome in a dark page; PDF slides are rendered white. Both are left as they are.

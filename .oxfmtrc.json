@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "singleQuote": true,
+  "sortPackageJson": false,
+  "associations": [
+    {
+      "files": ["src/app/**/*.html"],
+      "language": "angular-html"
+    }
+  ],
+  "ignorePatterns": ["dist", ".angular", ".cloudflare", ".cache", ".verify", "pnpm-lock.yaml"]
+}
