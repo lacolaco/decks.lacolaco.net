@@ -1,6 +1,4 @@
-import { ADMIN_PATH } from '../src/data/deck-entry';
-import { SITE_EVENTS_PATH } from '../src/data/site-event';
-import { FILE_CACHE_CONTROL, isFilePath } from './files';
+import { setHeaders } from './headers';
 
 /** The tag of every response built from the deck rows; a registration purges it. */
 export const DECKS_CACHE_TAG = 'decks';
@@ -21,8 +19,8 @@ const CACHE_HEADERS = {
   // body, so Workers Cache must not store it as the entry of the URL.
   decksWithoutBody: { 'Cache-Control': 'public, max-age=0, must-revalidate' },
   // A PDF or thumbnail from R2, also kept by the data centre's `caches.default` (worker/files.ts). Its URL changes with
-  // the deck, so it needs no purge.
-  file: { 'Cache-Control': FILE_CACHE_CONTROL },
+  // the deck, so it needs no purge. The lifetime is what public/_headers gave these paths when they were static files.
+  file: { 'Cache-Control': 'public, max-age=86400' },
   // The admin screen and its API: behind Access, never stored anywhere.
   admin: { 'Cache-Control': 'private, no-store' },
   // Answers that depend on the request, never stored anywhere.
@@ -31,61 +29,24 @@ const CACHE_HEADERS = {
 
 export type CacheClass = keyof typeof CACHE_HEADERS;
 
-export function isAdminPath(pathname: string): boolean {
-  return pathname === ADMIN_PATH || pathname.startsWith(`${ADMIN_PATH}/`);
-}
-
-// The statuses Workers Cache keeps of a response built from D1: a page, the not-found page and a redirect to a deck.
-const DECKS_STATUSES: readonly number[] = [200, 308, 404];
-
-// The statuses of a file that is found: the whole file, a range of it and a revalidation.
-const FILE_STATUSES: readonly number[] = [200, 206, 304];
-
-/** What decides the class of a response of the Worker. */
-interface ResponseKey {
-  pathname: string;
-  method: string;
-  status: number;
-}
-
-interface CacheRule {
+/** A response of the Worker with the class of caching headers the route that built it chose. */
+export interface ClassedResponse {
+  response: Response;
   cacheClass: CacheClass;
-  applies: (key: ResponseKey) => boolean;
 }
 
-/** The first rule that applies decides the class; `FALLBACK_RULE` decides when none does. */
-const CACHE_RULES: readonly CacheRule[] = [
-  { cacheClass: 'admin', applies: ({ pathname }) => isAdminPath(pathname) },
-  // Site events and a method other than GET and HEAD.
-  {
-    cacheClass: 'unstored',
-    applies: ({ pathname, status }) => pathname === SITE_EVENTS_PATH || status === 405,
-  },
-  // A missing file is answered with the not-found page, which is built from the decks; any other status of a file
-  // path (a range that cannot be satisfied) falls through to `unstored`.
-  {
-    cacheClass: 'file',
-    applies: ({ pathname, status }) => isFilePath(pathname) && FILE_STATUSES.includes(status),
-  },
-  { cacheClass: 'decksWithoutBody', applies: ({ status }) => status === 304 },
-  // The redirect of `/index.html`, which reads no deck, and any failure.
-  { cacheClass: 'unstored', applies: ({ status }) => !DECKS_STATUSES.includes(status) },
-  { cacheClass: 'decks', applies: ({ method }) => method === 'GET' },
-];
+export function classed(response: Response, cacheClass: CacheClass): ClassedResponse {
+  return { response, cacheClass };
+}
 
-const FALLBACK_RULE: CacheRule = { cacheClass: 'decksWithoutBody', applies: () => true };
-
-/** The class of a response of the Worker, from the path, the method and the status it answered. */
-export function cacheClassOf(pathname: string, method: string, status: number): CacheClass {
-  const key = { pathname, method, status };
-  return (CACHE_RULES.find((rule) => rule.applies(key)) ?? FALLBACK_RULE).cacheClass;
+/** The headers of a class, for a copy stored outside Workers Cache (worker/files.ts). */
+export function cacheHeadersOf(cacheClass: CacheClass): Readonly<Record<string, string>> {
+  return CACHE_HEADERS[cacheClass];
 }
 
 /** Sets the caching headers of the response's class. */
-export function applyCachePolicy(response: Response, cacheClass: CacheClass): Response {
-  for (const [name, value] of Object.entries(CACHE_HEADERS[cacheClass])) {
-    response.headers.set(name, value);
-  }
+export function applyCachePolicy({ response, cacheClass }: ClassedResponse): Response {
+  setHeaders(response.headers, CACHE_HEADERS[cacheClass]);
   return response;
 }
 
