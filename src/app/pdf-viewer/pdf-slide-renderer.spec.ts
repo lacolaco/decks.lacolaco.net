@@ -47,5 +47,8 @@ describe('PdfSlideRenderer', () => {
     expect(await drawnSize({ width: 0, height: 0 }, { width: 800, height: 600 })).toEqual([
       800, 600,
     ]);
+    expect(await drawnSize({ width: 1600, height: 0 }, { width: 800, height: 600 })).toEqual([
+      800, 600,
+    ]);
   });
 });
