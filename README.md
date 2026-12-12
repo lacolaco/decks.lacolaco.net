@@ -8,7 +8,7 @@ The repository is public as an example of an Angular application. Pull requests 
 
 ## Reading the code
 
-- Server rendering on a Cloudflare Worker: `worker/index.ts` passes each request to `AngularAppEngine` (`src/server.ts`) with the decks as the request context. `src/app/app.routes.server.ts` renders every page per request.
+- Server rendering on a Cloudflare Worker: `worker/index.ts` passes each request to `AngularAppEngine` (`src/server.ts`) with the decks as the request context. `src/app/app.routes.server.ts` renders the list, the deck pages, the admin pages and the not-found page per request.
 - Handing data from the server render to the browser: `DECKS` (`src/app/decks.ts`) reads `REQUEST_CONTEXT` on the server and `TransferState` in the browser.
 - Signal Forms: the admin forms under `src/app/pages/admin/` use `@angular/forms/signals`.
 - View transitions between the list and a deck page: `withViewTransitions` in `src/app/app.config.ts` and `src/app/shared/track-deck-transition.ts`.
