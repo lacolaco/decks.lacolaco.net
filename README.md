@@ -32,7 +32,7 @@ Cloudflare is operated with the `cf` CLI, which `pnpm install` provides. This re
   - `/api/events`: records a site event (unchanged).
   - `/pdf/*` and `/thumbnails/*`: the R2 object, with its `ETag`, conditional requests (304) and byte ranges (206). A missing object gets the not-found page.
   - `/sitemap.xml` and `/feed.xml`: built from the rows (`worker/sitemap.ts`, `worker/feed.ts`).
-  - another spelling of a deck URL: a 308 redirect to the canonical path.
+  - another spelling of a deck URL: a 308 redirect to the canonical path. `resolveDeckPath` (`src/data/deck-path.ts`) decides what a path means among the decks, a deck page, an admin deck page, a redirect or none, for both the Worker and the Angular router.
   - `/`, a deck page and the not-found page (status 404): rendered by the Angular server application (`src/server.ts`) with the decks as the request context. The server render copies them into `TransferState`, so the browser takes them from the page it hydrates and never fetches them (`DECKS` in `src/app/decks.ts`).
 - Cloudflare Workers Builds needs no data access: `pnpm run check`, `pnpm test` and `pnpm run build` touch neither the remote D1 nor R2. The Worker specs run on a local, in-memory D1 and R2 (Miniflare) with `migrations/` applied (`worker/test-storage.ts`).
 

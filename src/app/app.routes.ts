@@ -1,24 +1,34 @@
 import { DOCUMENT, inject } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
-import { ActivatedRouteSnapshot, CanMatchFn, ResolveFn, Route, Routes } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  CanMatchFn,
+  ResolveFn,
+  Route,
+  Routes,
+  UrlSegment,
+} from '@angular/router';
 import {
   deckDescription,
   deckStructuredData,
   getDeckCanonicalUrl,
-  getDeckRouteSegment,
-  getDeckUrlId,
   SITE_NAME,
   SITE_ORIGIN,
   type Deck,
 } from '../data/deck';
+import { resolveDeckPath, type DeckPathVerdict } from '../data/deck-path';
 import { DECKS } from './decks';
 import { applySocialTags, LIST_DESCRIPTION, socialTags } from './social-tags';
 
 const SITE_TITLE = SITE_NAME;
 
+function deckPathOf(segments: readonly UrlSegment[]): DeckPathVerdict {
+  return resolveDeckPath(`/${segments.map(({ path }) => path).join('/')}`, inject(DECKS));
+}
+
 function findDeck(route: ActivatedRouteSnapshot): Deck | undefined {
-  const slugId = route.paramMap.get('deckSlugId');
-  return inject(DECKS).find((entry) => getDeckRouteSegment(entry) === slugId);
+  const verdict = deckPathOf(route.url);
+  return verdict.kind === 'deck' ? verdict.deck : undefined;
 }
 
 const CANONICAL_SELECTOR = 'link[rel="canonical"]';
@@ -173,12 +183,11 @@ const resolveNotFoundCanonical: ResolveFn<void> = () => {
   setCanonicalUrl(inject(DOCUMENT), null);
 };
 
-// An unknown :deckSlugId does not match, so it falls through to the not-found route.
-const isKnownDeck: CanMatchFn = (_route, segments) =>
-  inject(DECKS).some((entry) => getDeckRouteSegment(entry) === segments[0]?.path);
-
-const isKnownAdminDeck: CanMatchFn = (_route, segments) =>
-  segments.length === 3 && inject(DECKS).some((entry) => getDeckUrlId(entry) === segments[2].path);
+// A path that is not a page of the kind does not match, so it falls through to the not-found route.
+const isDeckPathOf =
+  (kind: DeckPathVerdict['kind']): CanMatchFn =>
+  (_route, segments) =>
+    deckPathOf(segments).kind === kind;
 
 const notFoundRoute: Route = {
   title: 'Page not found',
@@ -205,7 +214,7 @@ export const routes: Routes = [
   },
   {
     path: ':deckSlugId',
-    canMatch: [isKnownDeck],
+    canMatch: [isDeckPathOf('deck')],
     title: resolveDeckTitle,
     resolve: {
       canonical: resolveDeckCanonical,
@@ -230,7 +239,7 @@ export const routes: Routes = [
   },
   {
     path: 'admin/decks/:urlId',
-    canMatch: [isKnownAdminDeck],
+    canMatch: [isDeckPathOf('admin-deck')],
     title: 'Edit deck',
     resolve: notFoundRoute.resolve,
     loadComponent: () => import('./pages/admin/admin-edit').then((m) => m.AdminEdit),

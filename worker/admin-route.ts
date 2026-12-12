@@ -1,12 +1,12 @@
 import {
   ADMIN_CACHE_PURGE_API_PATH,
   ADMIN_DECKS_API_PATH,
-  ADMIN_DECKS_PATH,
   ADMIN_NEW_DECK_PATH,
   ADMIN_PATH,
   ADMIN_SESSION_API_PATH,
 } from '../src/data/deck-entry';
-import { getDeckUrlId, type Deck } from '../src/data/deck';
+import type { Deck } from '../src/data/deck';
+import { resolveDeckPath } from '../src/data/deck-path';
 import { verifyAccessToken } from './access';
 import { purgeDecksCache, registerDeck, updateDeck, type AdminDeps } from './admin';
 import { runtimeCachePurger } from './cache-policy';
@@ -24,24 +24,13 @@ interface AdminInput extends RouteInput {
 }
 
 const ADMIN_DECK_API_PREFIX = `${ADMIN_DECKS_API_PATH}/`;
-const ADMIN_DECK_PAGE_PREFIX = `${ADMIN_DECKS_PATH}/`;
 const ADMIN_FIXED_PAGE_PATHS: readonly string[] = [ADMIN_PATH, ADMIN_NEW_DECK_PATH];
 
-function isKnownDeckUrlId(urlId: string, decks: readonly Deck[]): boolean {
-  return (
-    urlId.length > 0 && !urlId.includes('/') && decks.some((deck) => getDeckUrlId(deck) === urlId)
-  );
-}
-
-function isAdminDeckPath(pathname: string, decks: readonly Deck[]): boolean {
-  return (
-    pathname.startsWith(ADMIN_DECK_PAGE_PREFIX) &&
-    isKnownDeckUrlId(pathname.slice(ADMIN_DECK_PAGE_PREFIX.length), decks)
-  );
-}
-
 function isAdminPagePath(pathname: string, decks: readonly Deck[]): boolean {
-  return ADMIN_FIXED_PAGE_PATHS.includes(pathname) || isAdminDeckPath(pathname, decks);
+  return (
+    ADMIN_FIXED_PAGE_PATHS.includes(pathname) ||
+    resolveDeckPath(pathname, decks).kind === 'admin-deck'
+  );
 }
 
 function deckIdOf(pathname: string): string {

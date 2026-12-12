@@ -1,9 +1,9 @@
-import { getDeckPath, getDeckUrlId, type Deck, type DeckRequestContext } from '../src/data/deck';
+import type { Deck, DeckRequestContext } from '../src/data/deck';
+import { resolveDeckPath, type DeckPathVerdict, type DeckRedirect } from '../src/data/deck-path';
 import { deckStore } from './deck-store';
 import { buildFeedXml } from './feed';
 import { isFilePath, serveFile, type FileSource } from './files';
 import { isReadMethod, notFound, pageResponse, renderableRequest } from './page-response';
-import { resolveDeckRedirect, type RedirectResult } from './redirect';
 import { respondWith, type Route } from './route';
 import type { RenderPage, RouteInput } from './route-input';
 import { SECURITY_HEADERS } from './security-headers';
@@ -21,8 +21,8 @@ interface PublicInput extends RouteInput {
 /** What the routes that depend on the decks are answered with. */
 interface DecksInput extends PublicInput {
   decks: readonly Deck[];
-  /** The path of every deck by its URL id. */
-  routes: Readonly<Record<string, string>>;
+  /** What the requested path means among the decks. */
+  deckPath: DeckPathVerdict;
 }
 
 function xml(request: Request, body: string): Response {
@@ -70,10 +70,6 @@ function readDecks({ timings, env }: PublicInput): Promise<readonly Deck[]> {
   return timings.measure('db', () => deckStore(env).readAll());
 }
 
-function routesOf(decks: readonly Deck[]): Record<string, string> {
-  return Object.fromEntries(decks.map((deck) => [getDeckUrlId(deck), getDeckPath(deck)]));
-}
-
 async function respondFile(input: PublicInput): Promise<Response> {
   const { request, files, timings, render } = input;
   return (
@@ -97,27 +93,25 @@ const DECKS_ROUTES: readonly Route<DecksInput>[] = [
   xmlRoute('/sitemap.xml', buildSitemapXml),
   xmlRoute('/feed.xml', buildFeedXml),
   {
-    matches: ({ url, routes }) => resolveDeckRedirect(url.pathname, routes) !== null,
-    respond: ({ url, routes }) => Promise.resolve(redirectResponse(url, routes)),
+    matches: ({ deckPath }) => deckPath.kind === 'redirect',
+    respond: ({ url, deckPath }) => Promise.resolve(redirectResponse(url, deckPath)),
   },
   {
-    matches: ({ url, routes }) =>
-      url.pathname === '/' || Object.values(routes).includes(url.pathname),
+    matches: ({ url, deckPath }) => url.pathname === '/' || deckPath.kind === 'deck',
     respond: respondPage,
   },
 ];
 
-function assertRedirect(redirect: RedirectResult | null): asserts redirect is RedirectResult {
-  if (redirect === null) {
+function assertRedirect(verdict: DeckPathVerdict): asserts verdict is DeckRedirect {
+  if (verdict.kind !== 'redirect') {
     throw new Error('The redirect route answered a path that has no redirect.');
   }
 }
 
-function redirectResponse(url: URL, routes: Readonly<Record<string, string>>): Response {
-  const redirect = resolveDeckRedirect(url.pathname, routes);
-  assertRedirect(redirect);
-  const { status, location } = redirect;
-  return locationResponse(status, `${location}${url.search}`);
+function redirectResponse(url: URL, verdict: DeckPathVerdict): Response {
+  assertRedirect(verdict);
+  const { location } = verdict;
+  return locationResponse(308, `${location}${url.search}`);
 }
 
 const NOT_FOUND_ROUTE: Route<DecksInput> = {
@@ -126,8 +120,10 @@ const NOT_FOUND_ROUTE: Route<DecksInput> = {
 };
 
 async function respondDecks(input: PublicInput): Promise<Response> {
+  const { url } = input;
   const decks = await readDecks(input);
-  return respondWith(DECKS_ROUTES, NOT_FOUND_ROUTE, { ...input, decks, routes: routesOf(decks) });
+  const deckPath = resolveDeckPath(url.pathname, decks);
+  return respondWith(DECKS_ROUTES, NOT_FOUND_ROUTE, { ...input, decks, deckPath });
 }
 
 const PUBLIC_ROUTES: readonly Route<PublicInput>[] = [
