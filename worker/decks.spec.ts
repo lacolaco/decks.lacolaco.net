@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { FIXTURE_DECKS } from '../src/data/deck.fixture';
 import { loadDecks, parseDeckRows, type DeckRow } from './decks';
+import { useTestStorage } from './test-storage';
 
 const ROW: DeckRow = {
   id: '01M28FQ3C0TXES7SP9MH6W7EY1',
@@ -53,17 +55,17 @@ describe('parseDeckRows', () => {
 });
 
 describe('loadDecks', () => {
-  it('reads the decks newest first in one query', async () => {
-    const queries: string[] = [];
-    const db = {
-      prepare(sql: string) {
-        queries.push(sql);
-        return { run: () => Promise.resolve({ results: [ROW] }) };
-      },
-    } as unknown as D1Database;
-    const decks = await loadDecks(db);
-    expect(decks.map((deck) => deck.id)).toEqual([ROW.id]);
-    expect(queries).toHaveLength(1);
-    expect(queries[0]).toContain('ORDER BY published_at DESC');
+  const env = useTestStorage();
+
+  it('reads every seeded deck, newest first', async () => {
+    const decks = await loadDecks(env.DB);
+    expect(decks.length).toBeGreaterThan(0);
+    expect(decks[0]).toEqual(FIXTURE_DECKS[0]);
+    expect(decks.map((deck) => deck.publishedAt)).toEqual(
+      decks
+        .map((deck) => deck.publishedAt)
+        .sort()
+        .reverse(),
+    );
   });
 });

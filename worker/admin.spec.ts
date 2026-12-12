@@ -1,69 +1,39 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Deck } from '../src/data/deck';
 import { FIXTURE_DECKS } from '../src/data/deck.fixture';
 import { MAX_PDF_BYTES } from '../src/data/deck-entry';
-import { purgeDecksCache, registerDeck, updateDeck, type AdminDeps, type AdminEnv } from './admin';
+import { purgeDecksCache, registerDeck, updateDeck, type AdminDeps } from './admin';
 import type { CachePurger } from './cache-policy';
-import type { DeckRow } from './decks';
+import { loadDecks } from './decks';
+import { refuseWrites, storedObjects, useTestStorage } from './test-storage';
 
 const ORIGIN = 'https://deck.example';
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const PDF = new TextEncoder().encode('%PDF-1.7\nbody');
+// A deck of the seeded rows (migrations/0002_seed_decks.sql).
 const EXISTING = FIXTURE_DECKS[0];
 
-const ROWS: DeckRow[] = [
-  {
-    id: EXISTING.id,
-    slug: EXISTING.slug,
-    title: EXISTING.title,
-    published_at: EXISTING.publishedAt,
-    source: JSON.stringify(EXISTING.source),
-    description: null,
-    links: null,
-    recording_url: null,
-  },
-];
+const env = useTestStorage();
+let seeded: Deck[];
 
-function createEnv({ failInsert = false, failUpdate = false } = {}) {
-  const inserts: unknown[][] = [];
-  const updates: { sql: string; values: unknown[] }[] = [];
-  const puts: { key: string; size: number; contentType: string | undefined }[] = [];
-  const deletes: string[] = [];
-  const DB = {
-    prepare: (sql: string) => ({
-      run: () => Promise.resolve({ results: ROWS }),
-      bind: (...values: unknown[]) => ({
-        run: () => {
-          if (sql.startsWith('UPDATE')) {
-            if (failUpdate) {
-              return Promise.reject(new Error('D1 is down'));
-            }
-            updates.push({ sql, values });
-            return Promise.resolve({});
-          }
-          if (failInsert) {
-            return Promise.reject(new Error('D1 is down'));
-          }
-          inserts.push(values);
-          return Promise.resolve({});
-        },
-      }),
-    }),
-  } as unknown as D1Database;
-  const FILES = {
-    put: (key: string, value: Uint8Array, options?: R2PutOptions) => {
-      puts.push({
-        key,
-        size: value.byteLength,
-        contentType: (options?.httpMetadata as R2HTTPMetadata | undefined)?.contentType,
-      });
-      return Promise.resolve({});
-    },
-    delete: (key: string) => {
-      deletes.push(key);
-      return Promise.resolve();
-    },
-  } as unknown as R2Bucket;
-  return { env: { DB, FILES } satisfies AdminEnv, inserts, updates, puts, deletes };
+beforeEach(async () => {
+  seeded = await loadDecks(env.DB);
+});
+
+/** The decks registered by the test. */
+async function addedDecks(): Promise<Deck[]> {
+  const decks = await loadDecks(env.DB);
+  return decks.filter((deck) => !seeded.some((seed) => seed.id === deck.id));
+}
+
+async function storedDeck(id: string): Promise<Deck | undefined> {
+  return (await loadDecks(env.DB)).find((deck) => deck.id === id);
+}
+
+/** Asserts that neither D1 nor R2 holds anything the test registered. */
+async function expectNothingStored(): Promise<void> {
+  expect(await addedDecks()).toEqual([]);
+  expect(await storedObjects(env.FILES)).toEqual([]);
 }
 
 const slidesForm = (overrides: Record<string, string> = {}) => {
@@ -133,7 +103,6 @@ async function errorsOf(response: Response) {
 
 describe('registerDeck request checks', () => {
   it('answers 405 for GET', async () => {
-    const { env } = createEnv();
     const response = await registerDeck(
       new Request(`${ORIGIN}/admin/api/decks`),
       env,
@@ -144,7 +113,6 @@ describe('registerDeck request checks', () => {
   });
 
   it('answers 403 for a request from another origin', async () => {
-    const { env, inserts } = createEnv();
     const response = await registerDeck(
       post(slidesForm(), { Origin: 'https://evil.example' }),
       env,
@@ -152,11 +120,10 @@ describe('registerDeck request checks', () => {
       deps(googleFetch()),
     );
     expect(response.status).toBe(403);
-    expect(inserts).toEqual([]);
+    await expectNothingStored();
   });
 
   it('refuses a body that is not a form', async () => {
-    const { env } = createEnv();
     const response = await registerDeck(
       post('{}', { 'Content-Type': 'application/json' }),
       env,
@@ -167,7 +134,6 @@ describe('registerDeck request checks', () => {
   });
 
   it('refuses a request that declares too much', async () => {
-    const { env } = createEnv();
     const response = await registerDeck(
       post(slidesForm(), { 'Content-Length': String(MAX_PDF_BYTES * 2) }),
       env,
@@ -178,7 +144,6 @@ describe('registerDeck request checks', () => {
   });
 
   it('refuses a body that grows past the limit whatever it declares', async () => {
-    const { env, puts } = createEnv();
     const response = await registerDeck(
       post(new Uint8Array(MAX_PDF_BYTES + 3 * 1024 * 1024), {
         'Content-Type': 'multipart/form-data; boundary=x',
@@ -188,13 +153,12 @@ describe('registerDeck request checks', () => {
       deps(googleFetch()),
     );
     expect(response.status).toBe(413);
-    expect(puts).toEqual([]);
+    await expectNothingStored();
   });
 });
 
 describe('registerDeck validation', () => {
   it('reports every invalid field and stores nothing', async () => {
-    const { env, puts, inserts } = createEnv();
     const fetcher = googleFetch();
     const response = await registerDeck(
       post(
@@ -212,11 +176,10 @@ describe('registerDeck validation', () => {
       'title',
     ]);
     expect(fetcher).not.toHaveBeenCalled();
-    expect([puts, inserts]).toEqual([[], []]);
+    await expectNothingStored();
   });
 
   it('refuses an unknown source kind', async () => {
-    const { env } = createEnv();
     const response = await registerDeck(
       post(slidesForm({ kind: 'url' })),
       env,
@@ -228,7 +191,6 @@ describe('registerDeck validation', () => {
   });
 
   it('refuses a presentation that is already listed', async () => {
-    const { env, puts } = createEnv();
     const response = await registerDeck(
       post(
         slidesForm({
@@ -241,13 +203,12 @@ describe('registerDeck validation', () => {
     );
     expect(response.status).toBe(409);
     expect((await errorsOf(response))[0].field).toBe('slidesUrl');
-    expect(puts).toEqual([]);
+    await expectNothingStored();
   });
 });
 
 describe('registerDeck Google Slides', () => {
   it('stores the thumbnail of the embed page and inserts the row', async () => {
-    const { env, puts, inserts } = createEnv();
     const fetcher = googleFetch();
     const response = await registerDeck(post(slidesForm()), env, ORIGIN, deps(fetcher));
     expect(response.status).toBe(201);
@@ -257,23 +218,21 @@ describe('registerDeck Google Slides', () => {
     expect(String(fetcher.mock.calls[1][0])).toBe(
       'https://lh7-us.googleusercontent.com/docs/abc=w960',
     );
-    expect(puts).toEqual([
+    expect(await storedObjects(env.FILES)).toEqual([
       { key: `thumbnails/${urlId}.png`, size: PNG.byteLength, contentType: 'image/png' },
     ]);
-    expect(inserts).toEqual([
-      [
+    expect(await addedDecks()).toEqual([
+      {
         id,
-        urlId,
-        'a-new-deck',
-        'A new deck',
-        '2026-12-01T00:00:00+09:00',
-        '{"kind":"google-slides","presentationId":"newpresentation1"}',
-      ],
+        slug: 'a-new-deck',
+        title: 'A new deck',
+        publishedAt: '2026-12-01T00:00:00+09:00',
+        source: { kind: 'google-slides', presentationId: 'newpresentation1' },
+      },
     ]);
   });
 
   it('refuses a preview image that Google does not host', async () => {
-    const { env, puts, inserts } = createEnv();
     const response = await registerDeck(
       post(slidesForm()),
       env,
@@ -282,11 +241,10 @@ describe('registerDeck Google Slides', () => {
     );
     expect(response.status).toBe(502);
     expect((await errorsOf(response))[0].field).toBe('slidesUrl');
-    expect([puts, inserts]).toEqual([[], []]);
+    await expectNothingStored();
   });
 
   it('does not follow a redirect of the preview image', async () => {
-    const { env, puts, inserts } = createEnv();
     // Like the platform: a redirect is followed to its target unless the caller asked for `manual`.
     const fetcher = vi.fn((input: string | URL, init?: RequestInit) => {
       if (String(input).startsWith('https://docs.google.com/')) {
@@ -301,11 +259,10 @@ describe('registerDeck Google Slides', () => {
     const response = await registerDeck(post(slidesForm()), env, ORIGIN, deps(fetcher));
     expect(response.status).toBe(502);
     expect((await errorsOf(response))[0].field).toBe('slidesUrl');
-    expect([puts, inserts]).toEqual([[], []]);
+    await expectNothingStored();
   });
 
   it('reports a presentation without a preview image', async () => {
-    const { env, inserts } = createEnv();
     const response = await registerDeck(
       post(slidesForm()),
       env,
@@ -313,11 +270,10 @@ describe('registerDeck Google Slides', () => {
       deps(vi.fn(() => Promise.resolve(new Response('<html></html>')))),
     );
     expect(response.status).toBe(502);
-    expect(inserts).toEqual([]);
+    await expectNothingStored();
   });
 
   it('reports an unreachable Google', async () => {
-    const { env } = createEnv();
     const response = await registerDeck(
       post(slidesForm()),
       env,
@@ -328,33 +284,30 @@ describe('registerDeck Google Slides', () => {
   });
 
   it('removes the thumbnail when the insert fails', async () => {
-    const { env, puts, deletes } = createEnv({ failInsert: true });
+    await refuseWrites(env.DB, 'INSERT');
     const response = await registerDeck(post(slidesForm()), env, ORIGIN, deps(googleFetch()));
     expect(response.status).toBe(500);
     expect((await errorsOf(response))[0].field).toBe('form');
-    expect(deletes).toEqual(puts.map((put) => put.key));
-    expect(deletes).toHaveLength(1);
+    await expectNothingStored();
   });
 });
 
 describe('registerDeck PDF', () => {
   it('stores the PDF and the thumbnail under names derived from the slug and the id', async () => {
-    const { env, puts, inserts } = createEnv();
     const fetcher = googleFetch();
     const response = await registerDeck(post(pdfForm()), env, ORIGIN, deps(fetcher));
     expect(response.status).toBe(201);
     const { id } = await response.json<{ id: string }>();
     const stem = `a-new-deck-${id.slice(-8).toLowerCase()}`;
-    expect(puts).toEqual([
+    expect(await storedObjects(env.FILES)).toEqual([
       { key: `pdf/${stem}.pdf`, size: PDF.byteLength, contentType: 'application/pdf' },
       { key: `pdf/${stem}.png`, size: PNG.byteLength, contentType: 'image/png' },
     ]);
-    expect(inserts[0][5]).toBe(JSON.stringify({ kind: 'pdf', file: `${stem}.pdf` }));
+    expect((await storedDeck(id))?.source).toEqual({ kind: 'pdf', file: `${stem}.pdf` });
     expect(fetcher).not.toHaveBeenCalled();
   });
 
   it('refuses a file that is not a PDF', async () => {
-    const { env, puts } = createEnv();
     const response = await registerDeck(
       post(pdfForm({ pdf: new TextEncoder().encode('<html>'), thumbnail: PNG })),
       env,
@@ -366,11 +319,10 @@ describe('registerDeck PDF', () => {
       field: 'pdf',
       message: 'The file is not a PDF.',
     });
-    expect(puts).toEqual([]);
+    await expectNothingStored();
   });
 
   it('refuses a request without a PDF', async () => {
-    const { env } = createEnv();
     const response = await registerDeck(
       post(pdfForm({ thumbnail: PNG })),
       env,
@@ -381,7 +333,6 @@ describe('registerDeck PDF', () => {
   });
 
   it('refuses a thumbnail that is not a PNG', async () => {
-    const { env, puts } = createEnv();
     const response = await registerDeck(
       post(pdfForm({ pdf: PDF, thumbnail: new TextEncoder().encode('GIF89a') })),
       env,
@@ -389,15 +340,14 @@ describe('registerDeck PDF', () => {
       deps(googleFetch()),
     );
     expect(response.status).toBe(400);
-    expect(puts).toEqual([]);
+    await expectNothingStored();
   });
 
   it('removes both files when the insert fails', async () => {
-    const { env, puts, deletes } = createEnv({ failInsert: true });
+    await refuseWrites(env.DB, 'INSERT');
     const response = await registerDeck(post(pdfForm()), env, ORIGIN, deps(googleFetch()));
     expect(response.status).toBe(500);
-    expect(deletes).toEqual(puts.map((put) => put.key));
-    expect(deletes).toHaveLength(2);
+    await expectNothingStored();
   });
 });
 
@@ -406,20 +356,21 @@ describe('registerDeck cache purge', () => {
     ['a Google Slides deck', slidesForm],
     ['a PDF deck', pdfForm],
   ])('purges the decks tag once after saving %s', async (_label, form) => {
-    const { env, inserts } = createEnv();
     const purgeCache = purger();
     const response = await registerDeck(post(form()), env, ORIGIN, deps(googleFetch(), purgeCache));
     expect(response.status).toBe(201);
-    expect(inserts).toHaveLength(1);
+    expect(await addedDecks()).toHaveLength(1);
     expect(purgeCache.mock.calls).toEqual([[['decks']]]);
     expect(await response.json()).toMatchObject({ cachePurged: true });
   });
 
   it.each([
-    ['the insert fails', { failInsert: true }, slidesForm()],
-    ['a field is invalid', {}, slidesForm({ slug: 'Bad Slug' })],
-  ])('does not purge when %s', async (_label, options, form) => {
-    const { env } = createEnv(options);
+    ['the insert fails', true, slidesForm()],
+    ['a field is invalid', false, slidesForm({ slug: 'Bad Slug' })],
+  ])('does not purge when %s', async (_label, failInsert, form) => {
+    if (failInsert) {
+      await refuseWrites(env.DB, 'INSERT');
+    }
     const purgeCache = purger();
     const response = await registerDeck(post(form), env, ORIGIN, deps(googleFetch(), purgeCache));
     expect(response.status).not.toBe(201);
@@ -427,7 +378,6 @@ describe('registerDeck cache purge', () => {
   });
 
   it('keeps the deck and reports a failed purge', async () => {
-    const { env, inserts } = createEnv();
     const errors = [{ code: 1015, message: 'rate limited' }];
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const response = await registerDeck(
@@ -437,7 +387,7 @@ describe('registerDeck cache purge', () => {
       deps(googleFetch(), purger({ success: false, errors })),
     );
     expect(response.status).toBe(201);
-    expect(inserts).toHaveLength(1);
+    expect(await addedDecks()).toHaveLength(1);
     const body = await response.json<{ path: string; cachePurged: boolean }>();
     expect(body.cachePurged).toBe(false);
     expect(body.path).toMatch(/^\/a-new-deck-[0-9a-z]{8}$/);
@@ -513,7 +463,6 @@ describe('updateDeck', () => {
     });
 
   it('answers 405 for methods other than PUT', async () => {
-    const { env, updates } = createEnv();
     const purgeCache = purger();
     const response = await updateDeck(
       new Request(`${ORIGIN}/admin/api/decks/${EXISTING.id}`, {
@@ -527,12 +476,11 @@ describe('updateDeck', () => {
     );
     expect(response.status).toBe(405);
     expect(response.headers.get('Allow')).toBe('PUT');
-    expect(updates).toEqual([]);
+    expect(await loadDecks(env.DB)).toEqual(seeded);
     expect(purgeCache).not.toHaveBeenCalled();
   });
 
   it('answers 403 for a request from another origin or without an origin', async () => {
-    const { env, updates } = createEnv();
     const purgeCache = purger();
     for (const headers of [{ Origin: 'https://evil.example' }, {}] as Record<string, string>[]) {
       const response = await updateDeck(
@@ -548,12 +496,11 @@ describe('updateDeck', () => {
       );
       expect(response.status).toBe(403);
     }
-    expect(updates).toEqual([]);
+    expect(await loadDecks(env.DB)).toEqual(seeded);
     expect(purgeCache).not.toHaveBeenCalled();
   });
 
   it('refuses a non-JSON body or invalid JSON', async () => {
-    const { env } = createEnv();
     const purgeCache = purger();
     const nonJson = await updateDeck(
       put('title=x', { headers: { 'Content-Type': 'text/plain' } }),
@@ -570,7 +517,6 @@ describe('updateDeck', () => {
   });
 
   it('answers 404 for an unknown deck id without updating or purging', async () => {
-    const { env, updates } = createEnv();
     const purgeCache = purger();
     const response = await updateDeck(
       put(JSON.stringify(validPayload()), { id: '01M28FQ3C0TXES7SP9ZZZZZZZZ' }),
@@ -580,12 +526,11 @@ describe('updateDeck', () => {
       { purgeCache },
     );
     expect(response.status).toBe(404);
-    expect(updates).toEqual([]);
+    expect(await loadDecks(env.DB)).toEqual(seeded);
     expect(purgeCache).not.toHaveBeenCalled();
   });
 
   it('reports validation errors for title, date and links (https only, no empty strings) and updates nothing', async () => {
-    const { env, updates } = createEnv();
     const purgeCache = purger();
     const response = await updateDeck(
       put(
@@ -616,12 +561,11 @@ describe('updateDeck', () => {
       'links.0.url',
       'links.1.url',
     ]);
-    expect(updates).toEqual([]);
+    expect(await loadDecks(env.DB)).toEqual(seeded);
     expect(purgeCache).not.toHaveBeenCalled();
   });
 
   it('updates D1 with trimmed values and JSON links, keeps immutable fields, and purges the decks tag', async () => {
-    const { env, updates } = createEnv();
     const purgeCache = purger();
     const response = await updateDeck(
       put(JSON.stringify(validPayload())),
@@ -636,25 +580,20 @@ describe('updateDeck', () => {
       path: '/renamed-deck-mh6w7ey1',
       cachePurged: true,
     });
-    expect(updates).toEqual([
-      {
-        sql: 'UPDATE decks SET slug = ?, title = ?, published_at = ?, description = ?, links = ?, recording_url = ? WHERE id = ?',
-        values: [
-          'renamed-deck',
-          'Updated title',
-          '2026-10-01T00:00:00+09:00',
-          'Line one\nLine two',
-          JSON.stringify([{ title: 'Repository', url: 'https://github.com/lacolaco' }]),
-          'https://www.youtube.com/watch?v=abc&t=20',
-          EXISTING.id,
-        ],
-      },
-    ]);
+    expect(await storedDeck(EXISTING.id)).toEqual({
+      id: EXISTING.id,
+      slug: 'renamed-deck',
+      title: 'Updated title',
+      publishedAt: '2026-10-01T00:00:00+09:00',
+      source: EXISTING.source,
+      description: 'Line one\nLine two',
+      links: [{ title: 'Repository', url: 'https://github.com/lacolaco' }],
+      recording: 'https://www.youtube.com/watch?v=abc&t=20',
+    });
     expect(purgeCache.mock.calls).toEqual([[['decks']]]);
   });
 
   it('stores NULL when description, links and recording are empty', async () => {
-    const { env, updates } = createEnv();
     const purgeCache = purger();
     const response = await updateDeck(
       put(JSON.stringify(validPayload({ description: '  \n ', links: [], recording: ' ' }))),
@@ -664,19 +603,16 @@ describe('updateDeck', () => {
       { purgeCache },
     );
     expect(response.status).toBe(200);
-    expect(updates[0].values).toEqual([
-      'renamed-deck',
-      'Updated title',
-      '2026-10-01T00:00:00+09:00',
-      null,
-      null,
-      null,
-      EXISTING.id,
-    ]);
+    expect(await storedDeck(EXISTING.id)).toEqual({
+      id: EXISTING.id,
+      slug: 'renamed-deck',
+      title: 'Updated title',
+      publishedAt: '2026-10-01T00:00:00+09:00',
+      source: EXISTING.source,
+    });
   });
 
   it('refuses a recording that is not a YouTube URL and updates nothing', async () => {
-    const { env, updates } = createEnv();
     const response = await updateDeck(
       put(JSON.stringify(validPayload({ recording: 'https://vimeo.com/1' }))),
       env,
@@ -686,11 +622,10 @@ describe('updateDeck', () => {
     );
     expect(response.status).toBe(400);
     expect((await errorsOf(response)).map((error) => error.field)).toEqual(['recording']);
-    expect(updates).toEqual([]);
+    expect(await loadDecks(env.DB)).toEqual(seeded);
   });
 
   it('reports cachePurged false when the purge fails after saving', async () => {
-    const { env, updates } = createEnv();
     const errors = [{ code: 1015, message: 'rate limited' }];
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const response = await updateDeck(
@@ -701,14 +636,14 @@ describe('updateDeck', () => {
       { purgeCache: purger({ success: false, errors }) },
     );
     expect(response.status).toBe(200);
-    expect(updates).toHaveLength(1);
+    expect((await storedDeck(EXISTING.id))?.slug).toBe('renamed-deck');
     expect(await response.json()).toMatchObject({ cachePurged: false });
     expect(logged).toHaveBeenCalledWith(expect.any(String), errors);
     logged.mockRestore();
   });
 
   it('answers 500 and does not purge when D1 update fails', async () => {
-    const { env } = createEnv({ failUpdate: true });
+    await refuseWrites(env.DB, 'UPDATE');
     const purgeCache = purger();
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const response = await updateDeck(
