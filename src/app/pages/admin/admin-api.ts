@@ -9,14 +9,22 @@ import {
   type DeckEntryFields,
 } from '../../../data/deck-entry';
 
-export interface EntryFieldError {
-  field: DeckEntryField;
+/** An error the API reports under a field name; `form` is one no field owns. */
+export interface FieldError<F extends string> {
+  field: F;
   message: string;
 }
 
-export type RegisterResult =
-  | { ok: true; path: string; cachePurged: boolean }
-  | { ok: false; errors: readonly EntryFieldError[] };
+export interface Saved {
+  path: string;
+  cachePurged: boolean;
+}
+
+/** What a save answers: the saved deck's `S`, or the errors of the fields named `F`. */
+export type SaveResult<F extends string, S extends Saved = Saved> =
+  ({ ok: true } & S) | { ok: false; errors: readonly FieldError<F>[] };
+
+export type RegisterResult = SaveResult<DeckEntryField>;
 
 export interface RegisterRequest {
   fields: DeckEntryFields;
@@ -27,15 +35,12 @@ export interface RegisterRequest {
 /** Sends a deck to the registration API. It resolves with the API's field errors and rejects only when the API cannot be reached. */
 export type DeckRegistrar = (request: RegisterRequest) => Promise<RegisterResult>;
 
-export interface UpdateFieldError {
-  field: DeckEditField;
-  message: string;
+/** On success, `deck` is the deck as the Worker stored it. */
+interface Updated extends Saved {
+  deck: Deck;
 }
 
-/** On success, `deck` is the deck as the Worker stored it. */
-export type UpdateResult =
-  | { ok: true; deck: Deck; path: string; cachePurged: boolean }
-  | { ok: false; errors: readonly UpdateFieldError[] };
+export type UpdateResult = SaveResult<DeckEditField, Updated>;
 
 export interface UpdateRequest {
   id: string;
@@ -45,28 +50,11 @@ export interface UpdateRequest {
 /** Sends updated metadata for an existing deck to the update API. */
 export type DeckUpdater = (request: UpdateRequest) => Promise<UpdateResult>;
 
-interface MutationError<F extends string> {
-  field: F;
-  message: string;
-}
-
-interface Saved {
-  path: string;
-  cachePurged: boolean;
-}
-
-interface Updated extends Saved {
-  deck: Deck;
-}
-
-type MutationResult<F extends string, S> =
-  ({ ok: true } & S) | { ok: false; errors: readonly MutationError<F>[] };
-
 interface MutationBody<F extends string> {
   path?: string;
   cachePurged?: boolean;
   deck?: Deck;
-  errors?: MutationError<F>[];
+  errors?: FieldError<F>[];
 }
 
 /** The success a 2xx body reports, or `undefined` when it lacks what the caller reads. */
@@ -74,14 +62,14 @@ type SavedOf<S> = (body: MutationBody<string>) => S | undefined;
 
 const SESSION_ENDED = 'Your session has ended. Reload the page and sign in.';
 
-const formErrors = <F extends string>(message: string): MutationError<F>[] => [
+const formErrors = <F extends string>(message: string): FieldError<F>[] => [
   { field: 'form' as F, message },
 ];
 
-function failed<F extends string, S>(
+function failed<F extends string, S extends Saved>(
   status: number,
-  errors?: MutationError<F>[],
-): MutationResult<F, S> {
+  errors?: FieldError<F>[],
+): SaveResult<F, S> {
   const unexpected = formErrors<F>(`The server answered HTTP ${status}.`);
   return { ok: false, errors: errors ?? unexpected };
 }
@@ -99,27 +87,27 @@ function savedBody<S>(ok: boolean, body: MutationBody<string> | null, savedOf: S
   return ok && body ? savedOf(body) : undefined;
 }
 
-function resultOf<F extends string, S>(
+function resultOf<F extends string, S extends Saved>(
   status: number,
   body: MutationBody<F> | null,
   saved: S | undefined,
-): MutationResult<F, S> {
+): SaveResult<F, S> {
   return saved ? { ok: true, ...saved } : failed(status, body?.errors);
 }
 
-async function readMutationBody<F extends string, S>(
+async function readMutationBody<F extends string, S extends Saved>(
   response: Response,
   savedOf: SavedOf<S>,
-): Promise<MutationResult<F, S>> {
+): Promise<SaveResult<F, S>> {
   const { ok, status } = response;
   const body = (await response.json().catch(() => null)) as MutationBody<F> | null;
   return resultOf(status, body, savedBody(ok, body, savedOf));
 }
 
-async function parseMutationResponse<F extends string, S>(
+async function parseMutationResponse<F extends string, S extends Saved>(
   response: Response,
   savedOf: SavedOf<S>,
-): Promise<MutationResult<F, S>> {
+): Promise<SaveResult<F, S>> {
   const { status } = response;
   return status === 403
     ? { ok: false, errors: formErrors<F>(SESSION_ENDED) }
