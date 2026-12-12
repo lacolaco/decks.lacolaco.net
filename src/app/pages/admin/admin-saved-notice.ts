@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import type { SavedDeck } from './deck-form-submit';
+import type { SavedDeck } from './form/deck-form-submit';
 
 type SavedVerb = 'Added' | 'Saved';
 

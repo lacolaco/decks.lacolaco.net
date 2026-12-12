@@ -1,21 +1,25 @@
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormField, FormRoot, form } from '@angular/forms/signals';
-import { ADMIN_PATH, DECK_SOURCE_KINDS, type DeckSourceKind } from '../../../data/deck-entry';
-import { SiteFooter } from '../../shared/site-footer';
-import { SiteHeader } from '../../shared/site-header';
-import { DECK_REGISTRAR } from './admin-api';
+import {
+  ADMIN_PATH,
+  DECK_SOURCE_KINDS,
+  type DeckSourceKind,
+} from '../../../data/deck-entry/deck-entry';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
+import { SiteHeader } from '../../shared/site-header/site-header';
+import { DECK_REGISTRAR } from './api/admin-api';
 import {
   emptyDeckModel,
   entryFormFields,
   registerDeck,
   validateDeckForm,
   type DeckFormModel,
-} from './admin-entry-form';
+} from './form/admin-entry-form';
 import { AdminField } from './admin-field';
 import { AdminSavedNotice } from './admin-saved-notice';
-import { DeckFormSubmit } from './deck-form-submit';
-import { applyAdminNoindex, errorOf } from './form-helpers';
-import { PDF_THUMBNAILER } from './pdf-thumbnail';
+import { DeckFormSubmit } from './form/deck-form-submit';
+import { applyAdminNoindex, errorOf } from './form/form-helpers';
+import { PDF_THUMBNAILER } from './form/pdf-thumbnail';
 
 const SOURCE_LABELS: Record<DeckSourceKind, string> = {
   pdf: 'PDF file',

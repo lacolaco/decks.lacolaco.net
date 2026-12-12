@@ -1,6 +1,6 @@
 # Feed
 
-`/feed.xml` is an Atom 1.0 feed of every deck, newest first, generated per request by the Worker from the D1 rows (`worker/feed.ts`). Every page's `<head>` carries `<link rel="alternate" type="application/atom+xml" href="/feed.xml">` from `src/index.html`.
+`/feed.xml` is an Atom 1.0 feed of every deck, newest first, generated per request by the Worker from the D1 rows (`worker/xml/feed.ts`). Every page's `<head>` carries `<link rel="alternate" type="application/atom+xml" href="/feed.xml">` from `src/index.html`.
 
 ## Sub-features
 

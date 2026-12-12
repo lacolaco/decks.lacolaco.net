@@ -8,7 +8,7 @@ The repository is public as an example of an Angular application. Pull requests 
 
 ## Reading the code
 
-- Server rendering on a Cloudflare Worker: `worker/index.ts` passes each request to `AngularAppEngine` (`src/server.ts`) with the decks as the request context. `src/app/app.routes.server.ts` renders the list, the deck pages, the admin pages and the not-found page per request.
+- Server rendering on a Cloudflare Worker: `worker/index.ts` passes each request to `AngularAppEngine` (`src/server.ts`) with the decks as the request context. `src/app/routes/app.routes.server.ts` renders the list, the deck pages, the admin pages and the not-found page per request.
 - Handing data from the server render to the browser: `DECKS` (`src/app/decks.ts`) reads `REQUEST_CONTEXT` on the server and `TransferState` in the browser.
 - Signal Forms: the admin forms under `src/app/pages/admin/` use `@angular/forms/signals`.
 - View transitions between the list and a deck page: `withViewTransitions` in `src/app/shared/view-transition.ts`.
@@ -25,16 +25,16 @@ Cloudflare is operated with the `cf` CLI, which `pnpm install` provides. This re
 
 ## Data flow
 
-- D1 database `deck-lacolaco-net`, binding `DB`: table `decks`, one row per deck (`migrations/0001_create_decks.sql`). `source` is the JSON of `DeckSource` and `links` the JSON of `DeckLink[]` (`src/data/deck.ts`); `url_id` is the last 8 characters of `id`, lowercased.
+- D1 database `deck-lacolaco-net`, binding `DB`: table `decks`, one row per deck (`migrations/0001_create_decks.sql`). `source` is the JSON of `DeckSource` and `links` the JSON of `DeckLink[]` (`src/data/deck/deck.ts`); `url_id` is the last 8 characters of `id`, lowercased.
 - R2 bucket `deck-lacolaco-net-assets`, binding `FILES`: `pdf/<file>` holds a PDF deck's file and its `<stem>.png` thumbnail, `thumbnails/<url_id>.png` the thumbnail of a Google Slides deck.
-- `worker/deck-store.ts` is the only module that reads and writes the table and the files registration stores; it parses the rows into `Deck` and leaves out an invalid one.
+- `worker/storage/deck-store.ts` is the only module that reads and writes the table and the files registration stores; it parses the rows into `Deck` and leaves out an invalid one.
 - On every request the Worker reads the decks once, then answers:
   - `/api/events`: records a site event (unchanged).
   - `/pdf/*` and `/thumbnails/*`: the R2 object, with its `ETag`, conditional requests (304) and byte ranges (206). A missing object gets the not-found page.
-  - `/sitemap.xml` and `/feed.xml`: built from the rows (`worker/sitemap.ts`, `worker/feed.ts`).
-  - another spelling of a deck URL: a 308 redirect to the canonical path. `resolveDeckPath` (`src/data/deck-path.ts`) decides what a path means among the decks, a deck page, an admin deck page, a redirect or none, for both the Worker and the Angular router.
+  - `/sitemap.xml` and `/feed.xml`: built from the rows (`worker/xml/sitemap.ts`, `worker/xml/feed.ts`).
+  - another spelling of a deck URL: a 308 redirect to the canonical path. `resolveDeckPath` (`src/data/deck-path/deck-path.ts`) decides what a path means among the decks, a deck page, an admin deck page, a redirect or none, for both the Worker and the Angular router.
   - `/`, a deck page and the not-found page (status 404): rendered by the Angular server application (`src/server.ts`) with the decks as the request context. The server render copies them into `TransferState`, so the browser takes them from the page it hydrates and never fetches them (`DECKS` in `src/app/decks.ts`).
-- Cloudflare Workers Builds needs no data access: `pnpm run check`, `pnpm test` and `pnpm run build` touch neither the remote D1 nor R2. The Worker specs run on a local, in-memory D1 and R2 (Miniflare) with `migrations/` applied (`worker/test-storage.ts`).
+- Cloudflare Workers Builds needs no data access: `pnpm run check`, `pnpm test` and `pnpm run build` touch neither the remote D1 nor R2. The Worker specs run on a local, in-memory D1 and R2 (Miniflare) with `migrations/` applied (`worker/storage/test-storage.ts`).
 
 ## Development
 
@@ -49,7 +49,7 @@ node .claude/skills/verify-deck/control.mjs launch   # http://localhost:4173, wi
 ## Checks
 
 ```sh
-pnpm run check        # lint, type-check and format check
+pnpm run check        # lint, type-check, format check and at most 7 files per directory
 pnpm test             # unit tests of the application and the Worker
 ```
 
@@ -67,7 +67,7 @@ The build bundles the Angular application for the browser and the server, then t
 
 Open `https://decks.lacolaco.net/admin` and fill the form: title, slug, published date, and either a Google Slides URL or a PDF file. The site shows the new deck on the next request; the result of the form links to it.
 
-- Cloudflare Access protects `/admin` and every path under it (application `decks.lacolaco.net admin`). The Worker also verifies the `Cf-Access-Jwt-Assertion` token itself (RS256 signature, `aud`, `iss`, `exp`; `worker/access.ts`) and answers 403 without a valid one. The team domain and the audience tag are the `ACCESS_ISSUER` and `ACCESS_AUD` variables in `cloudflare.config.ts`.
+- Cloudflare Access protects `/admin` and every path under it (application `decks.lacolaco.net admin`). The Worker also verifies the `Cf-Access-Jwt-Assertion` token itself (RS256 signature, `aud`, `iss`, `exp`; `worker/access/access.ts`) and answers 403 without a valid one. The team domain and the audience tag are the `ACCESS_ISSUER` and `ACCESS_AUD` variables in `cloudflare.config.ts`.
 - A Google Slides deck: the Worker fetches the thumbnail from the embed page and stores it as `thumbnails/<url_id>.png`.
 - A PDF deck: the browser renders page 1 to a PNG and uploads it with the PDF (up to 20 MiB); the Worker stores them as `pdf/<slug>-<url_id>.pdf` and `pdf/<slug>-<url_id>.png`. The stored names never come from the uploaded file name.
 - The Worker validates every field again, refuses a request from another origin, and deletes the stored files if the D1 insert fails.

@@ -1,9 +1,9 @@
 import { DOCUMENT } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { type Deck } from '../../../data/deck';
-import { FIXTURE_DECKS } from '../../../data/deck.fixture';
-import type { DeckEntryField } from '../../../data/deck-entry';
+import { type Deck } from '../../../data/deck/deck';
+import { FIXTURE_DECKS } from '../../../data/deck/deck.fixture';
+import type { DeckEntryField } from '../../../data/deck-entry/deck-entry';
 import { DECKS } from '../../decks';
 import { Admin } from './admin';
 import {
@@ -11,8 +11,8 @@ import {
   type DeckRegistrar,
   type RegisterRequest,
   type RegisterResult,
-} from './admin-api';
-import { PDF_THUMBNAILER, type PdfThumbnailer } from './pdf-thumbnail';
+} from './api/admin-api';
+import { PDF_THUMBNAILER, type PdfThumbnailer } from './form/pdf-thumbnail';
 
 const THUMBNAIL = new Blob(['png'], { type: 'image/png' });
 

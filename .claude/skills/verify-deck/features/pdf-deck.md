@@ -28,5 +28,5 @@ A deck stored as a PDF in R2 (`pdf/<file>`) is shown one page at a time in a sli
 ## Gotchas
 
 - The server-rendered HTML has both buttons disabled until the PDF loads in the browser. A check made before that reads a false "disabled".
-- The HTTP journey derives the PDF's URL from the card thumbnail (`/pdf/<stem>.png` → `/pdf/<stem>.pdf`), the same rule `src/data/deck.ts` uses, and requires the page's `Download PDF` link to point at it.
+- The HTTP journey derives the PDF's URL from the card thumbnail (`/pdf/<stem>.png` → `/pdf/<stem>.pdf`), the same rule `src/data/deck/deck.ts` uses, and requires the page's `Download PDF` link to point at it.
 - Some PDFs keep the defects of their originals (dead external images, two Plunker iframes). They are not rendering failures.

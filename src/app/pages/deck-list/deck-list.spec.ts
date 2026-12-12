@@ -1,9 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { formatDeckDate, getDeckThumbnailPath, sortDecksNewestFirst } from '../../../data/deck';
-import { FIXTURE_DECKS } from '../../../data/deck.fixture';
+import {
+  formatDeckDate,
+  getDeckThumbnailPath,
+  sortDecksNewestFirst,
+} from '../../../data/deck/deck';
+import { FIXTURE_DECKS } from '../../../data/deck/deck.fixture';
 import { DECKS } from '../../decks';
-import { LIST_DESCRIPTION } from '../../social-tags';
+import { LIST_DESCRIPTION } from '../../social-tags/social-tags';
 import { DeckList } from './deck-list';
 
 describe('DeckList', () => {

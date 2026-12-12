@@ -5,10 +5,10 @@ const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 const css = require('@eslint/css').default;
 const stoicAngular = require('eslint-plugin-stoic-angular').default;
-const noHardcodedValues = require('./scripts/eslint/no-hardcoded-values.cjs');
-const noStyleElement = require('./scripts/eslint/no-style-element.cjs');
-const noAngularAlias = require('./scripts/eslint/no-angular-alias.cjs');
-const noInterpolatedDataUrl = require('./scripts/eslint/no-interpolated-data-url.cjs');
+const noHardcodedValues = require('./scripts/eslint/no-hardcoded-values/no-hardcoded-values.cjs');
+const noStyleElement = require('./scripts/eslint/no-style-element/no-style-element.cjs');
+const noAngularAlias = require('./scripts/eslint/no-angular-alias/no-angular-alias.cjs');
+const noInterpolatedDataUrl = require('./scripts/eslint/no-interpolated-data-url/no-interpolated-data-url.cjs');
 
 const STYLE_OUTSIDE_CSS =
   "Write styles in the component's CSS file, where design tokens are enforced.";
@@ -157,7 +157,7 @@ const TS_RESTRICTED_SYNTAX = [
 ];
 
 /** Lints the inline scripts of an HTML page as virtual `.js` files beside the page. */
-const inlineScripts = require('./scripts/eslint/inline-scripts.cjs');
+const inlineScripts = require('./scripts/eslint/inline-scripts/inline-scripts.cjs');
 
 module.exports = defineConfig([
   {
@@ -250,8 +250,13 @@ module.exports = defineConfig([
       ),
     },
   },
-  {
-    files: ['src/app/pdf-viewer/**/*.ts'],
+  // The PDF viewer stays extractable: an import climbs at most to `src/app/pdf-viewer/`, so a file in a subdirectory
+  // may go up once.
+  ...[
+    { files: ['src/app/pdf-viewer/*.ts'], outside: '^\\.\\./' },
+    { files: ['src/app/pdf-viewer/*/**/*.ts'], outside: '^(\\.\\./){2}' },
+  ].map(({ files, outside }) => ({
+    files,
     rules: {
       'no-restricted-imports': [
         'error',
@@ -266,7 +271,7 @@ module.exports = defineConfig([
           ],
           patterns: [
             {
-              regex: '^\\.\\./',
+              regex: outside,
               message:
                 'The PDF viewer stays extractable: it imports nothing from the app and takes what it needs through inputs, outputs and injection tokens.',
             },
@@ -274,7 +279,7 @@ module.exports = defineConfig([
         },
       ],
     },
-  },
+  })),
   {
     files: ['src/**/*.ts'],
     ignores: ['src/app/pdf-viewer/**'],

@@ -1,6 +1,6 @@
 import { booleanAttribute, Component, computed, input } from '@angular/core';
 import { FormField, type FieldTree } from '@angular/forms/signals';
-import { errorOf } from './form-helpers';
+import { errorOf } from './form/form-helpers';
 
 type FieldType = 'text' | 'url' | 'date' | 'textarea';
 

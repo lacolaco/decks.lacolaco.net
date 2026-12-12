@@ -7,7 +7,7 @@ import {
   makeStateKey,
 } from '@angular/core';
 import { isPlatformServer } from '@angular/common';
-import type { Deck, DeckRequestContext } from '../data/deck';
+import type { Deck, DeckRequestContext } from '../data/deck/deck';
 
 const DECKS_STATE_KEY = makeStateKey<readonly Deck[]>('decks');
 

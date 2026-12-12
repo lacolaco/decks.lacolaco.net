@@ -1,12 +1,12 @@
 # Cache headers
 
-Fingerprinted files are cached by the browser without revalidation; pages revalidate. Rules for static files live in `public/_headers`; each route of the Worker chooses the class of the response it builds, and `worker/cache-policy.ts` maps a class to its headers.
+Fingerprinted files are cached by the browser without revalidation; pages revalidate. Rules for static files live in `public/_headers`; each route of the Worker chooses the class of the response it builds, and `worker/headers/cache-policy.ts` maps a class to its headers.
 
 ## Sub-features
 
 - `cache-immutable` every JS and CSS file reachable from the list page (`main-<hash>.js`, `chunk-<hash>.js`, `styles-<hash>.css`) responds with `Cache-Control: public, max-age=31536000, immutable`.
 - `cache-daily` a thumbnail (`/thumbnails/<id>.png`) and a PDF (`/pdf/<stem>.pdf`) respond with `Cache-Control: public, max-age=86400`.
-- `cache-edge` a repeated request for the same thumbnail or PDF is answered from the Worker's edge cache (`caches.default`): its `Server-Timing` names `cache` and not `r2`. The first request of a file in a data centre reads R2 and stores it (`worker/files.ts`).
+- `cache-edge` a repeated request for the same thumbnail or PDF is answered from the Worker's edge cache (`caches.default`): its `Server-Timing` names `cache` and not `r2`. The first request of a file in a data centre reads R2 and stores it (`worker/public-route/files.ts`).
 - `cache-revalidate` HTML keeps `Cache-Control: public, max-age=0, must-revalidate`.
 - `cache-decks` every response built from the decks (the list, a deck page, the 404 page, the 308 to a deck's canonical path, `/sitemap.xml`, `/feed.xml`) answers GET with `Cache-Control: public, max-age=0, must-revalidate`, plus `Cloudflare-CDN-Cache-Control: max-age=86400` and `Cache-Tag: decks` for Workers Cache (`cache: { enabled: true }` in `cloudflare.config.ts`). The edge strips both of those headers, so they show only locally; remotely their absence is the check. A registration purges the tag (`features/admin.md`).
 - `cache-decks-bodiless` a HEAD of each of those responses, and a GET of the list or a deck page with its `ETag` in `If-None-Match` (304), carries the same `Cache-Control` and neither `Cloudflare-CDN-Cache-Control` nor `Cache-Tag`: an answer without a body must never become the stored entry of the URL. This holds locally and remotely.

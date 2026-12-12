@@ -1,8 +1,8 @@
 import { Component, DestroyRef, inject } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
-import { SiteFooter } from '../../shared/site-footer';
-import { SiteHeader } from '../../shared/site-header';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
+import { SiteHeader } from '../../shared/site-header/site-header';
 
 @Component({
   selector: 'deck-not-found',

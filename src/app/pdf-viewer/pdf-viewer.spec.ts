@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { PDF_LOADER } from './pdf-loader';
-import { PdfDocumentHandle } from './pdf-types';
+import { PDF_LOADER } from './loader/pdf-loader';
+import { PdfDocumentHandle } from './loader/pdf-types';
 import { PdfViewer } from './pdf-viewer';
 
 function createFakePdfDocument(pages: { width: number; height: number }[]): {

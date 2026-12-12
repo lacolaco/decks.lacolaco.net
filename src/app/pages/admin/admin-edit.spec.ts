@@ -7,12 +7,17 @@ import {
   getDeckThumbnailPath,
   getDeckUrlId,
   type Deck,
-} from '../../../data/deck';
-import { FIXTURE_DECKS } from '../../../data/deck.fixture';
+} from '../../../data/deck/deck';
+import { FIXTURE_DECKS } from '../../../data/deck/deck.fixture';
 import { DECKS } from '../../decks';
-import type { DeckEditField } from '../../../data/deck-entry';
-import { DECK_UPDATER, type DeckUpdater, type UpdateRequest, type UpdateResult } from './admin-api';
-import { AdminDecks } from './admin-decks';
+import type { DeckEditField } from '../../../data/deck-entry/deck-entry';
+import {
+  DECK_UPDATER,
+  type DeckUpdater,
+  type UpdateRequest,
+  type UpdateResult,
+} from './api/admin-api';
+import { AdminDecks } from './api/admin-decks';
 import { AdminEdit } from './admin-edit';
 
 const DECK_WITH_METADATA: Deck = {

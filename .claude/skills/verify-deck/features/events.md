@@ -24,4 +24,4 @@ The browser reports what a visitor did to `POST /api/events`; the Worker stores 
 - Requests that match a static asset never reach the Worker; `/api/events` has no asset, so it does.
 - Crawlers that do not run JavaScript report nothing.
 - A visit to an unknown URL reports a `page_view` with that path on purpose (it shows which missing URLs are requested); a forged request can add made-up paths too. Aggregations that want deck pages only filter by the known paths.
-- The shape of a report is `SiteEvent` in `src/data/site-event.ts`, shared by the browser and the Worker; a new event name is added there.
+- The shape of a report is `SiteEvent` in `src/data/site-event/site-event.ts`, shared by the browser and the Worker; a new event name is added there.

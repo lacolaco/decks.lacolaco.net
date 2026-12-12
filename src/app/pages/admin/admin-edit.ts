@@ -4,23 +4,23 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormRoot, form } from '@angular/forms/signals';
 import { ActivatedRoute, convertToParamMap, RouterLink } from '@angular/router';
 import { of } from 'rxjs';
-import { getDeckThumbnailPath } from '../../../data/deck';
-import { ADMIN_PATH } from '../../../data/deck-entry';
-import { SiteFooter } from '../../shared/site-footer';
-import { SiteHeader } from '../../shared/site-header';
-import { DECK_UPDATER, type UpdateResult } from './admin-api';
-import { AdminDecks } from './admin-decks';
+import { getDeckThumbnailPath } from '../../../data/deck/deck';
+import { ADMIN_PATH } from '../../../data/deck-entry/deck-entry';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
+import { SiteHeader } from '../../shared/site-header/site-header';
+import { DECK_UPDATER, type UpdateResult } from './api/admin-api';
+import { AdminDecks } from './api/admin-decks';
 import {
   editFieldsOf,
   editFormFields,
   editModelOf,
   validateEditForm,
   type EditFormModel,
-} from './admin-edit-form';
+} from './form/admin-edit-form';
 import { AdminField } from './admin-field';
 import { AdminSavedNotice } from './admin-saved-notice';
-import { DeckFormSubmit } from './deck-form-submit';
-import { applyAdminNoindex } from './form-helpers';
+import { DeckFormSubmit } from './form/deck-form-submit';
+import { applyAdminNoindex } from './form/form-helpers';
 
 const DECK_NOT_FOUND: UpdateResult = {
   ok: false,

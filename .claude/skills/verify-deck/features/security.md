@@ -1,6 +1,6 @@
 # Security headers
 
-Every response carries the same five security headers: `Content-Security-Policy`, `Strict-Transport-Security` (`max-age=31536000`, nothing else), `X-Content-Type-Options: nosniff`, `Referrer-Policy` and `Permissions-Policy`. Static files get them from the `/*` rule in `public/_headers`; the Worker's redirects, 404s and 405s set them itself. Both read from one list, `worker/security-headers.ts`, and `scripts/security-headers.spec.ts` checks that `_headers` agrees.
+Every response carries the same five security headers: `Content-Security-Policy`, `Strict-Transport-Security` (`max-age=31536000`, nothing else), `X-Content-Type-Options: nosniff`, `Referrer-Policy` and `Permissions-Policy`. Static files get them from the `/*` rule in `public/_headers`; the Worker's redirects, 404s and 405s set them itself. Both read from one list, `worker/headers/security-headers.ts`, and `scripts/security-headers.spec.ts` checks that `_headers` agrees.
 
 ## Sub-features
 
@@ -19,6 +19,6 @@ Every response carries the same five security headers: `Content-Security-Policy`
 
 ## Gotchas
 
-- An Angular upgrade can change the inline scripts of the server-rendered pages. The hash check then fails; copy the reported hashes into `INLINE_SCRIPT_HASHES` in `worker/security-headers.ts` and into `public/_headers`.
+- An Angular upgrade can change the inline scripts of the server-rendered pages. The hash check then fails; copy the reported hashes into `INLINE_SCRIPT_HASHES` in `worker/headers/security-headers.ts` and into `public/_headers`.
 - Cloudflare adds the Web Analytics beacon (`static.cloudflareinsights.com`) to HTML at the edge, for browsers only: a local build and `C http` never see it. After a deploy that changes the CSP, open the live site in a browser and collect `securitypolicyviolation` events; a CSP without those two origins blocked the beacon on 2026-12-06.
 - `style-src 'unsafe-inline'` stays because the server-rendered HTML has style attributes and inline `<style>` blocks.

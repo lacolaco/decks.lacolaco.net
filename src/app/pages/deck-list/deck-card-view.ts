@@ -1,4 +1,9 @@
-import { formatDeckDate, getDeckPath, getDeckThumbnailPath, type Deck } from '../../../data/deck';
+import {
+  formatDeckDate,
+  getDeckPath,
+  getDeckThumbnailPath,
+  type Deck,
+} from '../../../data/deck/deck';
 
 export interface DeckCardView {
   id: string;
