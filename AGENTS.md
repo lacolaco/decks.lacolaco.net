@@ -10,7 +10,7 @@
 - An icon button or button-like link uses the global `.control` class, plus `.icon-button` for an icon button, and adds only its own size and transition.
 - No accent hue: the slides bring the only colour.
 - Every movement stops under `prefers-reduced-motion: reduce`.
-- A change that must not alter the look is proven with `.claude/skills/verify-deck/browser-styles.mjs` (see the `verify-deck` skill).
+- A change that must not alter the look is proven with `.claude/skills/verify-decks/browser-styles.mjs` (see the `verify-decks` skill).
 
 ## PDF Viewer Boundary
 

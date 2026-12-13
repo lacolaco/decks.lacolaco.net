@@ -3,7 +3,7 @@ import type { DeckLink } from '../../../../data/deck/deck';
 
 /** The deck's related links, as a titled list. */
 @Component({
-  selector: 'deck-links',
+  selector: 'decks-deck-links',
   template: `
     <section aria-labelledby="deck-links-heading">
       <h2 id="deck-links-heading" class="deck-links-heading">Related links</h2>

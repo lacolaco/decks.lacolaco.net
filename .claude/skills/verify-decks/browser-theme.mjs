@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Drives the colour theme in a real Chrome (playwright-core, channel `chrome`) against a running instance.
 // Checks dark and light emulation, the first paint, the toggle, storage, and console and CSP violations.
-// Usage: node .claude/skills/verify-deck/browser-theme.mjs [--base <url>]
+// Usage: node .claude/skills/verify-decks/browser-theme.mjs [--base <url>]
 // Writes .verify/evidence/<stamp>-browser-theme.json; exit code 0 only when every check passed.
 import './help.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

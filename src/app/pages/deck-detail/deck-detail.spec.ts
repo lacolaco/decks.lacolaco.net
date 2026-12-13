@@ -57,7 +57,7 @@ describe('DeckDetail', () => {
     expect(iframe).toBeTruthy();
     expect(iframe?.getAttribute('title')).toBe(deck.title);
     expect(iframe?.getAttribute('src')).toContain('/embed');
-    expect(element.querySelector('deck-pdf-viewer')).toBeNull();
+    expect(element.querySelector('decks-pdf-viewer')).toBeNull();
   });
 
   it('renders iframe embed for a published google-slides deck', async () => {
@@ -96,7 +96,7 @@ describe('DeckDetail', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('h1')?.textContent.trim()).toBe(deck.title);
     expect(element.querySelector('iframe')).toBeNull();
-    expect(element.querySelector('deck-pdf-viewer')).toBeTruthy();
+    expect(element.querySelector('decks-pdf-viewer')).toBeTruthy();
   });
 
   it('records a pdf_download event when the PDF is downloaded', async () => {
@@ -191,7 +191,7 @@ describe('DeckDetail', () => {
       expect(link?.getAttribute('href')).toBe('https://www.youtube.com/watch?v=abc&t=20');
       expect(link?.getAttribute('target')).toBe('_blank');
       expect(link?.getAttribute('rel')).toBe('noopener');
-      const share = element.querySelector('.deck-header deck-share-button');
+      const share = element.querySelector('.deck-header decks-share-button');
       expect(
         share && link ? link.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING : 0,
       ).toBeTruthy();

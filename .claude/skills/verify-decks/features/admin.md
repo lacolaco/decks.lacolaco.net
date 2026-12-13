@@ -21,12 +21,12 @@ The owner adds a deck from `/admin` with no agent session and no redeploy. Cloud
 ## Driving it with control.mjs and a browser
 
 - **HTTP.** `C http --feature admin`. Against a local instance it gets tokens from the test issuer that `launch` starts (`.verify/instance.json` holds its URL), checks the 403 cases, registers a Google Slides deck and a PDF deck, checks `cachePurged: true` and list/page/sitemap/feed/redirect/thumbnail/PDF, removes both with `assets.mjs remove-deck`, and calls the purge API (403 from another origin, 405 for GET, 200). Against any other base it checks only that a visitor without a session gets 302 or 403 on `/admin`, the decks API and the purge API, and sees nothing of the page; it registers and purges nothing.
-- **Browser.** `node .claude/skills/verify-deck/browser-admin.mjs [--shots <dir>]` fills the real form for a PDF deck at 375px and 1280px, light and dark: empty-submit errors with `aria-invalid`/`aria-describedby` and focus on the first invalid field, the result link, the reset, no horizontal scroll, no console error or CSP violation. It removes the decks it adds.
+- **Browser.** `node .claude/skills/verify-decks/browser-admin.mjs [--shots <dir>]` fills the real form for a PDF deck at 375px and 1280px, light and dark: empty-submit errors with `aria-invalid`/`aria-describedby` and focus on the first invalid field, the result link, the reset, no horizontal scroll, no console error or CSP violation. It removes the decks it adds.
 
 ## Gotchas
 
 - The Google Slides case fetches the embed page's `og:image` from Google over the real network (not stubbed), so it needs network access. The journey reuses an existing deck's presentation id with a synthetic `resourcekey` so the source is not a duplicate.
-- The issuer override is `DECK_LOCAL_ACCESS_ISSUER`, read by `cloudflare.config.ts`; production never sets it, and the Worker has no bypass.
+- The issuer override is `DECKS_LOCAL_ACCESS_ISSUER`, read by `cloudflare.config.ts`; production never sets it, and the Worker has no bypass.
 - Never run the journey or the browser script against the live site: they write.
 - Locally there is no Workers Cache, so `cachePurged` is always `true` and a stale page cannot be reproduced; the purge itself shows only on a deployed Worker.
 - The PDF limit is 20 MiB, the thumbnail 2 MiB; the stored file names derive from the slug and the url id, never from the uploaded name.

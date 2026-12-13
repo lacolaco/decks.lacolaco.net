@@ -45,5 +45,5 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 
-# Verification runs (see .claude/skills/verify-deck)
+# Verification runs (see .claude/skills/verify-decks)
 /.verify/

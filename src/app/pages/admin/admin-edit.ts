@@ -28,7 +28,7 @@ const DECK_NOT_FOUND: UpdateResult = {
 };
 
 @Component({
-  selector: 'deck-admin-edit',
+  selector: 'decks-admin-edit',
   imports: [
     AdminField,
     AdminSavedNotice,
@@ -40,7 +40,7 @@ const DECK_NOT_FOUND: UpdateResult = {
   ],
   template: `
     <div class="page-shell">
-      <deck-site-header />
+      <decks-site-header />
       <main class="main">
         <div class="container narrow">
           <a class="back-link" [routerLink]="adminPath">← Decks</a>
@@ -56,18 +56,18 @@ const DECK_NOT_FOUND: UpdateResult = {
             />
             <div class="notice" role="status">
               @if (submission.saved(); as result) {
-                <deck-admin-saved-notice verb="Saved" [result]="result" />
+                <decks-admin-saved-notice verb="Saved" [result]="result" />
               }
             </div>
             <form class="form" [formRoot]="form">
-              <deck-admin-field
+              <decks-admin-field
                 class="field"
                 fieldId="title"
                 label="Title"
                 autocomplete="off"
                 [field]="form.title"
               />
-              <deck-admin-field
+              <decks-admin-field
                 class="field"
                 fieldId="slug"
                 label="Slug"
@@ -76,14 +76,14 @@ const DECK_NOT_FOUND: UpdateResult = {
                 verbatim
                 [field]="form.slug"
               />
-              <deck-admin-field
+              <decks-admin-field
                 class="field"
                 fieldId="published-date"
                 label="Published date"
                 type="date"
                 [field]="form.publishedDate"
               />
-              <deck-admin-field
+              <decks-admin-field
                 class="field"
                 fieldId="description"
                 label="Description"
@@ -91,7 +91,7 @@ const DECK_NOT_FOUND: UpdateResult = {
                 hint="Markdown: paragraphs, line breaks, emphasis, links, lists and inline code. Raw HTML and images are not shown."
                 [field]="form.description"
               />
-              <deck-admin-field
+              <decks-admin-field
                 class="field"
                 fieldId="recording"
                 label="Recording"
@@ -106,14 +106,14 @@ const DECK_NOT_FOUND: UpdateResult = {
                   <div class="link-rows">
                     @for (link of form.links; track $index; let i = $index) {
                       <div class="link-row">
-                        <deck-admin-field
+                        <decks-admin-field
                           class="field"
                           label="Link title"
                           autocomplete="off"
                           [fieldId]="'link-title-' + i"
                           [field]="link.title"
                         />
-                        <deck-admin-field
+                        <decks-admin-field
                           class="field"
                           label="Link URL"
                           type="url"
@@ -150,7 +150,7 @@ const DECK_NOT_FOUND: UpdateResult = {
           }
         </div>
       </main>
-      <deck-site-footer />
+      <decks-site-footer />
     </div>
   `,
   styleUrl: './admin-form.css',

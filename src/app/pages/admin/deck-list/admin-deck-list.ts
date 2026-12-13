@@ -29,11 +29,11 @@ function rowOf(deck: Deck) {
 
 /** The admin home: every registered deck, with the way to add one and to edit each. */
 @Component({
-  selector: 'deck-admin-deck-list',
+  selector: 'decks-admin-deck-list',
   imports: [NgOptimizedImage, RouterLink, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
-      <deck-site-header />
+      <decks-site-header />
       <main class="main">
         <div class="container">
           <div class="toolbar">
@@ -72,7 +72,7 @@ function rowOf(deck: Deck) {
           }
         </div>
       </main>
-      <deck-site-footer />
+      <decks-site-footer />
     </div>
   `,
   styleUrl: './admin-deck-list.css',

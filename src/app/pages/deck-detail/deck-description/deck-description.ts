@@ -3,7 +3,7 @@ import { renderDescription } from '../../../../data/deck/deck-description';
 
 /** A deck description written in Markdown. The rendered elements come from innerHTML, so the styles are not encapsulated. */
 @Component({
-  selector: 'deck-description',
+  selector: 'decks-deck-description',
   template: `<div [innerHTML]="html()"></div>`,
   styleUrl: './deck-description.css',
   encapsulation: ViewEncapsulation.None,

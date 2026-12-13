@@ -68,7 +68,7 @@ function ignoreAbort(error: unknown): void {
 }
 
 @Component({
-  selector: 'deck-share-button',
+  selector: 'decks-share-button',
   host: {
     '(document:click)': 'closeIfOutside($event)',
     '(document:focusin)': 'closeIfOutside($event)',

@@ -2,7 +2,7 @@
 // Runs axe-core in a real Chrome (playwright-core, channel `chrome`) on the list, a Google Slides deck, a PDF deck
 // and the not-found page, at 1280px light and 375px dark. On the deck pages it also runs with the theme menu open
 // and with the share menu open, with and without navigator.share (5 and 4 items).
-// Usage: node .claude/skills/verify-deck/browser-axe.mjs [--base <url>]
+// Usage: node .claude/skills/verify-decks/browser-axe.mjs [--base <url>]
 // Writes .verify/evidence/<stamp>-browser-axe.json; exit code 0 only when no run has a violation.
 // Site events are blocked, so a run stores no page_view and may target the live site.
 // The Google Slides iframe's own content is not audited.

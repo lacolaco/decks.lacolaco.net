@@ -14,13 +14,13 @@ import { type DeckCardView, toCardView } from './deck-card-view';
 import { DeckSearchBox } from './deck-search-box';
 
 @Component({
-  selector: 'deck-list',
+  selector: 'decks-deck-list',
   imports: [DeckSearchBox, NgOptimizedImage, RouterLink, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
-      <deck-site-header [isHome]="true" [pageActionExpanded]="searchOpen()">
-        <deck-search-box [(query)]="query" [(open)]="searchOpen" />
-      </deck-site-header>
+      <decks-site-header [isHome]="true" [pageActionExpanded]="searchOpen()">
+        <decks-deck-search-box [(query)]="query" [(open)]="searchOpen" />
+      </decks-site-header>
       <main class="main">
         <div class="container">
           <p class="site-description">{{ description }}</p>
@@ -72,7 +72,7 @@ import { DeckSearchBox } from './deck-search-box';
           </ul>
         </div>
       </main>
-      <deck-site-footer />
+      <decks-site-footer />
     </div>
   `,
   styleUrl: './deck-list.css',

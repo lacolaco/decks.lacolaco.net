@@ -7,7 +7,7 @@ import type { CachePurger } from '../headers/cache-policy';
 import { deckStore, type DeckStore } from '../storage/deck-store';
 import { refuseWrites, storedObjects, useTestStorage } from '../storage/test-storage';
 
-const ORIGIN = 'https://deck.example';
+const ORIGIN = 'https://decks.example';
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const PDF = new TextEncoder().encode('%PDF-1.7\nbody');
 // A deck of the seeded rows (migrations/0002_seed_decks.sql).

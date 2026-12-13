@@ -3,7 +3,7 @@ import type { ThemeSetting } from './theme-setting';
 
 /** The icon of a theme setting in the theme menu. */
 @Component({
-  selector: 'deck-theme-icon',
+  selector: 'decks-theme-icon',
   template: `
     <svg
       aria-hidden="true"

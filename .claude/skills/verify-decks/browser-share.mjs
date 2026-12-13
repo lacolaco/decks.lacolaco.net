@@ -4,7 +4,7 @@
 // Checks the server render without it; the menu with a stubbed navigator.share, 5 items whose first passes
 // { title, text, url }, and without it, 4 items: links, every way to close it, keys, menu edge and overflow, glyph
 // alignment to the viewer edge and unchanged layout in both.
-// Usage: node .claude/skills/verify-deck/browser-share.mjs [--base <url>] [--shots <dir>]
+// Usage: node .claude/skills/verify-decks/browser-share.mjs [--base <url>] [--shots <dir>]
 // Writes .verify/evidence/<stamp>-browser-share.json; exit code 0 only when every check passed.
 // --shots saves the open menu (4 and 5 items) of the Google Slides deck at each width in light and dark.
 import './help.mjs';
@@ -122,7 +122,7 @@ const layout = (page) =>
       date,
       titleToDate: date.y - (title.y + title.height),
       viewer: rect('.viewer-frame'),
-      footer: rect('deck-site-footer'),
+      footer: rect('decks-site-footer'),
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
     };
@@ -144,7 +144,7 @@ const targetEdge = (page, width) =>
 // The right edge of the drawn stroke, not of the SVG box: the icon keeps a blank margin inside its box.
 const glyphRight = (page) =>
   page.evaluate(() => {
-    const svg = document.querySelector('deck-share-button .share-icon');
+    const svg = document.querySelector('decks-share-button .share-icon');
     const box = svg.getBoundingClientRect();
     const scale = box.width / svg.viewBox.baseVal.width;
     const half = parseFloat(window.getComputedStyle(svg).strokeWidth) / 2;
@@ -191,7 +191,7 @@ try {
       await ssr.page.locator('h1.deck-title').waitFor();
       check(
         `${where}: the server-rendered page has no share button`,
-        (await ssr.page.locator('deck-share-button button').count()) === 0,
+        (await ssr.page.locator('decks-share-button button').count()) === 0,
         {},
       );
       const reference = await layout(ssr.page);
@@ -327,7 +327,7 @@ try {
         const menuBox = await menu.evaluate((element) => {
           const box = element.getBoundingClientRect();
           const button = document
-            .querySelector('deck-share-button .share-button')
+            .querySelector('decks-share-button .share-button')
             .getBoundingClientRect();
           return { left: box.left, right: box.right, top: box.top, buttonBottom: button.bottom };
         });
@@ -442,7 +442,7 @@ try {
         check(`${at}: a click outside closes the menu`, !(await isOpen()), {});
 
         await reopen();
-        await page.locator('deck-site-header a').first().focus();
+        await page.locator('decks-site-header a').first().focus();
         await page.waitForTimeout(100);
         check(`${at}: the focus moving outside closes the menu`, !(await isOpen()), {});
 

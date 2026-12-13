@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Drives the search of the list page in Chrome the way a visitor does and checks what shows:
 // the header button, the field it opens in the header row, the filtering and the ways to close it.
-// Usage: node .claude/skills/verify-deck/browser-search.mjs [--base <url>] [--width <px>] [--shots <dir>]
+// Usage: node .claude/skills/verify-decks/browser-search.mjs [--base <url>] [--width <px>] [--shots <dir>]
 // It types queries, asserts the visible cards, the announced count and the empty-result message, clears the box, and
 // fails on any console error, warning or CSP violation. Writes .verify/evidence/<stamp>-search-<width>.json; --shots also
 // saves full-page screenshots. Exit code 0 only when every check passed.

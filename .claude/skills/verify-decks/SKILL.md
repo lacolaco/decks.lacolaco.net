@@ -1,5 +1,5 @@
 ---
-name: verify-deck
+name: verify-decks
 description: Drive decks.lacolaco.net (the slide-collection web site, Angular SSR on Cloudflare Workers with D1 and R2) the way a visitor does and capture proof. Use after changing pages, deck data, the Worker redirect, or build scripts, and after a deploy to check the live site.
 ---
 
@@ -7,10 +7,10 @@ description: Drive decks.lacolaco.net (the slide-collection web site, Angular SS
 
 The surface is a public web site: a list of decks, one page per deck (Google Slides embed or PDF viewer), and a Worker that redirects other spellings of a deck URL. There is no login and no stored state.
 
-All commands run from the repository root. Every script below prints what it does and checks with `--help`; read that before running one. `C` stands for `node .claude/skills/verify-deck/control.mjs`. Define it as a shell function first (a variable does not work in zsh):
+All commands run from the repository root. Every script below prints what it does and checks with `--help`; read that before running one. `C` stands for `node .claude/skills/verify-decks/control.mjs`. Define it as a shell function first (a variable does not work in zsh):
 
 ```sh
-C() { node .claude/skills/verify-deck/control.mjs "$@"; }
+C() { node .claude/skills/verify-decks/control.mjs "$@"; }
 ```
 
 ## Launch
@@ -22,7 +22,7 @@ C launch
 C doctor              # run it first whenever a drive step looks wrong
 ```
 
-- The first `launch` downloads the remote bucket read-only and needs a `cf` login once. Refresh the cache with `node .claude/skills/verify-deck/assets.mjs fetch`.
+- The first `launch` downloads the remote bucket read-only and needs a `cf` login once. Refresh the cache with `node .claude/skills/verify-decks/assets.mjs fetch`.
 - `launch` serves a copy of `dist/` taken when it ran: after a rebuild, run `C stop` and `C launch` again.
 - Whenever a person is to look at the local `/admin`, give them `adminUrl` (`C doctor` prints it again); never report that it needs a sign-in.
 - Use a second worktree for a second instance.
@@ -34,14 +34,14 @@ The browser scripts drive the installed Google Chrome with `playwright-core`.
 
 ```sh
 C http [--feature <id>] [--base <url>]                                   # HTTP journeys
-node .claude/skills/verify-deck/browser-search.mjs [--base <url>]       # search box
-node .claude/skills/verify-deck/browser-theme.mjs [--base <url>]        # colour theme
-node .claude/skills/verify-deck/browser-axe.mjs [--base <url>]          # axe-core; stores no site events
-node .claude/skills/verify-deck/browser-share.mjs                       # share menu; local instances only
-node .claude/skills/verify-deck/browser-motion.mjs                      # motion; local only, visits store page_view
-node .claude/skills/verify-deck/browser-admin.mjs --shots <dir>         # admin form; local only, adds and removes decks
-node .claude/skills/verify-deck/browser-styles.mjs --out <file>         # before a styling refactor
-node .claude/skills/verify-deck/browser-styles.mjs --compare <file>     # after it
+node .claude/skills/verify-decks/browser-search.mjs [--base <url>]       # search box
+node .claude/skills/verify-decks/browser-theme.mjs [--base <url>]        # colour theme
+node .claude/skills/verify-decks/browser-axe.mjs [--base <url>]          # axe-core; stores no site events
+node .claude/skills/verify-decks/browser-share.mjs                       # share menu; local instances only
+node .claude/skills/verify-decks/browser-motion.mjs                      # motion; local only, visits store page_view
+node .claude/skills/verify-decks/browser-admin.mjs --shots <dir>         # admin form; local only, adds and removes decks
+node .claude/skills/verify-decks/browser-styles.mjs --out <file>         # before a styling refactor
+node .claude/skills/verify-decks/browser-styles.mjs --compare <file>     # after it
 ```
 
 Other browser journeys (embed, PDF viewer, layout) use the Chrome DevTools MCP tools against the URL from `launch`. Handles:

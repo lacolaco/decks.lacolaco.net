@@ -3,7 +3,7 @@
 
 // SHA-256 of every inline script the prerendered pages carry: the Angular event-dispatch contract,
 // the `jsaction` bootstrap (five variants, one per set of template events; `/admin` adds `change`, `blur` and `submit`, and `/admin/decks/:urlId` uses `submit` and `blur`), the stylesheet media swap and the theme script of `src/index.html`. Angular upgrades can change them;
-// the `security` journey of the verify-deck skill fails when a page has an unlisted inline script.
+// the `security` journey of the verify-decks skill fails when a page has an unlisted inline script.
 const INLINE_SCRIPT_HASHES = [
   'q9BUCwDbGFln96DRpvy0yIpJGa488/VRUbSWkIQInZg=',
   'LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM=',
