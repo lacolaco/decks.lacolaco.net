@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { AUTHOR } from '../../../data/deck/deck';
 
 @Component({
-  selector: 'deck-site-footer',
+  selector: 'decks-site-footer',
   template: `
     <footer class="site-footer">
       <div class="container">

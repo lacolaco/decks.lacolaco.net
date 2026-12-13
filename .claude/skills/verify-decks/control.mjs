@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Launches, checks, drives and stops a decks.lacolaco.net instance for verification.
 // `launch` serves the build with a local D1 and R2 (see assets.mjs).
-// Usage: node .claude/skills/verify-deck/control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <id>]
+// Usage: node .claude/skills/verify-decks/control.mjs <launch|doctor|http|stop> [--base <url>] [--feature <id>]
 //   launch  fills .cache/r2/ with `assets.mjs fetch` when its manifest is missing, seeds the local D1 and R2, starts
 //           `vite preview`, the test Access issuer and the admin proxy detached, and waits up to 60s until the list
 //           answers 200 with deck cards. Prints {"ready":true,"pid":…,"url":…,"adminUrl":…}. The port is Vite's
@@ -248,7 +248,7 @@ async function launch() {
     execFileSync('pnpm', ['exec', 'cf', 'build'], {
       cwd: root,
       stdio: 'ignore',
-      env: { ...process.env, DECK_LOCAL_ACCESS_ISSUER: issuer.url },
+      env: { ...process.env, DECKS_LOCAL_ACCESS_ISSUER: issuer.url },
     });
   } catch (error) {
     killGroup(issuer.pid, 'SIGTERM');
@@ -261,7 +261,7 @@ async function launch() {
     cwd: root,
     detached: true,
     stdio: ['ignore', log, log],
-    env: { ...process.env, DECK_LOCAL_ACCESS_ISSUER: issuer.url },
+    env: { ...process.env, DECKS_LOCAL_ACCESS_ISSUER: issuer.url },
   });
   child.unref();
   const deadline = Date.now() + 60_000;

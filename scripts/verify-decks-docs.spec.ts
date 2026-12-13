@@ -2,8 +2,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// The verify-deck skill: its scripts, the journeys of control.mjs and the feature files must stay in step.
-const skillDir = resolve(import.meta.dirname, '../.claude/skills/verify-deck');
+// The verify-decks skill: its scripts, the journeys of control.mjs and the feature files must stay in step.
+const skillDir = resolve(import.meta.dirname, '../.claude/skills/verify-decks');
 const featuresDir = resolve(skillDir, 'features');
 const read = (path: string) => readFileSync(path, 'utf8');
 const readme = read(resolve(featuresDir, 'README.md'));
@@ -22,7 +22,7 @@ function journeyIds(): string[] {
   return [...block.matchAll(/^ {2}async (\w+)\(/gm)].map((match) => match[1]);
 }
 
-describe('verify-deck skill', () => {
+describe('verify-decks skill', () => {
   it('lists every HTTP journey in the feature map, and no other', () => {
     const mapped = [...readme.matchAll(/`C http --feature (\w+)`/g)].map((match) => match[1]);
     expect(new Set(mapped)).toEqual(new Set(journeyIds()));

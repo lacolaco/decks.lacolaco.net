@@ -14,7 +14,7 @@ import { PDF_LOADER } from './loader/pdf-loader';
 import { PdfSlideView } from './slide-view/pdf-slide-view';
 
 @Component({
-  selector: 'deck-pdf-viewer',
+  selector: 'decks-pdf-viewer',
   host: {
     '(window:keydown)': 'onWindowKeydown($event)',
   },

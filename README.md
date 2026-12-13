@@ -19,7 +19,7 @@ The repository is public as an example of an Angular application. Pull requests 
 
 - Node.js in the version of `.node-version`
 - pnpm in the version of `packageManager` in `package.json`
-- Google Chrome (the `chrome` channel of Playwright), only for the browser journeys of the `verify-deck` skill
+- Google Chrome (the `chrome` channel of Playwright), only for the browser journeys of the `verify-decks` skill
 
 Cloudflare is operated with the `cf` CLI, which `pnpm install` provides. This repository does not use wrangler.
 
@@ -41,10 +41,10 @@ Cloudflare is operated with the `cf` CLI, which `pnpm install` provides. This re
 ```sh
 pnpm install --frozen-lockfile
 pnpm run build
-node .claude/skills/verify-deck/control.mjs launch   # http://localhost:4173, with a local D1 and R2
+node .claude/skills/verify-decks/control.mjs launch   # http://localhost:4173, with a local D1 and R2
 ```
 
-`launch` serves the build with `vite preview` and `public/_headers` applied, on a local D1 filled from `migrations/` and a local R2 filled from `.cache/r2/`, a git-ignored copy of the remote bucket (`.claude/skills/verify-deck/SKILL.md` describes both). `pnpm start` (the Angular dev server) has no Worker and therefore no decks. `pnpm run preview` (`cf dev`) runs the Worker but does not apply `public/_headers`.
+`launch` serves the build with `vite preview` and `public/_headers` applied, on a local D1 filled from `migrations/` and a local R2 filled from `.cache/r2/`, a git-ignored copy of the remote bucket (`.claude/skills/verify-decks/SKILL.md` describes both). `pnpm start` (the Angular dev server) has no Worker and therefore no decks. `pnpm run preview` (`cf dev`) runs the Worker but does not apply `public/_headers`.
 
 ## Checks
 
@@ -71,7 +71,7 @@ Open `https://decks.lacolaco.net/admin` and fill the form: title, slug, publishe
 - A Google Slides deck: the Worker fetches the thumbnail from the embed page and stores it as `thumbnails/<url_id>.png`.
 - A PDF deck: the browser renders page 1 to a PNG and uploads it with the PDF (up to 20 MiB); the Worker stores them as `pdf/<slug>-<url_id>.pdf` and `pdf/<slug>-<url_id>.png`. The stored names never come from the uploaded file name.
 - The Worker validates every field again, refuses a request from another origin, and deletes the stored files if the D1 insert fails.
-- Local runs: `launch` of the `verify-deck` skill starts a test Access issuer and passes its URL as `DECK_LOCAL_ACCESS_ISSUER`, which only `cloudflare.config.ts` reads. Production never sets it.
+- Local runs: `launch` of the `verify-decks` skill starts a test Access issuer and passes its URL as `DECKS_LOCAL_ACCESS_ISSUER`, which only `cloudflare.config.ts` reads. Production never sets it.
 
 ## Deploy
 
@@ -81,13 +81,13 @@ Every other pushed branch gets a preview at `https://<branch>-decks-lacolaco-net
 
 ## Verification
 
-`.claude/skills/verify-deck/SKILL.md` describes how to drive a local build or the live site and capture evidence:
+`.claude/skills/verify-decks/SKILL.md` describes how to drive a local build or the live site and capture evidence:
 
 ```sh
-node .claude/skills/verify-deck/control.mjs launch
-node .claude/skills/verify-deck/control.mjs http
-node .claude/skills/verify-deck/control.mjs stop
-node .claude/skills/verify-deck/control.mjs http --base https://decks.lacolaco.net
+node .claude/skills/verify-decks/control.mjs launch
+node .claude/skills/verify-decks/control.mjs http
+node .claude/skills/verify-decks/control.mjs stop
+node .claude/skills/verify-decks/control.mjs http --base https://decks.lacolaco.net
 ```
 
 ## License

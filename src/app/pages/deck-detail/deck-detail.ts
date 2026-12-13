@@ -22,11 +22,11 @@ function embedSourceUrl(deck: Deck | undefined): string | null {
 }
 
 @Component({
-  selector: 'deck-detail',
+  selector: 'decks-deck-detail',
   imports: [SiteFooter, SiteHeader, PdfViewer, ShareButton, DeckDescription, DeckLinks],
   template: `
     <div class="page-shell">
-      <deck-site-header />
+      <decks-site-header />
       <main class="main">
         <div class="container deck-container">
           @if (deck(); as current) {
@@ -42,7 +42,7 @@ function embedSourceUrl(deck: Deck | undefined): string | null {
                     ></iframe>
                   </div>
                 } @else if (pdfUrl(); as url) {
-                  <deck-pdf-viewer
+                  <decks-pdf-viewer
                     [pdfUrl]="url"
                     [title]="current.title"
                     (pdfDownload)="siteEvents.track('pdf_download')"
@@ -69,22 +69,22 @@ function embedSourceUrl(deck: Deck | undefined): string | null {
                     </svg>
                   </a>
                 }
-                <deck-share-button class="share-edge" [title]="current.title" />
+                <decks-share-button class="share-edge" [title]="current.title" />
                 <time class="deck-date" [attr.datetime]="publishedDate()">
                   {{ publishedDate() }}
                 </time>
               </header>
               @if (current.description; as description) {
-                <deck-description class="deck-description" [source]="description" />
+                <decks-deck-description class="deck-description" [source]="description" />
               }
               @if (current.links; as links) {
-                <deck-links class="deck-links" [links]="links" />
+                <decks-deck-links class="deck-links" [links]="links" />
               }
             </article>
           }
         </div>
       </main>
-      <deck-site-footer />
+      <decks-site-footer />
     </div>
   `,
   styleUrl: './deck-detail.css',

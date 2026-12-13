@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fills the local D1 and R2 that `vite preview` serves, from the migrations and from a cache of the remote bucket.
-// Usage: node .claude/skills/verify-deck/assets.mjs <fetch|seed>
+// Usage: node .claude/skills/verify-decks/assets.mjs <fetch|seed>
 //   fetch  downloads every object of the remote bucket into .cache/r2/ (read-only; needs `cf` to be logged in)
 //   seed   applies migrations/ to the local D1 and puts the cached objects into the local R2
 //   remove-deck <url id>  deletes one deck's row from the local D1 and its files from the local R2 (a deck the admin journey added)
@@ -37,7 +37,7 @@ const TIMEOUT_MS = 300_000;
  * the local simulator can outlive the command, which would hold a pipe open and never exit.
  */
 async function cf(args, { stdoutPath } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'deck-cf-'));
+  const dir = mkdtempSync(join(tmpdir(), 'decks-cf-'));
   const out = stdoutPath ?? join(dir, 'out');
   const err = join(dir, 'err');
   const child = spawn(join(root, 'node_modules/.bin/cf'), args, {
@@ -135,7 +135,7 @@ async function fetchRemote() {
 async function seedLocal() {
   if (!existsSync(manifestPath)) {
     throw new Error(
-      'No cache of the bucket: run `node .claude/skills/verify-deck/assets.mjs fetch` first.',
+      'No cache of the bucket: run `node .claude/skills/verify-decks/assets.mjs fetch` first.',
     );
   }
   await cf(['d1', 'migrations', 'apply', databaseId, ...local]);

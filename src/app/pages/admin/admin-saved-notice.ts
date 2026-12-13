@@ -5,7 +5,7 @@ type SavedVerb = 'Added' | 'Saved';
 
 /** The status line after a deck is saved, with a warning when the public pages' cache was not purged. */
 @Component({
-  selector: 'deck-admin-saved-notice',
+  selector: 'decks-admin-saved-notice',
   template: `
     {{ verb() }} <a [href]="result().url">{{ result().url }}</a>
     @if (!result().cachePurged) {

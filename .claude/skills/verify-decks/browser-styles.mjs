@@ -2,8 +2,8 @@
 // Snapshots the computed style of every element in a real Chrome (playwright-core, channel `chrome`),
 // so a styling refactor can prove that nothing a visitor sees changed.
 // Usage:
-//   node .claude/skills/verify-deck/browser-styles.mjs --out <file> [--base <url>]
-//   node .claude/skills/verify-deck/browser-styles.mjs --compare <baseline file> [--base <url>]
+//   node .claude/skills/verify-decks/browser-styles.mjs --out <file> [--base <url>]
+//   node .claude/skills/verify-decks/browser-styles.mjs --compare <baseline file> [--base <url>]
 // `--compare` exits 0 only when every element in every state has the same computed style as the baseline.
 // Elements are keyed by their position in the DOM, so class renames do not count as a difference.
 // Custom properties are skipped, so adding or renaming a token does not count; the values they produce do.
@@ -72,7 +72,7 @@ for (const scheme of SCHEMES) {
       const prefix = `${target.name}/${scheme}/${viewport.name}`;
       await page.goto(base + target.path, { waitUntil: 'networkidle' });
       await page.mouse.move(0, 0);
-      if (target.name !== 'not-found' && (await page.locator('deck-not-found').count()) > 0) {
+      if (target.name !== 'not-found' && (await page.locator('decks-not-found').count()) > 0) {
         throw new Error(`${target.path} rendered the not-found page; update PAGES.`);
       }
       if (target.name === 'pdf-deck') {

@@ -16,7 +16,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
 ];
 
 @Component({
-  selector: 'deck-site-header',
+  selector: 'decks-site-header',
   host: {
     '(document:click)': 'closeIfOutside($event)',
     '(document:focusin)': 'closeIfOutside($event)',
@@ -116,7 +116,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
                       [attr.aria-checked]="theme.setting() === option.value"
                       (click)="selectTheme(option.value)"
                     >
-                      <deck-theme-icon [setting]="option.value" />
+                      <decks-theme-icon [setting]="option.value" />
                       {{ option.label }}
                       <svg
                         aria-hidden="true"

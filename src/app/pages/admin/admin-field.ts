@@ -6,7 +6,7 @@ type FieldType = 'text' | 'url' | 'date' | 'textarea';
 
 /** A labelled text control bound to one form field, with its hint and its error message. */
 @Component({
-  selector: 'deck-admin-field',
+  selector: 'decks-admin-field',
   imports: [FormField],
   template: `
     <label class="label" [for]="fieldId()">{{ label() }}</label>

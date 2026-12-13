@@ -3,7 +3,7 @@ import { focusAfterRender } from '../../shared/popup-menu';
 
 /** The list page's search control: a button in the site header that turns into the search field in place. */
 @Component({
-  selector: 'deck-search-box',
+  selector: 'decks-deck-search-box',
   template: `
     @if (open()) {
       <div class="search-field" (focusout)="closeIfLeftEmpty($event)">

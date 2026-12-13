@@ -33,29 +33,29 @@ function clearFileInput(input: ElementRef<HTMLInputElement> | undefined): void {
 }
 
 @Component({
-  selector: 'deck-admin',
+  selector: 'decks-admin',
   imports: [AdminField, AdminSavedNotice, FormField, FormRoot, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
-      <deck-site-header />
+      <decks-site-header />
       <main class="main">
         <div class="container narrow">
           <a class="back-link" [href]="adminPath">← Decks</a>
           <h1 class="heading">Add a deck</h1>
           <div class="notice" role="status">
             @if (submission.saved(); as deck) {
-              <deck-admin-saved-notice verb="Added" [result]="deck" />
+              <decks-admin-saved-notice verb="Added" [result]="deck" />
             }
           </div>
           <form class="form" [formRoot]="form">
-            <deck-admin-field
+            <decks-admin-field
               class="field"
               fieldId="title"
               label="Title"
               autocomplete="off"
               [field]="form.title"
             />
-            <deck-admin-field
+            <decks-admin-field
               class="field"
               fieldId="slug"
               label="Slug"
@@ -64,7 +64,7 @@ function clearFileInput(input: ElementRef<HTMLInputElement> | undefined): void {
               verbatim
               [field]="form.slug"
             />
-            <deck-admin-field
+            <decks-admin-field
               class="field"
               fieldId="published-date"
               label="Published date"
@@ -85,7 +85,7 @@ function clearFileInput(input: ElementRef<HTMLInputElement> | undefined): void {
             </fieldset>
 
             @if (model().kind === 'google-slides') {
-              <deck-admin-field
+              <decks-admin-field
                 class="field"
                 fieldId="slides-url"
                 label="Google Slides URL"
@@ -124,7 +124,7 @@ function clearFileInput(input: ElementRef<HTMLInputElement> | undefined): void {
           </form>
         </div>
       </main>
-      <deck-site-footer />
+      <decks-site-footer />
     </div>
   `,
   styleUrl: './admin-form.css',

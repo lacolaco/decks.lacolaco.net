@@ -2,7 +2,7 @@
 // Fills the real /admin/decks/new form in Chrome the way the owner does, for a PDF deck, at 375px and desktop width, and checks
 // the validation messages, the result link, the registered deck and the console. Local instances only: it signs in with
 // a token from the test Access issuer that `launch` starts, and it removes the decks it adds.
-// Usage: node .claude/skills/verify-deck/browser-admin.mjs [--shots <dir>]
+// Usage: node .claude/skills/verify-decks/browser-admin.mjs [--shots <dir>]
 import './help.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -44,7 +44,7 @@ const { default: config } = await import(pathToFileURL(join(root, 'cloudflare.co
 const token = await (
   await fetch(`${state.issuer.url}/token?aud=${config.worker.env.ACCESS_AUD.value}`)
 ).text();
-const pdfPath = join(mkdtempSync(join(tmpdir(), 'deck-admin-')), 'upload.pdf');
+const pdfPath = join(mkdtempSync(join(tmpdir(), 'decks-admin-')), 'upload.pdf');
 writeFileSync(pdfPath, minimalPdf());
 
 const checks = [];

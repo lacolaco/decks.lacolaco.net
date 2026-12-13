@@ -50,7 +50,7 @@ describe('directory file limit', () => {
   it('leaves the root, public/ and .claude/ unchecked', () => {
     addFiles('.', 8);
     addFiles('public', 8);
-    addFiles('.claude/skills/verify-deck', 8);
+    addFiles('.claude/skills/verify-decks', 8);
     git('add', '.');
 
     expect(check().status).toBe(0);

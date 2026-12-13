@@ -16,7 +16,7 @@ Every page ends with one `<footer>` holding the copyright, and the header of eve
 ## Driving it with control.mjs
 
 - **HTTP.** Run `C http --feature footer`. It requires one footer per page with the copyright and no links, one header link to `/feed.xml` labelled `Feed`, `/feed.xml` answering 200 with an XML content type (the site serves `application/xml`) and an Atom body, and the description in the list body.
-- **Browser.** Screenshot the top and bottom of the list, the bottom of a deck page and the not-found page at 1280px and 375px in both schemes; run `node .claude/skills/verify-deck/browser-axe.mjs` (axe-core on the list, both deck kinds and the not-found page; 0 violations). On the 404 page the footer touches the bottom of the viewport.
+- **Browser.** Screenshot the top and bottom of the list, the bottom of a deck page and the not-found page at 1280px and 375px in both schemes; run `node .claude/skills/verify-decks/browser-axe.mjs` (axe-core on the list, both deck kinds and the not-found page; 0 violations). On the 404 page the footer touches the bottom of the viewport.
 
 ## Gotchas
 

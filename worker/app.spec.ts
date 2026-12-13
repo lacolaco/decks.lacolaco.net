@@ -140,7 +140,7 @@ function createContext() {
 const { ctx } = createContext();
 
 const request = (path: string, init?: RequestInit) =>
-  new Request(`https://deck.example${path}`, init);
+  new Request(`https://decks.example${path}`, init);
 
 describe('worker not found', () => {
   it.each(['/no-such-page', '/a/b/c', '/no-such-page?x=1'])(
@@ -157,7 +157,7 @@ describe('worker not found', () => {
       }
       expect(await response.text()).toContain('rendered /404');
       expect(calls).toEqual([
-        { url: 'https://deck.example/404', method: 'GET', decks: seededDecks },
+        { url: 'https://decks.example/404', method: 'GET', decks: seededDecks },
       ]);
     },
   );
@@ -199,7 +199,7 @@ describe('worker pages', () => {
         expect(response.headers.get(name)).toBe(value);
       }
       expect(calls).toEqual([
-        { url: `https://deck.example${path}`, method: 'GET', decks: seededDecks },
+        { url: `https://decks.example${path}`, method: 'GET', decks: seededDecks },
       ]);
       expect(queries).toHaveLength(1);
     },
@@ -408,7 +408,7 @@ describe('worker edge cache', () => {
     expect(hit.headers).toEqual(
       expect.arrayContaining([...miss.headers, ['cf-cache-status', 'HIT']]),
     );
-    expect(stored.get('https://deck.example/pdf/a.pdf')?.headers.has('Server-Timing')).toBe(false);
+    expect(stored.get('https://decks.example/pdf/a.pdf')?.headers.has('Server-Timing')).toBe(false);
   });
 
   it.each([
@@ -439,7 +439,7 @@ describe('worker edge cache', () => {
   it('answers a hit with the security headers of the running deploy', async () => {
     const { get, cache } = await setup();
     await cache.put(
-      'https://deck.example/pdf/a.pdf',
+      'https://decks.example/pdf/a.pdf',
       new Response('0123456789', {
         headers: { 'Content-Type': 'application/pdf', 'Content-Security-Policy': 'stale' },
       }),
@@ -542,8 +542,8 @@ describe('worker Server-Timing', () => {
 });
 
 describe('worker site events', () => {
-  const post = (body: string, origin = 'https://deck.example') =>
-    new Request('https://deck.example/api/events', {
+  const post = (body: string, origin = 'https://decks.example') =>
+    new Request('https://decks.example/api/events', {
       method: 'POST',
       headers: { Origin: origin },
       body,
@@ -572,7 +572,7 @@ describe('worker site events', () => {
     const oversized = post(JSON.stringify({ name: 'page_view', path: '/', pad: 'a'.repeat(2000) }));
     expect((await worker.fetch(oversized, env, ctx)).status).toBe(400);
     expect(
-      (await worker.fetch(new Request('https://deck.example/api/events'), env, ctx)).status,
+      (await worker.fetch(new Request('https://decks.example/api/events'), env, ctx)).status,
     ).toBe(405);
     expect(recorded).toEqual([]);
   });
@@ -664,7 +664,7 @@ describe('worker admin routes', () => {
       expect(response.headers.get(name)).toBe(value);
     }
     expect(calls).toEqual([
-      { url: 'https://deck.example/admin', method: 'GET', decks: seededDecks },
+      { url: 'https://decks.example/admin', method: 'GET', decks: seededDecks },
     ]);
   });
 
@@ -700,7 +700,7 @@ describe('worker admin routes', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(calls).toEqual([
-      { url: 'https://deck.example/admin/decks/new', method: 'GET', decks: seededDecks },
+      { url: 'https://decks.example/admin/decks/new', method: 'GET', decks: seededDecks },
     ]);
   });
 
@@ -719,7 +719,7 @@ describe('worker admin routes', () => {
     expect(response.headers.get('ETag')).toBeNull();
     expect(response.headers.get('Server-Timing')).toBeNull();
     expect(calls).toEqual([
-      { url: 'https://deck.example/admin/decks/mh6w7ey1', method: 'GET', decks: seededDecks },
+      { url: 'https://decks.example/admin/decks/mh6w7ey1', method: 'GET', decks: seededDecks },
     ]);
   });
 
@@ -737,7 +737,7 @@ describe('worker admin routes', () => {
       expect(response.headers.get('Cache-Control')).toBe('private, no-store');
       expect(response.headers.get('Cache-Tag')).toBeNull();
       expect(calls).toEqual([
-        { url: 'https://deck.example/404', method: 'GET', decks: seededDecks },
+        { url: 'https://decks.example/404', method: 'GET', decks: seededDecks },
       ]);
     },
   );
@@ -750,7 +750,7 @@ describe('worker admin routes', () => {
         method: 'PUT',
         headers: {
           'Cf-Access-Jwt-Assertion': await token(),
-          Origin: 'https://deck.example',
+          Origin: 'https://decks.example',
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -786,7 +786,7 @@ describe('worker admin routes', () => {
         method: 'PUT',
         headers: {
           'Cf-Access-Jwt-Assertion': await token(),
-          Origin: 'https://deck.example',
+          Origin: 'https://decks.example',
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -809,7 +809,7 @@ describe('worker admin routes', () => {
         method: 'POST',
         headers: {
           'Cf-Access-Jwt-Assertion': await token(),
-          Origin: 'https://deck.example',
+          Origin: 'https://decks.example',
         },
         body: new FormData(),
       }),
@@ -824,7 +824,7 @@ describe('worker admin routes', () => {
   const purgeRequest = async () =>
     request('/admin/api/cache/purge', {
       method: 'POST',
-      headers: { 'Cf-Access-Jwt-Assertion': await token(), Origin: 'https://deck.example' },
+      headers: { 'Cf-Access-Jwt-Assertion': await token(), Origin: 'https://decks.example' },
     });
 
   it('purges the decks tag from the runtime cache for a valid purge request', async () => {
@@ -1002,7 +1002,7 @@ describe('worker cache policy', () => {
       '/api/events',
       {
         method: 'POST',
-        headers: { Origin: 'https://deck.example' },
+        headers: { Origin: 'https://decks.example' },
         body: '{"name":"page_view","path":"/"}',
       },
       204,

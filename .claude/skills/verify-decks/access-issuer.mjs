@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A stand-in for the Cloudflare Access team domain, for local runs only. It serves the signing keys at
 // /cdn-cgi/access/certs, as the real team domain does, and signs test tokens at GET /token.
-// Usage: node .claude/skills/verify-deck/access-issuer.mjs     (prints {"url":"http://127.0.0.1:<port>"} and keeps running)
+// Usage: node .claude/skills/verify-decks/access-issuer.mjs     (prints {"url":"http://127.0.0.1:<port>"} and keeps running)
 //   GET /token?aud=<tag>[&expires=<seconds from now>][&signer=other]
 //     aud      the audience of the token
 //     expires  seconds until `exp` (default 3600; negative for an expired token)
@@ -10,7 +10,7 @@ import './help.mjs';
 import { createServer } from 'node:http';
 import { generateKeyPairSync, sign } from 'node:crypto';
 
-const KID = 'verify-deck-key';
+const KID = 'verify-decks-key';
 const newKey = () => generateKeyPairSync('rsa', { modulusLength: 2048 });
 const listed = newKey();
 const unlisted = newKey();

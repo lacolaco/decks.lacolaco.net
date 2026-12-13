@@ -4,7 +4,7 @@ import { ShareButton } from './share-button';
 
 @Component({
   imports: [ShareButton],
-  template: `<deck-share-button title="Deck & title" /><a class="outside" href="#">Outside</a>`,
+  template: `<decks-share-button title="Deck & title" /><a class="outside" href="#">Outside</a>`,
 })
 class Host {}
 

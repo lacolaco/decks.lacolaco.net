@@ -18,7 +18,7 @@ A visitor sees small movements that answer an action: a deck's thumbnail grows i
 
 ## Driving it with Chrome
 
-- `node .claude/skills/verify-deck/browser-motion.mjs` (needs a running instance, and Google Chrome). It records the view-transition pseudo-elements that animate during each navigation, the scroll position while they run, the computed `transform` of a pressed control and card, and the animations of the open menu, then repeats the essentials with `reducedMotion: 'reduce'`. Evidence: `.verify/evidence/<stamp>-browser-motion.json`.
+- `node .claude/skills/verify-decks/browser-motion.mjs` (needs a running instance, and Google Chrome). It records the view-transition pseudo-elements that animate during each navigation, the scroll position while they run, the computed `transform` of a pressed control and card, and the animations of the open menu, then repeats the essentials with `reducedMotion: 'reduce'`. Evidence: `.verify/evidence/<stamp>-browser-motion.json`.
 
 ## Gotchas
 

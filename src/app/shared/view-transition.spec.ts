@@ -28,7 +28,7 @@ class DeckStub {}
 @Component({ template: 'about' })
 class AboutStub {}
 
-@Component({ selector: 'deck-test-root', imports: [RouterOutlet], template: '<router-outlet />' })
+@Component({ selector: 'decks-test-root', imports: [RouterOutlet], template: '<router-outlet />' })
 class Root {}
 
 interface StartedTransition {
@@ -155,7 +155,7 @@ describe('deck view transition', () => {
   /** Bootstraps the app at `url`, as a visitor arriving there; the router's initial navigation runs. */
   async function open(url: string): Promise<void> {
     TestBed.inject(Location).replaceState(url);
-    document.body.append(document.createElement('deck-test-root'));
+    document.body.append(document.createElement('decks-test-root'));
     const navigation = await startNavigation(() => {
       TestBed.inject(ApplicationRef).bootstrap(Root);
     });
@@ -173,7 +173,7 @@ describe('deck view transition', () => {
 
     expect(cardNames()).toEqual(names('/deck-b'));
     await navigation.render();
-    expect(document.querySelector('deck-test-root')?.textContent).toBe('deck');
+    expect(document.querySelector('decks-test-root')?.textContent).toBe('deck');
   });
 
   it('names the thumbnail of the deck being left on the way back, until the transition finishes', async () => {

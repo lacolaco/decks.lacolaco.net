@@ -18,7 +18,7 @@ The setting is `system`, `light` or `dark`. `light` and `dark` are stored in `lo
 ## Driving it with control.mjs and Chrome
 
 - **HTTP.** `C http --feature theme`.
-- **Browser.** `node .claude/skills/verify-deck/browser-theme.mjs` (needs a running instance or `--base`, and Google Chrome). It emulates `colorScheme`, reads the body background at first paint, reads the menu (settings, checked and focused one), chooses settings on the list, a Google Slides deck page, a PDF deck page and an unknown URL (404 page), drives the menu with the keyboard, a click outside and a click inside the slide iframe, checks the menu at width 375, and records console messages, page errors and `securitypolicyviolation` events of the site's own origin. Evidence: `.verify/evidence/<stamp>-browser-theme.json`.
+- **Browser.** `node .claude/skills/verify-decks/browser-theme.mjs` (needs a running instance or `--base`, and Google Chrome). It emulates `colorScheme`, reads the body background at first paint, reads the menu (settings, checked and focused one), chooses settings on the list, a Google Slides deck page, a PDF deck page and an unknown URL (404 page), drives the menu with the keyboard, a click outside and a click inside the slide iframe, checks the menu at width 375, and records console messages, page errors and `securitypolicyviolation` events of the site's own origin. Evidence: `.verify/evidence/<stamp>-browser-theme.json`.
 
 ## Gotchas
 

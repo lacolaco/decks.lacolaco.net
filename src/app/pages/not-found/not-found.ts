@@ -5,18 +5,18 @@ import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 
 @Component({
-  selector: 'deck-not-found',
+  selector: 'decks-not-found',
   imports: [RouterLink, SiteFooter, SiteHeader],
   template: `
     <div class="page-shell">
-      <deck-site-header />
+      <decks-site-header />
       <main class="main">
         <div class="container">
           <h1 class="heading">Page not found</h1>
           <p class="back"><a routerLink="/">Back to the deck list</a></p>
         </div>
       </main>
-      <deck-site-footer />
+      <decks-site-footer />
     </div>
   `,
   styleUrl: './not-found.css',
