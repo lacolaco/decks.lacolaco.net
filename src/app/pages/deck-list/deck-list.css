@@ -1,10 +1,4 @@
 @layer components {
-  .site-description {
-    margin: 0 0 var(--space-xl);
-    font-size: var(--font-size-sm);
-    color: var(--text-muted);
-  }
-
   /* Heard, not seen: the query in the header's search field already shows what the list is filtered by. */
   .search-status {
     position: absolute;

@@ -1,7 +1,7 @@
 import { Component, ElementRef, inject, input, viewChild } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { SITE_NAME } from '../../../data/deck/deck';
+import { SITE_DESCRIPTION, SITE_NAME } from '../../../data/deck/deck';
 import { ADMIN_PATH } from '../../../data/deck-entry/deck-entry';
 import { AdminSession } from './admin-session';
 import { injectPopupMenu } from '../popup-menu';
@@ -27,11 +27,14 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
   template: `
     <header class="site-header">
       <div class="container header-row" [class.page-action-expanded]="pageActionExpanded()">
-        @if (isHome()) {
-          <h1 class="site-title">{{ siteName }}</h1>
-        } @else {
-          <a class="site-title site-title-link" routerLink="/">{{ siteName }}</a>
-        }
+        <div class="site-brand">
+          @if (isHome()) {
+            <h1 class="site-title">{{ siteName }}</h1>
+          } @else {
+            <a class="site-title site-title-link" routerLink="/">{{ siteName }}</a>
+          }
+          <span class="site-tagline">{{ siteDescription }}</span>
+        </div>
         <div class="header-actions">
           <!-- A page puts its own actions first, such as the list page's search. -->
           <ng-content />
@@ -159,6 +162,7 @@ const THEME_OPTIONS: readonly { value: ThemeSetting; label: string }[] = [
 })
 export class SiteHeader {
   readonly siteName = SITE_NAME;
+  readonly siteDescription = SITE_DESCRIPTION;
   readonly theme = inject(ThemeService);
   readonly adminSession = inject(AdminSession);
   readonly adminPath = ADMIN_PATH;

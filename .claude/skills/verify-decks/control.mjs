@@ -941,7 +941,7 @@ const journeys = {
       );
     }
   },
-  // Every page ends with one footer holding the copyright only; the header links to the feed; the list page describes the site.
+  // Every page ends with one footer holding the copyright only; the header links to the feed and describes the site.
   async footer(base, check) {
     const home = await get(base, '/');
     const cards = deckLinks(home.body ?? '');
@@ -965,6 +965,12 @@ const journeys = {
         feedLinks.length === 1 && /\baria-label="Feed"/.test(feedLinks[0][1]),
         { feedLinks: feedLinks.length },
       );
+      const tagline = header.match(
+        /<span\b[^>]*class="[^"]*\bsite-tagline\b[^"]*"[^>]*>([\s\S]*?)<\/span>/i,
+      )?.[1];
+      check(`${label} header describes the site`, tagline?.trim() === 'lacolacoの発表資料置き場', {
+        tagline,
+      });
       check(
         `${label} footer has the copyright`,
         /<small\b[^>]*>\s*©\s*lacolaco\s*<\/small>/.test(footers[0] ?? ''),
@@ -979,13 +985,11 @@ const journeys = {
         /<feed\s[^>]*xmlns="http:\/\/www\.w3\.org\/2005\/Atom"/.test(feed.body ?? ''),
       { status: feed.status, contentType: feed.contentType },
     );
-    const description = (home.body ?? '').match(
-      /<p\b[^>]*class="[^"]*\bsite-description\b[^"]*"[^>]*>([\s\S]*?)<\/p>/i,
-    )?.[1];
+    const main = (home.body ?? '').match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ?? '';
     check(
-      'the list page shows the site description in the body',
-      description?.trim() === 'lacolacoの発表資料置き場',
-      { description },
+      'the list body does not repeat the site description',
+      !main.includes('lacolacoの発表資料置き場'),
+      {},
     );
   },
   // Pasting a URL into a social network or chat shows a card: the Open Graph and Twitter tags of every page.

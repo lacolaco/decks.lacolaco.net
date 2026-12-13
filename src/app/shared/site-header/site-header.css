@@ -9,6 +9,21 @@
     height: var(--header-height);
   }
 
+  .site-brand {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-md);
+    min-width: 0;
+  }
+
+  .site-tagline {
+    overflow: hidden;
+    font-size: var(--font-size-xs);
+    color: var(--text-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
   .site-title {
     margin: 0;
     font-family: var(--font-site-name);
@@ -62,6 +77,10 @@
   }
 
   @media (max-width: 640px) {
+    .site-tagline {
+      display: none;
+    }
+
     /* The page's expanded action covers the row; the controls it covers leave the tab order and the accessibility tree. */
     .page-action-expanded :is(.header-action, .theme-menu) {
       visibility: hidden;

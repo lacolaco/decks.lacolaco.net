@@ -12,13 +12,14 @@ import {
   deckDescription,
   deckStructuredData,
   getDeckCanonicalUrl,
+  SITE_DESCRIPTION,
   SITE_NAME,
   SITE_ORIGIN,
   type Deck,
 } from '../../data/deck/deck';
 import { resolveDeckPath, type DeckPathVerdict } from '../../data/deck-path/deck-path';
 import { DECKS } from '../decks';
-import { applySocialTags, LIST_DESCRIPTION, socialTags } from '../social-tags/social-tags';
+import { applySocialTags, socialTags } from '../social-tags/social-tags';
 
 const SITE_TITLE = SITE_NAME;
 
@@ -145,7 +146,7 @@ const resolveDeckCanonical: ResolveFn<void> = (route: ActivatedRouteSnapshot) =>
 };
 
 const resolveListDescription: ResolveFn<void> = () => {
-  setDescription(inject(Meta), LIST_DESCRIPTION);
+  setDescription(inject(Meta), SITE_DESCRIPTION);
 };
 
 const resolveDeckDescription: ResolveFn<void> = (route: ActivatedRouteSnapshot) => {

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { SITE_DESCRIPTION, SITE_NAME } from '../../../data/deck/deck';
 import { SiteHeader } from './site-header';
 
 describe('SiteHeader theme menu', () => {
@@ -149,4 +150,23 @@ describe('SiteHeader admin link', () => {
     const { link } = await render({ ok: false });
     expect(link).toBeNull();
   });
+});
+
+describe('SiteHeader brand', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  });
+
+  it.each([true, false])(
+    'puts the site description right after the title (home: %s)',
+    async (isHome) => {
+      const fixture = TestBed.createComponent(SiteHeader);
+      fixture.componentRef.setInput('isHome', isHome);
+      await fixture.whenStable();
+      const brand = (fixture.nativeElement as HTMLElement).querySelector('header .site-brand');
+
+      expect(brand?.firstElementChild?.textContent.trim()).toBe(SITE_NAME);
+      expect(brand?.lastElementChild?.textContent.trim()).toBe(SITE_DESCRIPTION);
+    },
+  );
 });

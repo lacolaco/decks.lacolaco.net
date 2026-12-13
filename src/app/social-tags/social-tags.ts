@@ -3,12 +3,11 @@ import {
   deckDescription,
   getDeckCanonicalUrl,
   getDeckThumbnailPath,
+  SITE_DESCRIPTION,
   SITE_NAME,
   SITE_ORIGIN,
   type Deck,
 } from '../../data/deck/deck';
-
-export const LIST_DESCRIPTION = 'lacolacoの発表資料置き場';
 
 export type SocialPage = { kind: 'list' } | { kind: 'deck'; deck: Deck };
 
@@ -19,7 +18,7 @@ const LIST_TAGS: Record<string, string> = {
   'og:title': SITE_NAME,
   'og:url': `${SITE_ORIGIN}/`,
   'og:site_name': SITE_NAME,
-  'og:description': LIST_DESCRIPTION,
+  'og:description': SITE_DESCRIPTION,
   'twitter:card': 'summary',
 };
 

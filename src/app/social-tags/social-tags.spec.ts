@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SITE_NAME, SITE_ORIGIN, type Deck } from '../../data/deck/deck';
-import { LIST_DESCRIPTION, socialTags } from './social-tags';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_ORIGIN, type Deck } from '../../data/deck/deck';
+import { socialTags } from './social-tags';
 
 const base: Deck = {
   id: '01M28FQ3C0TXES7SP9MH6W7EY1',
@@ -17,7 +17,7 @@ describe('socialTags', () => {
       'og:title': SITE_NAME,
       'og:url': `${SITE_ORIGIN}/`,
       'og:site_name': SITE_NAME,
-      'og:description': LIST_DESCRIPTION,
+      'og:description': SITE_DESCRIPTION,
       'twitter:card': 'summary',
     });
   });

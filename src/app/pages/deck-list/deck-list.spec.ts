@@ -7,7 +7,6 @@ import {
 } from '../../../data/deck/deck';
 import { FIXTURE_DECKS } from '../../../data/deck/deck.fixture';
 import { DECKS } from '../../decks';
-import { LIST_DESCRIPTION } from '../../social-tags/social-tags';
 import { DeckList } from './deck-list';
 
 describe('DeckList', () => {
@@ -73,7 +72,7 @@ describe('DeckList', () => {
     return input;
   }
 
-  it('shows the site description as the first thing under the header, with no search field in the page body', async () => {
+  it('starts the page body with the deck grid, with no search field in it', async () => {
     const fixture = TestBed.createComponent(DeckList);
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
@@ -82,9 +81,7 @@ describe('DeckList', () => {
       (node) => node.getAttribute('role') !== 'status',
     );
 
-    expect(visible[0]?.matches('p.site-description')).toBe(true);
-    expect(visible[0]?.textContent.trim()).toBe(LIST_DESCRIPTION);
-    expect(visible[1]?.matches('ul.deck-grid')).toBe(true);
+    expect(visible[0]?.matches('ul.deck-grid')).toBe(true);
     expect(main?.querySelector('input, label')).toBeNull();
   });
 
