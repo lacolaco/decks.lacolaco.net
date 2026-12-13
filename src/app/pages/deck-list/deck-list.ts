@@ -8,7 +8,6 @@ import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 import { injectDeckCardTransition } from '../../shared/view-transition';
 import { YOUTUBE_ICON_PATH } from '../../shared/youtube-icon';
-import { LIST_DESCRIPTION } from '../../social-tags/social-tags';
 import { settleAnnouncedCount } from './announced-count';
 import { type DeckCardView, toCardView } from './deck-card-view';
 import { DeckSearchBox } from './deck-search-box';
@@ -23,7 +22,6 @@ import { DeckSearchBox } from './deck-search-box';
       </decks-site-header>
       <main class="main">
         <div class="container">
-          <p class="site-description">{{ description }}</p>
           <p class="search-status" role="status">
             {{ announcedCount() === 1 ? '1 deck' : announcedCount() + ' decks' }}
           </p>
@@ -79,7 +77,6 @@ import { DeckSearchBox } from './deck-search-box';
 })
 export class DeckList {
   readonly decks = inject(DECKS);
-  readonly description = LIST_DESCRIPTION;
   readonly query = signal('');
   readonly searchOpen = signal(false);
   readonly youtubeIconPath = YOUTUBE_ICON_PATH;

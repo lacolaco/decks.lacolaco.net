@@ -42,6 +42,7 @@ export interface DeckRequestContext {
 
 export const SITE_ORIGIN = 'https://decks.lacolaco.net';
 export const SITE_NAME = 'lacolaco://decks';
+export const SITE_DESCRIPTION = 'lacolacoの発表資料置き場';
 export const AUTHOR = { name: 'lacolaco', url: 'https://lacolaco.net' } as const;
 
 const ULID_PATTERN = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
