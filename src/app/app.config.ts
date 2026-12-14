@@ -1,9 +1,9 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideClientHydration } from '@angular/platform-browser';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
-import { routes } from './routes/app.routes';
-import { providePageViewEvents } from './shared/site-events/page-view-events';
-import { withDeckTransitions } from './shared/view-transition';
+import { routes } from './app.routes';
+import { providePageViewEvents } from './core/site-events/page-view-events';
+import { withDeckTransitions } from './core/view-transition/view-transition';
 
 export const appConfig: ApplicationConfig = {
   providers: [

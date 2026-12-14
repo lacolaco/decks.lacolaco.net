@@ -12,9 +12,16 @@
 - Every movement stops under `prefers-reduced-motion: reduce`.
 - A change that must not alter the look is proven with `.claude/skills/verify-decks/browser-styles.mjs` (see the `verify-decks` skill).
 
+## Application Layers
+
+- `src/app/` holds only `app.ts`, `app.config*.ts`, `app.routes*.ts` (with their specs) and three layers. `scripts/app-layout.mts` enforces the layout and the lint enforces the imports.
+- `core/`: app-wide singletons and the site frame (header, footer, theme, site events, the `DECKS` token, route-level head tags). It imports no feature.
+- `shared/`: parts that work in any app, one directory per concept, no file directly in `shared/`. It imports nothing from `core/` or `feature/`.
+- `feature/`: one directory per page. A feature imports `core/` and `shared/`, never another feature; move what two features share down a layer.
+
 ## PDF Viewer Boundary
 
-- `src/app/pdf-viewer/` is kept ready to move into its own package. Site concerns stay in the host: the viewer emits `pdfDownload`, and the deck page records the site event.
+- `src/app/shared/pdf-viewer/` is kept ready to move into its own package. Site concerns stay in the host: the viewer emits `pdfDownload`, and the deck page records the site event.
 - The host provides the design tokens the viewer's styles read, the global `.control` class, and the pdfjs worker at `/pdfjs/pdf.worker.min.mjs` (copied by `angular.json`). A different host replaces the worker path through `PDF_LOADER`.
 
 ## Pre-PR Verification

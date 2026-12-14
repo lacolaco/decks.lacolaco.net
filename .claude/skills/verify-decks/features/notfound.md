@@ -21,6 +21,6 @@ A URL that matches no page answers 404 with a page in the site's look: the site 
 
 ## Gotchas
 
-- `src/app/routes/app.routes.ts` has a `404` route and a `**` route (client-side only) for the same component. The Worker renders `/404` through Angular with the decks (server render, not prerender, because the page needs the `DECKS` transfer state to hydrate) and returns it with status 404. A request for `/404` itself reaches the same render; the page carries `noindex` and is not in the sitemap.
+- `src/app/app.routes.ts` has a `404` route and a `**` route (client-side only) for the same component. The Worker renders `/404` through Angular with the decks (server render, not prerender, because the page needs the `DECKS` transfer state to hydrate) and returns it with status 404. A request for `/404` itself reaches the same render; the page carries `noindex` and is not in the sitemap.
 - An unknown `:deckSlugId` does not match the deck route (`canMatch` in `app.routes.ts`), so the client router shows the not-found page for it too.
 - Rebuild (`pnpm run build`), `stop` and `launch` after changing the page or the Worker: the Worker bundle and the page are build outputs.

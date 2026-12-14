@@ -8,11 +8,11 @@ The repository is public as an example of an Angular application. Pull requests 
 
 ## Reading the code
 
-- Server rendering on a Cloudflare Worker: `worker/index.ts` passes each request to `AngularAppEngine` (`src/server.ts`) with the decks as the request context. `src/app/routes/app.routes.server.ts` renders the list, the deck pages, the admin pages and the not-found page per request.
-- Handing data from the server render to the browser: `DECKS` (`src/app/decks.ts`) reads `REQUEST_CONTEXT` on the server and `TransferState` in the browser.
-- Signal Forms: the admin forms under `src/app/pages/admin/` use `@angular/forms/signals`.
-- View transitions between the list and a deck page: `withViewTransitions` in `src/app/shared/view-transition.ts`.
-- A PDF viewer on pdf.js: `src/app/pdf-viewer/`. The rest of the application imports it only through `index.ts`, which the lint enforces.
+- Server rendering on a Cloudflare Worker: `worker/index.ts` passes each request to `AngularAppEngine` (`src/server.ts`) with the decks as the request context. `src/app/app.routes.server.ts` renders the list, the deck pages, the admin pages and the not-found page per request.
+- Handing data from the server render to the browser: `DECKS` (`src/app/core/decks/decks.ts`) reads `REQUEST_CONTEXT` on the server and `TransferState` in the browser.
+- Signal Forms: the admin forms under `src/app/feature/admin/` use `@angular/forms/signals`.
+- View transitions between the list and a deck page: `withViewTransitions` in `src/app/core/view-transition/view-transition.ts`.
+- A PDF viewer on pdf.js: `src/app/shared/pdf-viewer/`. The rest of the application imports it only through `index.ts`, which the lint enforces.
 - Lint rules: `eslint.config.cjs`, with angular-eslint and `eslint-plugin-stoic-angular`.
 
 ## Requirements
@@ -33,7 +33,7 @@ Cloudflare is operated with the `cf` CLI, which `pnpm install` provides. This re
   - `/pdf/*` and `/thumbnails/*`: the R2 object, with its `ETag`, conditional requests (304) and byte ranges (206). A missing object gets the not-found page.
   - `/sitemap.xml` and `/feed.xml`: built from the rows (`worker/xml/sitemap.ts`, `worker/xml/feed.ts`).
   - another spelling of a deck URL: a 308 redirect to the canonical path. `resolveDeckPath` (`src/data/deck-path/deck-path.ts`) decides what a path means among the decks, a deck page, an admin deck page, a redirect or none, for both the Worker and the Angular router.
-  - `/`, a deck page and the not-found page (status 404): rendered by the Angular server application (`src/server.ts`) with the decks as the request context. The server render copies them into `TransferState`, so the browser takes them from the page it hydrates and never fetches them (`DECKS` in `src/app/decks.ts`).
+  - `/`, a deck page and the not-found page (status 404): rendered by the Angular server application (`src/server.ts`) with the decks as the request context. The server render copies them into `TransferState`, so the browser takes them from the page it hydrates and never fetches them (`DECKS` in `src/app/core/decks/decks.ts`).
 - Cloudflare Workers Builds needs no data access: `pnpm run check`, `pnpm test` and `pnpm run build` touch neither the remote D1 nor R2. The Worker specs run on a local, in-memory D1 and R2 (Miniflare) with `migrations/` applied (`worker/storage/test-storage.ts`).
 
 ## Development

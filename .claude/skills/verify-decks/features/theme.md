@@ -2,7 +2,7 @@
 
 A visitor sees the dark colour scheme when the OS prefers it, can choose System, Light or Dark from the menu of the palette button in the site header, and finds the choice kept on the next visit.
 
-The setting is `system`, `light` or `dark`. `light` and `dark` are stored in `localStorage` key `theme`; `system` is the absence of the key, and CSS then follows `prefers-color-scheme` live. The colour tokens in `src/styles.css` are `light-dark()` pairs; `color-scheme: light dark` on `:root` follows the OS and `:root[data-theme='light'|'dark']` overrides it. `ThemeService` (`src/app/shared/theme/theme.ts`) owns the setting signal, the storage write and the attribute.
+The setting is `system`, `light` or `dark`. `light` and `dark` are stored in `localStorage` key `theme`; `system` is the absence of the key, and CSS then follows `prefers-color-scheme` live. The colour tokens in `src/styles.css` are `light-dark()` pairs; `color-scheme: light dark` on `:root` follows the OS and `:root[data-theme='light'|'dark']` overrides it. `ThemeService` (`src/app/core/theme/theme.ts`) owns the setting signal, the storage write and the attribute.
 
 ## Sub-features
 
