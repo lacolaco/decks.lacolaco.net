@@ -1,6 +1,7 @@
 // @ts-check
 const eslint = require('@eslint/js');
 const { defineConfig } = require('eslint/config');
+const { readdirSync } = require('node:fs');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 const css = require('@eslint/css').default;
@@ -159,6 +160,54 @@ const TS_RESTRICTED_SYNTAX = [
 /** Lints the inline scripts of an HTML page as virtual `.js` files beside the page. */
 const inlineScripts = require('./scripts/eslint/inline-scripts/inline-scripts.cjs');
 
+/** Each depth below `src/app/feature/` that holds a file, so the cross-feature rule covers every file. */
+const FEATURE_DEPTHS = [
+  ...new Set(
+    readdirSync(`${__dirname}/src/app/feature`, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map(
+        (entry) =>
+          entry.parentPath.slice(`${__dirname}/src/app/feature`.length).split('/').length - 1,
+      ),
+  ),
+];
+const PDF_VIEWER_API = {
+  regex: '/pdf-viewer/',
+  message: 'Import the PDF viewer from its public API, `src/app/shared/pdf-viewer/index.ts`.',
+};
+const NO_FEATURE = {
+  regex: '^(\\.\\./)+feature(/|$)',
+  message: '`core/` and `shared/` import no feature, and a feature imports no other feature.',
+};
+const NO_CORE = {
+  regex: '^(\\.\\./)+core(/|$)',
+  message: '`shared/` imports nothing from `core/`: it holds parts that work in any app.',
+};
+
+/** `no-restricted-imports` for `files`: no `CommonModule`, plus `patterns`. A later entry replaces an earlier one. */
+function restrictImports({ files, ignores = [], patterns }) {
+  return {
+    files,
+    ignores,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@angular/common',
+              importNames: ['CommonModule'],
+              message:
+                'Import only the directives and pipes the template uses, such as `NgOptimizedImage`.',
+            },
+          ],
+          patterns,
+        },
+      ],
+    },
+  };
+}
+
 module.exports = defineConfig([
   {
     ignores: ['dist/**', '.angular/**', '.cloudflare/**', '.cache/**', '.verify/**', 'public/**'],
@@ -250,61 +299,51 @@ module.exports = defineConfig([
       ),
     },
   },
-  // The PDF viewer stays extractable: an import climbs at most to `src/app/pdf-viewer/`, so a file in a subdirectory
-  // may go up once.
-  ...[
-    { files: ['src/app/pdf-viewer/*.ts'], outside: '^\\.\\./' },
-    { files: ['src/app/pdf-viewer/*/**/*.ts'], outside: '^(\\.\\./){2}' },
-  ].map(({ files, outside }) => ({
-    files,
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: '@angular/common',
-              importNames: ['CommonModule'],
-              message:
-                'Import only the directives and pipes the template uses, such as `NgOptimizedImage`.',
-            },
-          ],
-          patterns: [
-            {
-              regex: outside,
-              message:
-                'The PDF viewer stays extractable: it imports nothing from the app and takes what it needs through inputs, outputs and injection tokens.',
-            },
-          ],
-        },
-      ],
-    },
-  })),
-  {
+  // Layers: `core/` never imports `feature/`; `shared/` never imports `core/` or `feature/`; a feature never imports
+  // another feature. Everything outside the PDF viewer reaches it only through its public API.
+  restrictImports({
     files: ['src/**/*.ts'],
-    ignores: ['src/app/pdf-viewer/**'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
+    ignores: ['src/app/shared/pdf-viewer/**'],
+    patterns: [PDF_VIEWER_API],
+  }),
+  restrictImports({ files: ['src/app/core/**/*.ts'], patterns: [PDF_VIEWER_API, NO_FEATURE] }),
+  restrictImports({
+    files: ['src/app/shared/**/*.ts'],
+    ignores: ['src/app/shared/pdf-viewer/**'],
+    patterns: [PDF_VIEWER_API, NO_CORE, NO_FEATURE],
+  }),
+  // A file `depth` directories below `src/app/feature/` leaves its own feature by climbing exactly `depth` levels.
+  ...FEATURE_DEPTHS.map((depth) =>
+    restrictImports({
+      files: [`src/app/feature/${'*/'.repeat(depth)}*.ts`],
+      patterns: [
+        PDF_VIEWER_API,
+        NO_FEATURE,
         {
-          paths: [
-            {
-              name: '@angular/common',
-              importNames: ['CommonModule'],
-              message:
-                'Import only the directives and pipes the template uses, such as `NgOptimizedImage`.',
-            },
-          ],
-          patterns: [
-            {
-              regex: '/pdf-viewer/',
-              message: 'Import the PDF viewer from its public API, `src/app/pdf-viewer/index.ts`.',
-            },
-          ],
+          regex: `^(\\.\\./){${String(depth)}}(?!\\.\\./)`,
+          message:
+            'A feature imports no other feature. Move what two features share to `src/app/shared/` or `src/app/core/`.',
         },
       ],
-    },
-  },
+    }),
+  ),
+  // The PDF viewer stays extractable: an import climbs at most to `src/app/shared/pdf-viewer/`, so a file in a
+  // subdirectory may go up once.
+  ...[
+    { files: ['src/app/shared/pdf-viewer/*.ts'], outside: '^\\.\\./' },
+    { files: ['src/app/shared/pdf-viewer/*/**/*.ts'], outside: '^(\\.\\./){2}' },
+  ].map(({ files, outside }) =>
+    restrictImports({
+      files,
+      patterns: [
+        {
+          regex: outside,
+          message:
+            'The PDF viewer stays extractable: it imports nothing from the app and takes what it needs through inputs, outputs and injection tokens.',
+        },
+      ],
+    }),
+  ),
   {
     files: ['**/*.html'],
     extends: [

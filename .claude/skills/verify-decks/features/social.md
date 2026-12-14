@@ -15,10 +15,10 @@ Pasting a deck URL into a social network or chat shows a card with the deck titl
 ## Driving it with control.mjs
 
 - **HTTP.** Run `C http --feature social`. It checks `/` and every deck card's page. Origins in the tags are `https://decks.lacolaco.net`; the image path is fetched from `--base`.
-- **Unit tests.** `src/app/social-tags/social-tags.spec.ts` (the pure tag set) and `src/app/routes/app.routes.spec.ts` (one set after list, deck, deck, list, unknown deck).
+- **Unit tests.** `src/app/core/social-tags/social-tags.spec.ts` (the pure tag set) and `src/app/app.routes.spec.ts` (one set after list, deck, deck, list, unknown deck).
 
 ## Gotchas
 
-- Tags come from `socialTags` in `src/app/social-tags/social-tags.ts` and are applied by a route resolver, like the canonical link and description.
+- Tags come from `socialTags` in `src/app/core/social-tags/social-tags.ts` and are applied by a route resolver, like the canonical link and description.
 - Thumbnails are 800 px wide but not all 16:9 (800x450, 800x600, 800x583, 800x584), and the data holds no dimensions, so `og:image:width` and `og:image:height` are omitted.
 - `robots.txt` blocks only AI-training crawlers (`meta-externalagent` is the AI-training crawler of Meta, not `facebookexternalhit`); the preview fetchers fall under `User-agent: *` with `Allow: /`.

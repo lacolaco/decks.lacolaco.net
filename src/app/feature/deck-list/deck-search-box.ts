@@ -1,0 +1,99 @@
+import { Component, ElementRef, Injector, inject, model } from '@angular/core';
+import { focusAfterRender } from '../../shared/popup-menu/popup-menu';
+
+/** The list page's search control: a button in the site header that turns into the search field in place. */
+@Component({
+  selector: 'decks-deck-search-box',
+  template: `
+    @if (open()) {
+      <div class="search-field" (focusout)="closeIfLeftEmpty($event)">
+        <input
+          class="search-input"
+          type="search"
+          placeholder="Search by title"
+          aria-label="Search decks by title"
+          autocomplete="off"
+          [value]="query()"
+          (input)="onInput($event)"
+          (keydown.escape)="close()"
+        />
+        <button
+          type="button"
+          class="control icon-button search-action"
+          aria-label="Close search"
+          (click)="close()"
+        >
+          <!-- Icons: Lucide (ISC), https://lucide.dev -->
+          <svg
+            aria-hidden="true"
+            class="action-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+    } @else {
+      <button
+        type="button"
+        class="control icon-button search-action search-open"
+        aria-label="Search decks"
+        (click)="openField()"
+      >
+        <svg
+          aria-hidden="true"
+          class="action-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+      </button>
+    }
+  `,
+  styleUrl: './deck-search-box.css',
+})
+export class DeckSearchBox {
+  readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  readonly injector = inject(Injector);
+  readonly query = model('');
+  /** True while the field shows; the page tells the header, which hides what the field covers. */
+  readonly open = model(false);
+
+  onInput(event: Event): void {
+    this.query.set((event.target as HTMLInputElement).value);
+  }
+
+  openField(): void {
+    this.open.set(true);
+    focusAfterRender(this.injector, this.host, '.search-input');
+  }
+
+  /** Ends the search: the list shows every deck again. */
+  close(): void {
+    this.query.set('');
+    this.open.set(false);
+    focusAfterRender(this.injector, this.host, '.search-open');
+  }
+
+  /** The focus leaving an empty field and its close button closes it; moving between the two does not. */
+  closeIfLeftEmpty(event: FocusEvent): void {
+    if (
+      this.query() === '' &&
+      !(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)
+    ) {
+      this.open.set(false);
+    }
+  }
+}

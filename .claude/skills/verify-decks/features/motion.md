@@ -2,7 +2,7 @@
 
 A visitor sees small movements that answer an action: a deck's thumbnail grows into its viewer when a card is opened and shrinks back into the card on the way back, a pressed button shrinks slightly, a pressed card sinks into the surface, and the theme menu fades in. With `prefers-reduced-motion: reduce` none of them runs.
 
-`src/app/shared/view-transition.ts` holds the route segment of the deck that the running navigation enters or leaves; the router's `onViewTransitionCreated` (`withDeckTransitions()`) sets it and clears it when the transition finishes. The list card of that deck carries `view-transition-name: deck-media` on `.thumbnail-frame` only during the transition (`injectDeckCardTransition()`); `.viewer-frame` of the deck page carries it always. The router restores the scroll position on back navigation (`withInMemoryScrolling`, part of `withDeckTransitions()`), so the card is on screen when the viewer shrinks into it.
+`src/app/core/view-transition/view-transition.ts` holds the route segment of the deck that the running navigation enters or leaves; the router's `onViewTransitionCreated` (`withDeckTransitions()`) sets it and clears it when the transition finishes. The list card of that deck carries `view-transition-name: deck-media` on `.thumbnail-frame` only during the transition (`injectDeckCardTransition()`); `.viewer-frame` of the deck page carries it always. The router restores the scroll position on back navigation (`withInMemoryScrolling`, part of `withDeckTransitions()`), so the card is on screen when the viewer shrinks into it.
 
 ## Sub-features
 
