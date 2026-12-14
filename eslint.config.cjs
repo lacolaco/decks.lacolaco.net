@@ -1,6 +1,7 @@
 // @ts-check
 const eslint = require('@eslint/js');
 const { defineConfig } = require('eslint/config');
+const { readdirSync } = require('node:fs');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 const css = require('@eslint/css').default;
@@ -159,16 +160,27 @@ const TS_RESTRICTED_SYNTAX = [
 /** Lints the inline scripts of an HTML page as virtual `.js` files beside the page. */
 const inlineScripts = require('./scripts/eslint/inline-scripts/inline-scripts.cjs');
 
+/** Each depth below `src/app/feature/` that holds a file, so the cross-feature rule covers every file. */
+const FEATURE_DEPTHS = [
+  ...new Set(
+    readdirSync(`${__dirname}/src/app/feature`, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map(
+        (entry) =>
+          entry.parentPath.slice(`${__dirname}/src/app/feature`.length).split('/').length - 1,
+      ),
+  ),
+];
 const PDF_VIEWER_API = {
   regex: '/pdf-viewer/',
   message: 'Import the PDF viewer from its public API, `src/app/shared/pdf-viewer/index.ts`.',
 };
 const NO_FEATURE = {
-  regex: '^\\.{1,2}/(.*/)?feature(/|$)',
+  regex: '^(\\.\\./)+feature(/|$)',
   message: '`core/` and `shared/` import no feature, and a feature imports no other feature.',
 };
 const NO_CORE = {
-  regex: '^\\.{1,2}/(.*/)?core(/|$)',
+  regex: '^(\\.\\./)+core(/|$)',
   message: '`shared/` imports nothing from `core/`: it holds parts that work in any app.',
 };
 
@@ -301,7 +313,7 @@ module.exports = defineConfig([
     patterns: [PDF_VIEWER_API, NO_CORE, NO_FEATURE],
   }),
   // A file `depth` directories below `src/app/feature/` leaves its own feature by climbing exactly `depth` levels.
-  ...[1, 2, 3].map((depth) =>
+  ...FEATURE_DEPTHS.map((depth) =>
     restrictImports({
       files: [`src/app/feature/${'*/'.repeat(depth)}*.ts`],
       patterns: [
