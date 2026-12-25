@@ -167,7 +167,7 @@ overrides:
   undici@>=7 <7.30.1: 7.30.1
   sharp@<0.35.5: 0.35.5
   ws@<8.23.0: 8.23.0
-  zod@>=4 <4.6.6: 4.6.6
+  zod@>=4 <4.6.6: 4.6.7
 
 importers:
 
@@ -2661,6 +2661,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -4130,7 +4131,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       rxjs: 7.8.2
       tslib: 2.9.1
-      zod: 4.6.6
+      zod: 4.6.7
 
   '@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))':
     dependencies:
@@ -4273,7 +4274,7 @@ snapshots:
 
   '@cloudflare/config@0.23.0':
     dependencies:
-      zod: 4.6.6
+      zod: 4.6.7
 
   '@cloudflare/config@0.32.1':
     dependencies:
@@ -4856,12 +4857,12 @@ snapshots:
 
   '@modelcontextprotocol/core@2.4.0':
     dependencies:
-      zod: 4.6.6
+      zod: 4.6.7
 
   '@modelcontextprotocol/server@2.4.0':
     dependencies:
       '@modelcontextprotocol/core': 2.4.0
-      zod: 4.6.6
+      zod: 4.6.7
 
   '@msgpackr-extract/msgpackr-extract-darwin-arm64@3.0.7':
     optional: true
