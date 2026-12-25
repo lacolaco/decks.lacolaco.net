@@ -16,7 +16,7 @@ minimumReleaseAgeExclude:
 # Remove an entry once its parent requires the patched version.
 overrides:
   'minimatch@>=10 <11.0.10': 11.0.10
-  'undici@>=7 <7.30.1': 7.30.1
+  'undici@>=7 <7.30.1': 7.30.5
   'sharp@<0.35.5': 0.35.5
   'ws@<8.23.0': 8.23.0
   'zod@>=4 <4.6.6': 4.6.6
